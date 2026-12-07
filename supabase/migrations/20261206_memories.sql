@@ -3,7 +3,7 @@
 
 create table if not exists public.memories (
   id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references auth.users(id) on delete cascade,
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
   content     text not null,
   category    text,                       -- e.g. 'personality', 'emotional', 'values', 'communication', 'astrology' (emotional profile, always loaded)
                                         --  or 'salon', 'airbnb', 'dealership', 'boss', 'personal' (life data)
@@ -19,7 +19,7 @@ drop policy if exists "own memories - write"  on public.memories;
 drop policy if exists "own memories - update" on public.memories;
 drop policy if exists "own memories - delete" on public.memories;
 
-create policy "own memories - read"   on public.memories for select using (auth.uid() = user_id);
-create policy "own memories - write"  on public.memories for insert with check (auth.uid() = user_id);
-create policy "own memories - update" on public.memories for update using (auth.uid() = user_id);
-create policy "own memories - delete" on public.memories for delete using (auth.uid() = user_id);
+create policy "own memories - read"   on public.memories for select to authenticated using ((select auth.uid()) = user_id);
+create policy "own memories - write"  on public.memories for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "own memories - update" on public.memories for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "own memories - delete" on public.memories for delete to authenticated using ((select auth.uid()) = user_id);

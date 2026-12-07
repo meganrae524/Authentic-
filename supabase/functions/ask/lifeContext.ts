@@ -7,7 +7,7 @@
 type DB = any;
 
 const SPACE_NAMES: Record<string, string> = {
-  salon: "Salon", airbnb: "Airbnb", dealership: "Dealership", boss: "CEO (her boss)", personal: "Personal",
+  salon: "Salon", airbnb: "Airbnb", dealership: "Dealership", boss: "CEO (the boss)", personal: "Personal",
 };
 
 const fmt = (iso: string | null, tz: string) =>
@@ -37,7 +37,7 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
   const { data: items } = await iq;
   if (items?.length) {
     used = true;
-    sections.push("OPEN ITEMS ON HER TODAY BOARD:\n" + items.map((i: Record<string, string>) =>
+    sections.push("OPEN ITEMS ON THEIR TODAY BOARD:\n" + items.map((i: Record<string, string>) =>
       `- [${SPACE_NAMES[i.space] ?? i.space} · ${i.kind}] ${i.title}${i.detail ? ` (${i.detail})` : ""} — ${fmt(i.starts_at, tz)}`).join("\n"));
   }
 
@@ -56,7 +56,7 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
       lines.push(`- ${e.kind === "event" ? "📅" : "☐"} ${e.title} — ${e.kind === "event" ? fmt(e.starts_at, tz) : e.starts_at ? `due ${fmt(e.starts_at, tz)}` : "no due date"}${e.location ? ` @ ${e.location}` : ""}${e.calendar ? ` [${e.calendar}]` : ""}`);
       if (lines.length >= 60) break;
     }
-    sections.push("HER CALENDAR (next 7 days) AND OPEN REMINDERS, from all her devices:\n" + lines.join("\n"));
+    sections.push("THEIR CALENDAR (next 7 days) AND OPEN REMINDERS, from all their devices:\n" + lines.join("\n"));
   }
 
   // Contacts the question mentions
@@ -88,10 +88,10 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
       .filter((m: Record<string, string>) => { const k = `${m.sent_at}${m.body}`; return seen.has(k) ? false : (seen.add(k), true); })
       .sort((a: Record<string, string>, b: Record<string, string>) => a.sent_at.localeCompare(b.sent_at))
       .map((m: Record<string, unknown>) => {
-        const who = m.is_from_me ? "Her" : (m.contact_name || m.handle || "Them");
+        const who = m.is_from_me ? "User" : (m.contact_name || m.handle || "Them");
         return `- ${fmt(m.sent_at as string, tz)} · ${who}${m.chat && m.chat !== m.handle ? ` (in ${m.chat})` : ""}: ${String(m.body).slice(0, 300)}`;
       });
-    sections.push("HER iMESSAGES (related + most recent):\n" + lines.join("\n"));
+    sections.push("THEIR iMESSAGES (related + most recent):\n" + lines.join("\n"));
   }
 
   return { text: sections.join("\n\n"), used };

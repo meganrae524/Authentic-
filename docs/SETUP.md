@@ -1,22 +1,14 @@
 # Authentic: setup, iPhone, and App Store
 
-## A. Connect the backend (one time, about 10 min)
+## A. Backend (done)
 
-1. Get an API key: https://console.anthropic.com/settings/keys → **Create Key** → name it `authentic` → copy it.
-2. Open Terminal in the `authentic` folder and run:
-   ```
-   npm install
-   supabase login
-   supabase link --project-ref YOUR_PROJECT_REF
-   supabase db push
-   supabase secrets set ANTHROPIC_API_KEY=paste-your-key
-   supabase functions deploy ask
-   ```
-   (Project ref = the code in your Supabase URL: `supabase.com/dashboard/project/THIS_PART`)
-3. Go to https://supabase.com/dashboard → your project → **Project Settings** → **API Keys**.
-4. In the `authentic` folder, duplicate `.env.example`, rename the copy to `.env`, and paste in:
-   - **Project URL** → `EXPO_PUBLIC_SUPABASE_URL`
-   - **Publishable key** → `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+The app is connected to your **Authentic** Supabase project (`fnjxtrlnvdahcpeqvxcg`):
+- Tables: memories, items, synced_events, synced_contacts, imessages (each person sees only their own rows)
+- AI brain: the `ask` Edge Function, using the same `ANTHROPIC_API_KEY` secret as the web version
+- Your earlier web-version memories and profiles were copied into `memories`
+- Accounts from the web version sign straight into the app
+
+If the AI ever says the key is invalid or out of credit: https://console.anthropic.com/settings/keys → **Create Key** → Supabase → your project → **Edge Functions** → **Secrets** → edit `ANTHROPIC_API_KEY` → paste → **Save**.
 
 ## B. Try it on your iPhone (5 min)
 
@@ -35,7 +27,7 @@
 3. Screenshot the QR code in Terminal and text it to your tester. They point their **Camera** at it (iPhone) or scan it inside **Expo Go** (Android).
 4. Keep your Mac on and Terminal open while they test.
 
-Until the backend is connected (section A), the app runs in preview mode with sample data.
+Testers sign in with their Authentic account, or tap **Create account** on the sign-in screen.
 
 ## C. Connect your iCloud data (in the app)
 
