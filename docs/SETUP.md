@@ -29,13 +29,12 @@
 1. Join the Apple Developer Program ($99/year): https://developer.apple.com/programs/enroll/ → **Start Your Enrollment**.
 2. In Terminal:
    ```
-   npm install -g eas-cli
-   eas login
-   eas build:configure
+   npx eas-cli@latest login
+   npx eas-cli@latest build:configure
    ```
    Pick **iOS** when asked.
-3. Build the app: `eas build --platform ios` → when asked, sign in with your Apple ID and let it **generate a new certificate and provisioning profile**.
-4. Send it to Apple: `eas submit --platform ios` → choose the build you just made.
+3. Build the app: `npx eas-cli@latest build --platform ios` → when asked, sign in with your Apple ID and let it **generate a new certificate and provisioning profile**.
+4. Send it to Apple: `npx eas-cli@latest submit --platform ios` → choose the build you just made.
 5. Go to https://appstoreconnect.apple.com → **Apps** → **Authentic** → **TestFlight** to test it on your phone first.
 6. When ready: **App Store** tab → fill in description, screenshots (use the ones in `docs/screenshots`), privacy details → **Add for Review** → **Submit to App Review**.
 

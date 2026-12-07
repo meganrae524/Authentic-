@@ -4,7 +4,7 @@
 //   amber   = olive + amber orange (automatic for men)
 // A person's choice is saved to their profile and follows them to every device.
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
@@ -83,13 +83,20 @@ const Ctx = createContext<{ theme: Theme; setTheme: (id: ThemeId) => void }>({
 });
 
 export function ThemeProvider({ user, children }: { user: User | null; children: ReactNode }) {
-  const [id, setId] = useState<ThemeId>(autoTheme(user));
-  useEffect(() => setId(autoTheme(user)), [user?.id]);
+  // A choice made on this device wins; otherwise use the profile's saved/automatic theme.
+  // Reset the local choice when a different person signs in.
+  const [chosen, setChosen] = useState<ThemeId | null>(null);
+  const [forUser, setForUser] = useState(user?.id);
+  if (forUser !== user?.id) {
+    setForUser(user?.id);
+    setChosen(null);
+  }
+  const id = chosen ?? autoTheme(user);
 
   const value = useMemo(() => ({
     theme: buildTheme(id),
     setTheme: (next: ThemeId) => {
-      setId(next);
+      setChosen(next);
       supabase.auth.updateUser({ data: { theme: next } }).catch(() => {});
     },
   }), [id]);

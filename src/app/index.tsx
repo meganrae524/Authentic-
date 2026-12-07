@@ -10,6 +10,9 @@ import { useTheme } from '@/lib/theme';
 import { Composer } from '@/components/Composer';
 import { MessageView, type Message } from '@/components/MessageView';
 
+let idCounter = 0;
+const newId = (kind: string) => `${kind}${++idCounter}`;
+
 const SUGGESTIONS = ['Plan my week', 'Price my Airbnb for this weekend', 'Help me reply to a client', 'Teach me something deep'];
 
 export default function Chat() {
@@ -26,15 +29,15 @@ export default function Chat() {
     const history: ChatTurn[] = messages
       .filter((m) => !(m.role === 'assistant' && m.error))
       .map((m) => ({ role: m.role, content: m.content }));
-    const userMsg: Message = { id: `${Date.now()}u`, role: 'user', content: text };
+    const userMsg: Message = { id: newId('u'), role: 'user', content: text };
     setMessages((prev) => [...prev, userMsg]);
     setBusy(true);
     try {
       const reply = await askAuthentic(text, history, { model, effort });
-      setMessages((prev) => [...prev, { id: `${Date.now()}a`, role: 'assistant', content: reply.answer, reply }]);
+      setMessages((prev) => [...prev, { id: newId('a'), role: 'assistant', content: reply.answer, reply }]);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setMessages((prev) => [...prev, { id: `${Date.now()}e`, role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true }]);
+      setMessages((prev) => [...prev, { id: newId('e'), role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true }]);
     } finally {
       setBusy(false);
     }
