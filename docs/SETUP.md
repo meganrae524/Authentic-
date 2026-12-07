@@ -56,7 +56,16 @@ To set the automatic default for a person:
 
 To change option 2 (now Espresso + champagne gold): open `src/lib/theme.tsx`, find `const PICK`, change `base` and `accent` to any names listed above it.
 
-## F. Emotional profile
+## F. App icons
+
+- **Main:** pink letters, nude line (everyone starts with this)
+- **Second pink:** pink letters, cocoa line
+- **Guys:** amber letters, caramel line. It switches on its own when someone picks the amber theme.
+
+Anyone can change it in **Settings → App icon**. iPhone shows a short "icon changed" note, which is normal.
+Icon switching needs the real app (built with `npx eas-cli@latest build`). In Expo Go the App icon section is hidden.
+
+## G. Emotional profile
 
 The brain always loads memories tagged `personality`, `emotional`, `values`, `communication`, or `astrology`. Save each person's test results and traits with one of those categories, for example:
 - `personality` → "INFJ-A, Enneagram 4/5"

@@ -4,9 +4,10 @@
 //   amber   = olive + amber orange (automatic for men)
 // A person's choice is saved to their profile and follows them to every device.
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { currentIcon, setIcon } from './appIcon';
 
 export const BASES = {
   olive:    { bg: '#2B3324', surface: '#353F2C', raised: '#3F4A35', text: '#F3EFE6', soft: '#E4E0D6', muted: '#9AA38E' },
@@ -92,6 +93,12 @@ export function ThemeProvider({ user, children }: { user: User | null; children:
     setChosen(null);
   }
   const id = chosen ?? autoTheme(user);
+
+  // The app icon follows the theme: amber theme → amber icon; leaving amber → back to pink.
+  useEffect(() => {
+    if (id === 'amber') setIcon('amber');
+    else if (currentIcon() === 'amber') setIcon('default');
+  }, [id]);
 
   const value = useMemo(() => ({
     theme: buildTheme(id),

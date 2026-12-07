@@ -1,0 +1,37 @@
+// App icon choices. Default = pink with nude line. Alternates need a real build
+// (they're not available in Expo Go), so everything here quietly does nothing there.
+import { Platform, requireOptionalNativeModule } from 'expo';
+
+export const ICON_CHOICES = [
+  { id: 'default', label: 'Pink, nude line', native: null as string | null, preview: require('../../assets/icon.png') },
+  { id: 'cocoa', label: 'Pink, cocoa line', native: 'Cocoa', preview: require('../../assets/icon-cocoa.png') },
+  { id: 'amber', label: 'Amber, caramel line', native: 'Amber', preview: require('../../assets/icon-amber.png') },
+] as const;
+
+export type IconId = (typeof ICON_CHOICES)[number]['id'];
+
+type IconModule = {
+  supportsAlternateIcons: boolean;
+  setAlternateAppIcon(name: string | null): Promise<string | null>;
+  getAppIconName(): string | null;
+};
+
+const mod = Platform.OS === 'web' ? null : requireOptionalNativeModule<IconModule>('ExpoAlternateAppIcons');
+
+export const canChangeIcon = !!mod?.supportsAlternateIcons;
+
+export function currentIcon(): IconId {
+  const name = mod?.getAppIconName?.() ?? null;
+  return ICON_CHOICES.find((c) => c.native === name)?.id ?? 'default';
+}
+
+export async function setIcon(id: IconId): Promise<boolean> {
+  if (!canChangeIcon || currentIcon() === id) return false;
+  const choice = ICON_CHOICES.find((c) => c.id === id) ?? ICON_CHOICES[0];
+  try {
+    await mod!.setAlternateAppIcon(choice.native);
+    return true;
+  } catch {
+    return false;
+  }
+}

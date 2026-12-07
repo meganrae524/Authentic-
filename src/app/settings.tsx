@@ -1,6 +1,6 @@
 // Settings: your data (iCloud + iMessages), Face ID lock, theme, sign out.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { buildTheme, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
 import { connect, permissionStatus, syncNow, type SourceKey } from '@/lib/icloudSync';
 import { prefs } from '@/lib/localPrefs';
+import { canChangeIcon, currentIcon, ICON_CHOICES, setIcon, type IconId } from '@/lib/appIcon';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
   { key: 'calendar', label: 'Calendar', desc: 'Every calendar on this device, iCloud included' },
@@ -23,6 +24,7 @@ export default function Settings() {
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [lock, setLock] = useState(prefs.faceIdLock());
+  const [icon, setIconState] = useState<IconId>(currentIcon());
   const [imsg, setImsg] = useState<string | null>(null);
 
   useFocusEffect(useCallback(() => {
@@ -113,6 +115,28 @@ export default function Settings() {
             <Switch value={lock} onValueChange={(v) => { setLock(v); prefs.setFaceIdLock(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} />
           </View>
         </Card>
+
+        {/* App icon (needs the real app; hidden in Expo Go) */}
+        {canChangeIcon ? (
+          <>
+            <Label theme={theme}>App icon</Label>
+            <Card theme={theme}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                {ICON_CHOICES.map((c) => {
+                  const on = c.id === icon;
+                  return (
+                    <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={c.label}
+                      onPress={async () => { Haptics.selectionAsync().catch(() => {}); if (await setIcon(c.id)) setIconState(c.id); }}
+                      style={{ alignItems: 'center', gap: 6, flex: 1 }}>
+                      <Image source={c.preview} style={{ width: 64, height: 64, borderRadius: 15, borderWidth: on ? 2 : 0, borderColor: theme.accent }} />
+                      <Text style={{ color: on ? theme.text : theme.muted, fontSize: 12, textAlign: 'center' }}>{c.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Card>
+          </>
+        ) : null}
 
         {/* Theme */}
         <Label theme={theme}>Theme</Label>

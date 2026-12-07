@@ -48,6 +48,27 @@
         {
           "faceIDPermission": "Authentic uses Face ID to keep your private life locked."
         }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Cocoa",
+            "ios": "./assets/icon-cocoa.png",
+            "android": {
+              "foregroundImage": "./assets/icon-cocoa-foreground.png",
+              "backgroundColor": "#2B3324"
+            }
+          },
+          {
+            "name": "Amber",
+            "ios": "./assets/icon-amber.png",
+            "android": {
+              "foregroundImage": "./assets/icon-amber-foreground.png",
+              "backgroundColor": "#2B3324"
+            }
+          }
+        ]
       ]
     ],
     "scheme": "authentic",
