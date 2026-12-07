@@ -1,0 +1,56 @@
+# Authentic: setup, iPhone, and App Store
+
+## A. Connect the backend (one time, about 10 min)
+
+1. Get an API key: https://console.anthropic.com/settings/keys → **Create Key** → name it `authentic` → copy it.
+2. Open Terminal in the `authentic` folder and run:
+   ```
+   npm install
+   supabase login
+   supabase link --project-ref YOUR_PROJECT_REF
+   supabase db push
+   supabase secrets set ANTHROPIC_API_KEY=paste-your-key
+   supabase functions deploy ask
+   ```
+   (Project ref = the code in your Supabase URL: `supabase.com/dashboard/project/THIS_PART`)
+3. Go to https://supabase.com/dashboard → your project → **Project Settings** → **API Keys**.
+4. In the `authentic` folder, duplicate `.env.example`, rename the copy to `.env`, and paste in:
+   - **Project URL** → `EXPO_PUBLIC_SUPABASE_URL`
+   - **Publishable key** → `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+## B. Try it on your iPhone (5 min)
+
+1. On your iPhone, install **Expo Go** from the App Store.
+2. In Terminal: `npx expo start`
+3. Open the iPhone **Camera**, point it at the QR code in Terminal, tap the banner.
+
+## C. Put it on the App Store
+
+1. Join the Apple Developer Program ($99/year): https://developer.apple.com/programs/enroll/ → **Start Your Enrollment**.
+2. In Terminal:
+   ```
+   npm install -g eas-cli
+   eas login
+   eas build:configure
+   ```
+   Pick **iOS** when asked.
+3. Build the app: `eas build --platform ios` → when asked, sign in with your Apple ID and let it **generate a new certificate and provisioning profile**.
+4. Send it to Apple: `eas submit --platform ios` → choose the build you just made.
+5. Go to https://appstoreconnect.apple.com → **Apps** → **Authentic** → **TestFlight** to test it on your phone first.
+6. When ready: **App Store** tab → fill in description, screenshots (use the ones in `docs/screenshots`), privacy details → **Add for Review** → **Submit to App Review**.
+
+## D. Setting someone's theme
+
+Automatic: women (and anyone with no gender set) get olive + baby pink; men get olive + amber orange. Anyone can switch in **Settings**.
+
+To set the automatic default for a person:
+1. https://supabase.com/dashboard → your project → **Authentication** → **Users**
+2. Click their row → **Edit user** → **User metadata** → add `{ "gender": "male" }` → **Save**
+
+To change option 2 (now Espresso + champagne gold): open `src/lib/theme.tsx`, find `const PICK`, change `base` and `accent` to any names listed above it.
+
+## E. Emotional profile
+
+The brain always loads memories tagged `personality`, `emotional`, `values`, `communication`, or `astrology`. Save each person's test results and traits with one of those categories, for example:
+- `personality` → "INFJ-A, Enneagram 4/5"
+- `communication` → "Visual learner; likes short answers with exact steps"
