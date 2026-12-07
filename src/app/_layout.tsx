@@ -7,6 +7,8 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import SignIn from '@/components/SignIn';
+import { LockGate } from '@/components/LockGate';
+import { SpaceProvider } from '@/lib/spaceContext';
 
 // Demo mode (EXPO_PUBLIC_DEMO=1): skips sign-in and uses sample answers. For screenshots only.
 const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
@@ -45,10 +47,14 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
     <>
       <StatusBar style="light" />
       {signedIn ? (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
-        </Stack>
+        <LockGate>
+          <SpaceProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+            </Stack>
+          </SpaceProvider>
+        </LockGate>
       ) : (
         <SignIn />
       )}

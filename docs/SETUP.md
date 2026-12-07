@@ -24,7 +24,15 @@
 2. In Terminal: `npx expo start`
 3. Open the iPhone **Camera**, point it at the QR code in Terminal, tap the banner.
 
-## C. Put it on the App Store
+## C. Connect your iCloud data (in the app)
+
+1. Open Authentic → **☰** (top right) → **Your data · iCloud**.
+2. Tap **Connect** next to **Calendar**, **Reminders** and **Contacts** → tap **Allow** on each iPhone prompt.
+3. Tap **Sync now**. After that it syncs on its own every 30 minutes while you use the app.
+4. Do the same on your iPad and any other iPhone. Each one adds its iCloud, so everything merges into one account.
+5. For iMessages, follow **bridge/README.md** on your Mac (5 minutes, one time).
+
+## D. Put it on the App Store
 
 1. Join the Apple Developer Program ($99/year): https://developer.apple.com/programs/enroll/ → **Start Your Enrollment**.
 2. In Terminal:
@@ -38,7 +46,7 @@
 5. Go to https://appstoreconnect.apple.com → **Apps** → **Authentic** → **TestFlight** to test it on your phone first.
 6. When ready: **App Store** tab → fill in description, screenshots (use the ones in `docs/screenshots`), privacy details → **Add for Review** → **Submit to App Review**.
 
-## D. Setting someone's theme
+## E. Setting someone's theme
 
 Automatic: women (and anyone with no gender set) get olive + baby pink; men get olive + amber orange. Anyone can switch in **Settings**.
 
@@ -48,7 +56,7 @@ To set the automatic default for a person:
 
 To change option 2 (now Espresso + champagne gold): open `src/lib/theme.tsx`, find `const PICK`, change `base` and `accent` to any names listed above it.
 
-## E. Emotional profile
+## F. Emotional profile
 
 The brain always loads memories tagged `personality`, `emotional`, `values`, `communication`, or `astrology`. Save each person's test results and traits with one of those categories, for example:
 - `personality` → "INFJ-A, Enneagram 4/5"

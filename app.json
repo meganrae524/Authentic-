@@ -29,7 +29,26 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Authentic reads your calendars so it can plan your days and answer questions about your schedule.",
+          "remindersPermission": "Authentic reads your reminders so it can keep track of what you need to do."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Authentic reads your contacts so it knows who the people in your life are."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Authentic uses Face ID to keep your private life locked."
+        }
+      ]
     ],
     "scheme": "authentic",
     "backgroundColor": "#2B3324",

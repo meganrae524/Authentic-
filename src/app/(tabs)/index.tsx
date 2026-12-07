@@ -7,6 +7,8 @@ import { askAuthentic, type ChatTurn, type Effort, type ModelKey } from '@/lib/a
 import { loadPick } from '@/lib/pickStore';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
+import { useSpace } from '@/lib/spaceContext';
+import { SPACES } from '@/lib/spaces';
 import { Composer } from '@/components/Composer';
 import { MessageView, type Message } from '@/components/MessageView';
 
@@ -17,6 +19,8 @@ const SUGGESTIONS = ['Plan my week', 'Price my Airbnb for this weekend', 'Help m
 
 export default function Chat() {
   const { theme } = useTheme();
+  const { space, setSpace } = useSpace();
+  const spaceInfo = SPACES.find((s) => s.key === space)!;
   const initial = loadPick();
   const [model, setModel] = useState<ModelKey>(initial.model);
   const [effort, setEffort] = useState<Effort>(initial.effort);
@@ -33,7 +37,7 @@ export default function Chat() {
     setMessages((prev) => [...prev, userMsg]);
     setBusy(true);
     try {
-      const reply = await askAuthentic(text, history, { model, effort });
+      const reply = await askAuthentic(text, history, { model, effort, space });
       setMessages((prev) => [...prev, { id: newId('a'), role: 'assistant', content: reply.answer, reply }]);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -50,9 +54,14 @@ export default function Chat() {
         <Pressable onPress={() => setMessages([])} hitSlop={10} accessibilityLabel="New chat">
           <Text style={{ color: theme.accent, fontSize: 15, fontWeight: '600' }}>New chat</Text>
         </Pressable>
-        <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600', fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }) }}>
-          Authentic
-        </Text>
+        <Pressable onPress={() => setSpace('all')} disabled={space === 'all'} accessibilityLabel={space === 'all' ? 'Authentic' : `In ${spaceInfo.name}. Tap to see everything`} style={{ alignItems: 'center' }}>
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600', fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }) }}>
+            Authentic
+          </Text>
+          {space !== 'all' ? (
+            <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '600', marginTop: 1 }}>{spaceInfo.icon} {spaceInfo.name} ✕</Text>
+          ) : null}
+        </Pressable>
         <Pressable onPress={() => router.push('/settings')} hitSlop={10} accessibilityLabel="Settings">
           <Text style={{ color: theme.accent, fontSize: 22 }}>☰</Text>
         </Pressable>

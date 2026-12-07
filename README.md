@@ -32,6 +32,10 @@ Authentic is the assistant I wanted: the depth of a frontier model, the emotiona
 | **Claude-style model picker** | Choose Sonnet 5.5, Opus 5.5, or Fable 5.2, and how hard it thinks (Deep, Deeper, Max). |
 | **Private per person** | Each user only ever sees their own data, enforced by row-level security in the database. |
 | **Themes** | One interface, three looks. Automatic default per person, switchable in Settings, synced across devices. |
+| **Today board** | Today's iCloud calendar and reminders next to your tasks, Airbnb stays, salon clients and cars. |
+| **Spaces** | Salon, Airbnb, Dealership, CEO, Personal. Pick one and Chat and Today focus on it. |
+| **All your iCloud, merged** | Calendar, Reminders and Contacts from every iPhone, iPad and Mac you sign into, plus iMessages through a read-only Mac helper. Each device adds its own data; duplicates are skipped. |
+| **Face ID lock** | Locks when you open the app or come back after a minute. |
 
 <div align="center">
 <img src="docs/screenshots/themes.png" width="230" alt="Theme settings" />&nbsp;
@@ -45,6 +49,7 @@ flowchart LR
     A[Your message] --> B[ask Edge Function]
     B --> C[(Emotional profile)]
     B --> D[(Your relevant data)]
+    B --> L[(Today board · iCloud calendar,<br/>reminders, contacts · iMessages)]
     B --> E[Claude model<br/>adaptive thinking]
     E <--> F[Live web search]
     E --> G[Answer + cited sources<br/>+ "Knows you · Real sources" label]
@@ -59,10 +64,10 @@ flowchart LR
 
 | Layer | Tech |
 |---|---|
-| App | Expo SDK 58 · React Native 0.88 · Expo Router · TypeScript (strict) |
+| App | Expo SDK 58 · React Native 0.88 · Expo Router native tabs · TypeScript (strict) · expo-calendar, expo-contacts, expo-local-authentication |
 | Backend | Supabase (Postgres + Auth + Edge Functions on Deno) |
 | AI | Anthropic Messages API: Sonnet 5.5, Opus 5.5, Fable 5.2 · adaptive thinking · server-side web search with citations |
-| Security | Row-level security on every table · publishable keys only in the app · API key kept server-side |
+| Security | Row-level security on every table · publishable keys only in the app · API key kept server-side · Face ID lock |
 | Ship | Expo Build + Submit to the App Store and Google Play |
 
 ## Project structure
@@ -70,14 +75,15 @@ flowchart LR
 ```
 src/
   app/                 screens (Expo Router)
-    _layout.tsx        auth gate, theme provider
-    index.tsx          chat
-    settings.tsx       themes, sign out
-  components/          Composer, ModelPicker, MessageView, Markdown, SignIn
-  lib/                 supabase client, ask() API, themes, saved model choice
+    _layout.tsx        sign-in, Face ID lock, theme and Space providers
+    (tabs)/            Today, Chat, Spaces (native iOS tab bar)
+    settings.tsx       iCloud + iMessage connections, Face ID, themes
+  components/          Composer, ModelPicker, MessageView, Markdown, SignIn, LockGate
+  lib/                 supabase client, ask() API, iCloud sync, items, themes
 supabase/
-  functions/ask/       the brain: profile + data + model + web search
-  migrations/          memories table with row-level security
+  functions/ask/       the brain: profile + life context + model + web search
+  migrations/          memories, items, synced calendar/contacts, iMessages (all row-level secured)
+bridge/                Mac helper that syncs iMessages (read-only, standard-library Python)
 ```
 
 ## Run it
@@ -105,11 +111,10 @@ EXPO_PUBLIC_DEMO=1 npx expo start
 
 ## Roadmap
 
-- iMessage, Gmail and Calendar context, read-only
+- Gmail context, read-only
 - Airbnb guest messaging in the owner's own writing style
 - Event-aware pricing (games, concerts, holidays)
 - Automatic reminders learned from messages and files
-- Face ID lock
 - Team mode that keeps personal data private
 
 ---

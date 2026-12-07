@@ -1,0 +1,37 @@
+// Small on-device settings (Face ID lock, device name, last sync time).
+import 'expo-sqlite/localStorage/install';
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw == null ? fallback : (JSON.parse(raw) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore
+  }
+}
+
+export const prefs = {
+  faceIdLock: () => read<boolean>('authentic.faceIdLock', true),
+  setFaceIdLock: (on: boolean) => write('authentic.faceIdLock', on),
+
+  lastSync: () => read<number>('authentic.lastSync', 0),
+  setLastSync: (t: number) => write('authentic.lastSync', t),
+
+  // A stable name for this device so its data can merge with other devices'.
+  deviceSource: (platform: string) => {
+    let id = read<string>('authentic.deviceId', '');
+    if (!id) {
+      id = Math.random().toString(36).slice(2, 6);
+      write('authentic.deviceId', id);
+    }
+    return `${platform} ${id}`;
+  },
+};

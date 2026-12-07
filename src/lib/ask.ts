@@ -28,11 +28,14 @@ export interface AuthenticReply {
 export async function askAuthentic(
   message: string,
   history: ChatTurn[],
-  opts: { model: ModelKey; effort: Effort },
+  opts: { model: ModelKey; effort: Effort; space?: string },
 ): Promise<AuthenticReply> {
   if (process.env.EXPO_PUBLIC_DEMO === '1') return demoReply(opts);
   const { data, error } = await supabase.functions.invoke('ask', {
-    body: { message, history, model: opts.model, effort: opts.effort },
+    body: {
+      message, history, model: opts.model, effort: opts.effort, space: opts.space,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
   });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
