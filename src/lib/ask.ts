@@ -1,5 +1,5 @@
 // Talks to the Supabase "ask" brain (supabase/functions/ask).
-import { supabase } from './supabase';
+import { DEMO, supabase } from './supabase';
 
 export type ModelKey = 'sonnet' | 'opus' | 'fable';
 export type Effort = 'high' | 'xhigh' | 'max';
@@ -30,7 +30,7 @@ export async function askAuthentic(
   history: ChatTurn[],
   opts: { model: ModelKey; effort: Effort; space?: string },
 ): Promise<AuthenticReply> {
-  if (process.env.EXPO_PUBLIC_DEMO === '1') return demoReply(opts);
+  if (DEMO) return demoReply(opts);
   const { data, error } = await supabase.functions.invoke('ask', {
     body: {
       message, history, model: opts.model, effort: opts.effort, space: opts.space,

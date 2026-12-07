@@ -1,5 +1,5 @@
 // Today board items (tasks, stays, clients, cars), stored privately per person.
-import { supabase } from './supabase';
+import { supabase, DEMO } from './supabase';
 import type { SpaceKey } from './spaces';
 
 export interface Item {
@@ -12,7 +12,6 @@ export interface Item {
   status: 'open' | 'done';
 }
 
-const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 let demoItems: Item[] = [
   { id: 'd1', space: 'salon', kind: 'client', title: 'Balayage + toner, Jess', detail: 'Bring 7N and gloss', starts_at: todayAt(10), status: 'open' },
   { id: 'd2', space: 'airbnb', kind: 'stay', title: 'Check-out 11am, check-in 4pm', detail: 'Cleaner confirmed', starts_at: todayAt(11), status: 'open' },

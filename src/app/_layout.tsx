@@ -4,14 +4,12 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { supabase, DEMO } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import SignIn from '@/components/SignIn';
 import { LockGate } from '@/components/LockGate';
 import { SpaceProvider } from '@/lib/spaceContext';
 
-// Demo mode (EXPO_PUBLIC_DEMO=1): skips sign-in and uses sample answers. For screenshots only.
-const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);

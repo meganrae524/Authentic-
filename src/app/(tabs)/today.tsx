@@ -1,3 +1,4 @@
+import { DEMO } from '@/lib/supabase';
 // Today board: your iCloud calendar + reminders for today, and your tasks, stays, clients and cars.
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
@@ -13,7 +14,6 @@ import { useTheme } from '@/lib/theme';
 type DeviceEntry = Awaited<ReturnType<typeof todayFromDevice>>[number];
 const KINDS = Object.keys(ITEM_KINDS) as Item['kind'][];
 
-const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 const demoDevice = (): DeviceEntry[] => {
   const at = (h: number, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d; };
   return [
