@@ -24,6 +24,19 @@
 2. In Terminal: `npx expo start`
 3. Open the iPhone **Camera**, point it at the QR code in Terminal, tap the banner.
 
+## B3. Share with a tester (they can be anywhere)
+
+1. Your tester installs **Expo Go** from the App Store (iPhone) or Google Play (Android).
+2. On your Mac, in the Authentic folder, run:
+   ```
+   npm install
+   npm run test-share
+   ```
+3. Screenshot the QR code in Terminal and text it to your tester. They point their **Camera** at it (iPhone) or scan it inside **Expo Go** (Android).
+4. Keep your Mac on and Terminal open while they test.
+
+Until the backend is connected (section A), the app runs in preview mode with sample data.
+
 ## C. Connect your iCloud data (in the app)
 
 1. Open Authentic → **☰** (top right) → **Your data · iCloud**.

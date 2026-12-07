@@ -3,6 +3,7 @@ import { DEMO } from '@/lib/supabase';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addItem, listToday, setDone, type Item } from '@/lib/items';
@@ -74,7 +75,7 @@ export default function Today() {
   const open = items.filter((i) => i.status === 'open').length;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{ padding: 18, paddingBottom: 140, maxWidth: 760, width: '100%', alignSelf: 'center', gap: 18 }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={theme.accent} />}

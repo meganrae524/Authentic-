@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { WEB_TAB_INSET } from '@/lib/layout';
 import { router } from 'expo-router';
 import { askAuthentic, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { loadPick } from '@/lib/pickStore';
@@ -48,7 +49,7 @@ export default function Chat() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top', 'bottom']}>
       {/* Top bar */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 }}>
         <Pressable onPress={() => setMessages([])} hitSlop={10} accessibilityLabel="New chat">
