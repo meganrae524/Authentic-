@@ -15,11 +15,11 @@
 
 ## Promotional text (170 max)
 
-Ask anything, create anything, code anything. Authentic learns how your brain works and how you need to hear things, so every answer feels like it came from you.
+Everything a top AI can do: ask, create, code, research. Plus real emotional depth and intelligence that learns how your brain works and how you need to hear things.
 
 ## Description
 
-Authentic is an AI that's true to you. Ask anything, create, write, code, plan, research: it does everything a top AI can, but it learns how your brain works and answers the way you need to hear it.
+Authentic is everything a top AI assistant is, with real emotional depth and intelligence. Ask anything, create, write, code, plan, research: it does it all, and it learns how your brain works and answers the way you need to hear it. An AI that's true to you.
 
 Ask anything and get deep, expert-level answers shaped by your own life and how you like to hear things, with facts checked against real sources and links you can tap.
 
