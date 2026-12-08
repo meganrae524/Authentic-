@@ -55,9 +55,9 @@ async function demoReply(opts: { model: ModelKey; effort: Effort }): Promise<Aut
   await new Promise((r) => setTimeout(r, 600));
   return {
     answer:
-      "You've got a full week, so let's protect your energy first.\n\n**Monday**\n- Two balayage clients, block 30 min between them\n- Airbnb turnover at 11, cleaner confirmed\n\n**Wednesday**\n- Dealership ops review, bring the inventory numbers\n\nOne thing: you've stacked three late nights. Want me to move Thursday's call so you get a real evening off?",
+      "You've got a full week, so let's protect your energy first.\n\n**Monday**\n- Finish the proposal draft in the morning, when you think clearest\n- Block 30 minutes after lunch with nothing in it\n\n**Wednesday**\n- Team check-in, bring the two decisions you need from them\n\nOne thing: you've stacked three late nights. Want me to move Thursday's call so you get a real evening off?",
     knowledge: { emotionalProfile: true, yourData: true, realSources: true },
-    sources: [{ title: 'Atlanta events this week', url: 'https://www.discoveratlanta.com/events/', cited: true }],
+    sources: [{ title: 'How to protect your energy at work', url: 'https://hbr.org/', cited: true }],
     model: opts.model,
     effort: opts.effort,
   };

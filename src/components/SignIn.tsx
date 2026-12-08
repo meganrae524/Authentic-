@@ -4,6 +4,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, Tex
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
+import { Wordmark } from '@/components/Wordmark';
 
 export default function SignIn() {
   const { theme } = useTheme();
@@ -38,10 +39,8 @@ export default function SignIn() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center', gap: 12 }}>
-          <Text style={{ color: theme.text, fontSize: 34, fontWeight: '600', fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }) }}>
-            Authentic
-          </Text>
-          <Text style={{ color: theme.muted, fontSize: 16, marginBottom: 16 }}>Your life, understood.</Text>
+          <Wordmark size={52} />
+          <Text style={{ color: theme.muted, fontSize: 18, marginBottom: 20 }}>Your life, understood.</Text>
           <TextInput style={field} placeholder="you@email.com" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
           <TextInput style={field} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry value={password} onChangeText={setPassword} />
           {msg && <Text style={{ color: theme.soft, fontSize: 14 }}>{msg}</Text>}

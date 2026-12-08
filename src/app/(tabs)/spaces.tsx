@@ -1,5 +1,5 @@
 // Spaces: pick an area of life. Chat and Today then focus on it.
-import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router } from 'expo-router';
@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { SPACES } from '@/lib/spaces';
 import { useSpace } from '@/lib/spaceContext';
 import { useTheme } from '@/lib/theme';
+import { display } from '@/lib/type';
 
 export default function Spaces() {
   const { theme } = useTheme();
@@ -17,7 +18,7 @@ export default function Spaces() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 120, maxWidth: 900, width: '100%', alignSelf: 'center' }}>
-        <Text style={{ color: theme.text, fontSize: 32, fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }), marginBottom: 4 }}>Spaces</Text>
+        <Text style={{ color: theme.text, ...display(34), marginBottom: 4 }}>Spaces</Text>
         <Text style={{ color: theme.muted, fontSize: 15, marginBottom: 20 }}>Pick one and Chat and Today focus on it.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {SPACES.map((s) => {

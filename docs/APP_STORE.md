@@ -24,7 +24,7 @@ Authentic is a personal AI that actually knows you.
 Ask anything and get deep, expert-level answers shaped by your own life and how you like to hear things, with facts checked against real sources and links you can tap.
 
 TODAY
-Your calendar, reminders and to-dos in one calm list, next to the things only you track: clients, stays, cars, tasks.
+Your calendar, reminders and to-dos in one calm list, next to the things only you track: tasks, goals and notes.
 
 SPACES
 Keep each part of your life in its own space. Pick one and everything focuses on it.

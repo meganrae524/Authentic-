@@ -1,11 +1,11 @@
-// Today board items (tasks, stays, clients, cars), stored privately per person.
+// Today board items (tasks, goals, notes), stored privately per person.
 import { supabase, DEMO } from './supabase';
-import type { SpaceKey } from './spaces';
+import type { ItemKind, SpaceKey } from './spaces';
 
 export interface Item {
   id: string;
   space: Exclude<SpaceKey, 'all'>;
-  kind: 'task' | 'stay' | 'client' | 'car';
+  kind: ItemKind;
   title: string;
   detail: string | null;
   starts_at: string | null;
@@ -13,11 +13,11 @@ export interface Item {
 }
 
 let demoItems: Item[] = [
-  { id: 'd1', space: 'salon', kind: 'client', title: 'Balayage + toner, Jess', detail: 'Bring 7N and gloss', starts_at: todayAt(10), status: 'open' },
-  { id: 'd2', space: 'airbnb', kind: 'stay', title: 'Check-out 11am, check-in 4pm', detail: 'Cleaner confirmed', starts_at: todayAt(11), status: 'open' },
-  { id: 'd3', space: 'dealership', kind: 'car', title: '2022 Range Rover detail + photos', detail: 'Lot B', starts_at: todayAt(13), status: 'open' },
-  { id: 'd4', space: 'boss', kind: 'task', title: 'Book dinner reservation for Friday', detail: null, starts_at: null, status: 'open' },
-  { id: 'd5', space: 'personal', kind: 'task', title: 'Gym', detail: null, starts_at: todayAt(18), status: 'done' },
+  { id: 'd1', space: 'work', kind: 'task', title: 'Finish the proposal draft', detail: 'Send by Friday', starts_at: todayAt(10), status: 'open' },
+  { id: 'd2', space: 'relationships', kind: 'task', title: 'Call Mom back', detail: null, starts_at: todayAt(12), status: 'open' },
+  { id: 'd3', space: 'growth', kind: 'goal', title: 'Read 20 pages', detail: null, starts_at: null, status: 'open' },
+  { id: 'd4', space: 'mind', kind: 'note', title: "Felt off after this morning's meeting", detail: 'Talk it through tonight', starts_at: null, status: 'open' },
+  { id: 'd5', space: 'health', kind: 'task', title: 'Walk', detail: null, starts_at: todayAt(18), status: 'done' },
 ];
 
 function todayAt(h: number) {

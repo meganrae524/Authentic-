@@ -7,7 +7,7 @@
 type DB = any;
 
 const SPACE_NAMES: Record<string, string> = {
-  salon: "Salon", airbnb: "Airbnb", dealership: "Dealership", boss: "CEO (the boss)", personal: "Personal",
+  mind: "Mind", relationships: "Relationships", work: "Work", health: "Health", money: "Money", growth: "Growth", personal: "Personal",
 };
 
 const fmt = (iso: string | null, tz: string) =>

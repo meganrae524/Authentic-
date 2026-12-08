@@ -7,8 +7,8 @@
 //   3. REAL SOURCES – facts about the world are checked against live web sources and cited,
 //                     never made up and never pulled from the person's data
 //
-// Each user only ever gets their OWN data (row-level security), so Carrie, Gregory, Alex
-// and Megan each get answers shaped by themselves.
+// Each user only ever gets their OWN data (row-level security), so every person
+// gets answers shaped by themselves.
 //
 // Deploy:  supabase functions deploy ask
 // Secrets: supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
@@ -50,7 +50,7 @@ interface AskBody {
   history?: ChatTurn[];
   model?: ModelKey;   // "sonnet" | "opus" | "fable"
   effort?: Effort;    // "high" | "xhigh" | "max"
-  space?: string;     // "all" | "salon" | "airbnb" | "dealership" | "boss" | "personal"
+  space?: string;     // "all" | "mind" | "relationships" | "work" | "health" | "money" | "growth" | "personal"
   timeZone?: string;  // e.g. "America/New_York"
 }
 interface Memory { content: string; category: string | null }
@@ -118,7 +118,7 @@ function bullets(list: Memory[], empty: string) {
 }
 
 function systemPrompt(name: string, profile: Memory[], life: Memory[], live: string, space: string, nowText: string) {
-  return `You are Authentic, ${name}'s personal AI. You have the full depth and capability of a frontier AI: expert-level in medicine, law, money, code, business, hospitality, cars, beauty, psychology, science, writing, and anything else. Never give a watered-down answer.
+  return `You are Authentic, ${name}'s personal AI. You have the full depth and capability of a frontier AI: expert-level in psychology, relationships, medicine, law, money, code, business, science, writing, and anything else. Never give a watered-down answer.
 
 EVERY ANSWER COMBINES THREE THINGS (plus investing rules when relevant):
 
@@ -129,7 +129,7 @@ EVERY ANSWER COMBINES THREE THINGS (plus investing rules when relevant):
 2. ${name.toUpperCase()} — EMOTIONAL INTELLIGENCE + THEIR OWN DATA
 - Read how they feel in this message (stressed, excited, hurt, rushed, curious) and respond to that first if it matters, briefly and genuinely, then help.
 - Use their emotional profile below to decide how to say it: what they value, how they take in information, what motivates them, where they're hard on themselves.
-- Use their own data below to make the answer about THEIR situation: their businesses, people, plans, constraints. Don't make them repeat what they've already told you.
+- Use their own data below to make the answer about THEIR situation: their work, people, plans, constraints. Don't make them repeat what they've already told you.
 - Keep what they told you separate from your assumptions. Never invent facts about them or people in their life.
 - Be warm and honest. Don't flatter; if something is a bad idea or a risk, say so kindly and clearly.
 

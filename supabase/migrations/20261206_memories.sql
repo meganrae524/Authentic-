@@ -6,7 +6,7 @@ create table if not exists public.memories (
   user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
   content     text not null,
   category    text,                       -- e.g. 'personality', 'emotional', 'values', 'communication', 'astrology' (emotional profile, always loaded)
-                                        --  or 'salon', 'airbnb', 'dealership', 'boss', 'personal' (life data)
+                                        --  or a Space key like 'work', 'relationships', 'health', 'personal' (life data)
   created_at  timestamptz not null default now()
 );
 

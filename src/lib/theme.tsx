@@ -1,13 +1,16 @@
 // Authentic themes: same app for everyone, 3 choices.
-//   classic = olive + baby pink   (automatic for women / anyone with no gender set)
+//   classic = olive + baby pink   (starting look for women / anyone with no style set)
 //   pick    = your still-to-decide combo (change PICK below)
-//   amber   = olive + amber orange (automatic for men)
-// A person's choice is saved to their profile and follows them to every device.
+//   amber   = olive + amber orange (starting look for men)
+// Women vs men only sets the STARTING look. Every theme and every icon stays open to
+// everyone, and a person's own choices win. Choices are saved to their profile and
+// follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { currentIcon, setIcon } from './appIcon';
+import { prefs } from './localPrefs';
 
 export const BASES = {
   olive:    { bg: '#2B3324', surface: '#353F2C', raised: '#3F4A35', text: '#F3EFE6', soft: '#E4E0D6', muted: '#9AA38E' },
@@ -71,42 +74,76 @@ export function buildTheme(id: ThemeId): Theme {
   };
 }
 
+// Women vs men: picks the starting theme + icon. Nothing is locked to either.
+export type Gender = 'women' | 'men';
+export const GENDER_CHOICES = [
+  { id: 'women' as Gender, label: 'Women', theme: 'classic' as ThemeId },
+  { id: 'men' as Gender, label: 'Men', theme: 'amber' as ThemeId },
+] as const;
+export const defaultThemeFor = (g: Gender): ThemeId => (g === 'men' ? 'amber' : 'classic');
+
+export function genderOf(user?: User | null): Gender {
+  const g = String(user?.user_metadata?.gender ?? '').toLowerCase();
+  return g === 'men' || g === 'male' || g === 'man' || g === 'm' ? 'men' : 'women';
+}
+
 export function autoTheme(user?: User | null): ThemeId {
   const chosen = user?.user_metadata?.theme;
   if (THEME_CHOICES.some((t) => t.id === chosen)) return chosen as ThemeId;
-  const g = String(user?.user_metadata?.gender ?? '').toLowerCase();
-  return g === 'male' || g === 'man' || g === 'm' ? 'amber' : 'classic';
+  return defaultThemeFor(genderOf(user));
 }
 
-const Ctx = createContext<{ theme: Theme; setTheme: (id: ThemeId) => void }>({
+const Ctx = createContext<{
+  theme: Theme;
+  setTheme: (id: ThemeId) => void;
+  gender: Gender;
+  setGender: (g: Gender) => void;
+}>({
   theme: buildTheme('classic'),
   setTheme: () => {},
+  gender: 'women',
+  setGender: () => {},
 });
 
 export function ThemeProvider({ user, children }: { user: User | null; children: ReactNode }) {
   // A choice made on this device wins; otherwise use the profile's saved/automatic theme.
   // Reset the local choice when a different person signs in.
   const [chosen, setChosen] = useState<ThemeId | null>(null);
+  const [gChosen, setGChosen] = useState<Gender | null>(null);
   const [forUser, setForUser] = useState(user?.id);
   if (forUser !== user?.id) {
     setForUser(user?.id);
     setChosen(null);
+    setGChosen(null);
   }
   const id = chosen ?? autoTheme(user);
+  const gender = gChosen ?? genderOf(user);
 
-  // The app icon follows the theme: amber theme → amber icon; leaving amber → back to pink.
+  // The app icon follows the theme (amber theme → amber icon; leaving amber → pink),
+  // unless the person picked an icon themselves. Then their pick stays.
   useEffect(() => {
+    if (prefs.iconPicked()) return;
     if (id === 'amber') setIcon('amber');
     else if (currentIcon() === 'amber') setIcon('default');
   }, [id]);
 
   const value = useMemo(() => ({
     theme: buildTheme(id),
+    gender,
     setTheme: (next: ThemeId) => {
       setChosen(next);
       supabase.auth.updateUser({ data: { theme: next } }).catch(() => {});
     },
-  }), [id]);
+    // Switching Women/Men resets to that group's starting look (theme + icon).
+    // They can still change either to anything afterwards.
+    setGender: (g: Gender) => {
+      const t = defaultThemeFor(g);
+      setGChosen(g);
+      setChosen(t);
+      prefs.setIconPicked(false);
+      supabase.auth.updateUser({ data: { gender: g, theme: t } }).catch(() => {});
+    },
+  }), [id, gender]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

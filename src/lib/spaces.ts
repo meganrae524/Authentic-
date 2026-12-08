@@ -1,20 +1,24 @@
-// The Spaces of your life. "Everything" shows all of them together.
+// The Spaces of a person's life. Same for everyone; "Everything" shows all of them together.
 export const SPACES = [
-  { key: 'all', name: 'Everything', icon: '✦', blurb: 'Your whole life at once' },
-  { key: 'salon', name: 'Salon', icon: '✂', blurb: 'Clients, color, extensions' },
-  { key: 'airbnb', name: 'Airbnb', icon: '⌂', blurb: 'Stays, turnovers, guests' },
-  { key: 'dealership', name: 'Dealership', icon: '◈', blurb: 'Cars, ops, team' },
-  { key: 'boss', name: 'CEO', icon: '◆', blurb: 'His life and companies' },
-  { key: 'personal', name: 'Personal', icon: '♡', blurb: 'Just you' },
+  { key: 'all', name: 'Everything', icon: '✦', blurb: 'All of you at once' },
+  { key: 'mind', name: 'Mind', icon: '◐', blurb: 'Feelings, stress, headspace' },
+  { key: 'relationships', name: 'Relationships', icon: '♡', blurb: 'People you love, hard talks' },
+  { key: 'work', name: 'Work', icon: '◈', blurb: 'Career, projects, big decisions' },
+  { key: 'health', name: 'Health', icon: '✚', blurb: 'Body, sleep, energy' },
+  { key: 'money', name: 'Money', icon: '◎', blurb: 'Goals, budget, choices' },
+  { key: 'growth', name: 'Growth', icon: '↗', blurb: "Learning, habits, who you're becoming" },
+  { key: 'personal', name: 'Personal', icon: '○', blurb: 'Everything else' },
 ] as const;
 
 export type SpaceKey = (typeof SPACES)[number]['key'];
 
 export const ITEM_KINDS = {
   task: { label: 'Task' },
-  stay: { label: 'Stay' },
-  client: { label: 'Client' },
-  car: { label: 'Car' },
+  goal: { label: 'Goal' },
+  note: { label: 'Note' },
 } as const;
 
+export type ItemKind = keyof typeof ITEM_KINDS;
+
+// Older entries may carry Space keys from earlier versions; show those as-is.
 export const spaceName = (key: string) => SPACES.find((s) => s.key === key)?.name ?? key;

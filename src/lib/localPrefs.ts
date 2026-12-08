@@ -22,6 +22,10 @@ export const prefs = {
   faceIdLock: () => read<boolean>('authentic.faceIdLock', true),
   setFaceIdLock: (on: boolean) => write('authentic.faceIdLock', on),
 
+  // True once the person picks an app icon themselves; the theme stops changing it.
+  iconPicked: () => read<boolean>('authentic.iconPicked', false),
+  setIconPicked: (on: boolean) => write('authentic.iconPicked', on),
+
   lastSync: () => read<number>('authentic.lastSync', 0),
   setLastSync: (t: number) => write('authentic.lastSync', t),
 

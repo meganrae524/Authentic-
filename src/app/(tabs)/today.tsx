@@ -1,7 +1,7 @@
 import { DEMO } from '@/lib/supabase';
-// Today board: your iCloud calendar + reminders for today, and your tasks, stays, clients and cars.
+// Today board: your iCloud calendar + reminders for today, and your own tasks, goals and notes.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useFocusEffect } from 'expo-router';
@@ -11,6 +11,7 @@ import { autoSync, todayFromDevice } from '@/lib/icloudSync';
 import { ITEM_KINDS, SPACES, spaceName } from '@/lib/spaces';
 import { useSpace } from '@/lib/spaceContext';
 import { useTheme } from '@/lib/theme';
+import { display } from '@/lib/type';
 
 type DeviceEntry = Awaited<ReturnType<typeof todayFromDevice>>[number];
 const KINDS = Object.keys(ITEM_KINDS) as Item['kind'][];
@@ -18,9 +19,9 @@ const KINDS = Object.keys(ITEM_KINDS) as Item['kind'][];
 const demoDevice = (): DeviceEntry[] => {
   const at = (h: number, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d; };
   return [
-    { id: 'x1', kind: 'event', title: 'Coffee with Carrie', at: at(8, 30), calendar: 'iCloud' },
-    { id: 'x2', kind: 'event', title: 'Dealership ops call', at: at(14), calendar: 'Work' },
-    { id: 'x3', kind: 'reminder', title: 'Order keratin bonds', at: at(17), calendar: 'Reminders' },
+    { id: 'x1', kind: 'event', title: 'Coffee with a friend', at: at(8, 30), calendar: 'iCloud' },
+    { id: 'x2', kind: 'event', title: 'Team check-in', at: at(14), calendar: 'Work' },
+    { id: 'x3', kind: 'reminder', title: 'Pick up groceries', at: at(17), calendar: 'Reminders' },
   ];
 };
 
@@ -84,7 +85,7 @@ export default function Today() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View>
             <Text style={{ color: theme.muted, fontSize: 14 }}>{date}</Text>
-            <Text style={{ color: theme.text, fontSize: 32, fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }) }}>Today</Text>
+            <Text style={{ color: theme.text, ...display(34) }}>Today</Text>
           </View>
           <Pressable onPress={() => router.push('/settings')} hitSlop={10} accessibilityLabel="Settings" style={{ paddingTop: 8 }}>
             <Text style={{ color: theme.accent, fontSize: 22 }}>☰</Text>

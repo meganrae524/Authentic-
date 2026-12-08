@@ -1,6 +1,6 @@
 // Main chat screen.
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -12,11 +12,18 @@ import { useSpace } from '@/lib/spaceContext';
 import { SPACES } from '@/lib/spaces';
 import { Composer } from '@/components/Composer';
 import { MessageView, type Message } from '@/components/MessageView';
+import { Wordmark } from '@/components/Wordmark';
+import { display } from '@/lib/type';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${++idCounter}`;
 
-const SUGGESTIONS = ['Plan my week', 'Price my Airbnb for this weekend', 'What should I invest in long term?', 'Help me reply to a client'];
+const SUGGESTIONS = [
+  { title: 'Talk something through', sub: "Something's on my mind", send: "Something's been on my mind. Can you help me talk it through?" },
+  { title: 'Plan my week', sub: 'Around my energy', send: 'Help me plan my week around my energy, not just my calendar.' },
+  { title: 'Write a hard message', sub: 'Kind and clear', send: 'Help me write a hard message that is kind but clear.' },
+  { title: 'Invest for the long term', sub: 'Fitted to my goals', send: 'What should I invest in for the long term? Fit it to my goals and what I already own.' },
+];
 
 export default function Chat() {
   const { theme } = useTheme();
@@ -63,38 +70,37 @@ export default function Chat() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top', 'bottom']}>
       {/* Top bar */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 }}>
-        <Pressable onPress={() => setMessages([])} hitSlop={10} accessibilityLabel="New chat">
-          <Text style={{ color: theme.accent, fontSize: 15, fontWeight: '600' }}>New chat</Text>
-        </Pressable>
+        <IconButton glyph="✎" label="New chat" onPress={() => setMessages([])} />
         <Pressable onPress={() => setSpace('all')} disabled={space === 'all'} accessibilityLabel={space === 'all' ? 'Authentic' : `In ${spaceInfo.name}. Tap to see everything`} style={{ alignItems: 'center' }}>
-          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600', fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }) }}>
-            Authentic
-          </Text>
+          <Wordmark size={28} center />
           {space !== 'all' ? (
             <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '600', marginTop: 1 }}>{spaceInfo.icon} {spaceInfo.name} ✕</Text>
           ) : null}
         </Pressable>
-        <Pressable onPress={() => router.push('/settings')} hitSlop={10} accessibilityLabel="Settings">
-          <Text style={{ color: theme.accent, fontSize: 22 }}>☰</Text>
-        </Pressable>
+        <IconButton glyph="☰" label="Settings" onPress={() => router.push('/settings')} />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
           {messages.length === 0 ? (
-            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24 }}>
-              <Text style={{ color: theme.text, fontSize: 30, fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }), marginBottom: 20 }}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 }} keyboardShouldPersistTaps="handled">
+              <Text style={{ color: theme.text, ...display(34), textAlign: 'center', marginBottom: 28 }}>
                 {firstName ? `Hey ${firstName}, what's on your mind?` : "What's on your mind?"}
               </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
                 {SUGGESTIONS.map((s) => (
-                  <Pressable key={s} onPress={() => send(s)}
-                    style={{ borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}>
-                    <Text style={{ color: theme.soft, fontSize: 14 }}>{s}</Text>
+                  <Pressable key={s.title} onPress={() => send(s.send)}
+                    style={({ pressed }) => ({
+                      flexBasis: '47%', flexGrow: 1, maxWidth: 340,
+                      borderWidth: 1, borderColor: theme.border, backgroundColor: pressed ? theme.raised : theme.surface,
+                      borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14,
+                    })}>
+                    <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>{s.title}</Text>
+                    <Text style={{ color: theme.muted, fontSize: 13, marginTop: 3 }}>{s.sub}</Text>
                   </Pressable>
                 ))}
               </View>
-            </View>
+            </ScrollView>
           ) : (
             <FlatList
               ref={list}
@@ -120,6 +126,19 @@ export default function Chat() {
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function IconButton({ glyph, label, onPress }: { glyph: string; label: string; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => ({
+        width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: pressed ? theme.raised : theme.surface, borderWidth: 1, borderColor: theme.border,
+      })}>
+      <Text style={{ color: theme.text, fontSize: 18 }}>{glyph}</Text>
+    </Pressable>
   );
 }
 
