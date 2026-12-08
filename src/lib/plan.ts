@@ -15,7 +15,7 @@ export const PLAN_INFO: Record<Tier, { name: string; price?: string; perks: stri
 
 // Stripe Payment Links (set in .env / EAS env). Buttons hide until they're set.
 const LINKS = {
-  go: process.env.EXPO_PUBLIC_GO_URL,
+  go: process.env.EXPO_PUBLIC_GO_URL || 'https://buy.stripe.com/9B6bJ39Yc7c9fQnfDx1kA00',
   plus: process.env.EXPO_PUBLIC_PLUS_URL,
   max: process.env.EXPO_PUBLIC_MAX_URL,
   manage: process.env.EXPO_PUBLIC_MANAGE_URL, // Stripe customer portal login link

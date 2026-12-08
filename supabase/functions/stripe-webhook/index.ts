@@ -7,9 +7,7 @@
 // Deploy (no JWT, Stripe calls it):  supabase functions deploy stripe-webhook --no-verify-jwt
 // Secrets:
 //   STRIPE_WEBHOOK_SECRET = whsec_...        (Stripe → Developers → Webhooks → your endpoint → Signing secret)
-//   STRIPE_LINK_GO        = plink_...        (the Payment Link id for Authentic Go)
-//   STRIPE_LINK_PLUS      = plink_...        (the Payment Link id for Authentic Plus)
-//   STRIPE_LINK_MAX       = plink_...        (the Payment Link id for Authentic Max)
+//   STRIPE_LINK_GO / _PLUS / _MAX = plink_... (optional; otherwise the plan is matched by price: $7.99 / $19.99 / $99.99)
 // Events to send: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -35,11 +33,13 @@ function timingSafeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-function tierForLink(link: string | null): "go" | "plus" | "max" | null {
+// Which plan they bought: by Payment Link id if set, otherwise by monthly price (in cents).
+const BY_PRICE: Record<number, "go" | "plus" | "max"> = { 799: "go", 1999: "plus", 9999: "max" };
+function tierFor(link: string | null, cents: number | null): "go" | "plus" | "max" | null {
   if (link && link === Deno.env.get("STRIPE_LINK_MAX")) return "max";
   if (link && link === Deno.env.get("STRIPE_LINK_GO")) return "go";
   if (link && link === Deno.env.get("STRIPE_LINK_PLUS")) return "plus";
-  return null;
+  return cents != null ? BY_PRICE[cents] ?? null : null;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
   try {
     if (event.type === "checkout.session.completed") {
       const userId = obj.client_reference_id;
-      const tier = tierForLink(obj.payment_link);
+      const tier = tierFor(obj.payment_link, obj.amount_subtotal ?? null);
       if (!userId || !UUID.test(userId) || !tier) {
         console.warn("Checkout without a known user or plan", { userId, link: obj.payment_link });
         return new Response("ignored", { status: 200 });
