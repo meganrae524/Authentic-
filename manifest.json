@@ -1,0 +1,17 @@
+{
+  "name": "Authentic",
+  "short_name": "Authentic",
+  "start_url": "/Authentic-/",
+  "scope": "/Authentic-/",
+  "display": "standalone",
+  "background_color": "#2B3324",
+  "theme_color": "#2B3324",
+  "icons": [
+    {
+      "src": "/Authentic-/icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
