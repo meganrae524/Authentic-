@@ -6,8 +6,8 @@
 create table if not exists public.items (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  space       text not null default 'personal',   -- salon | airbnb | dealership | boss | personal
-  kind        text not null default 'task',       -- task | stay | client | car
+  space       text not null default 'personal',   -- mind | relationships | work | health | money | growth | personal
+  kind        text not null default 'task',       -- task | goal | note
   title       text not null,
   detail      text,
   starts_at   timestamptz,

@@ -4,6 +4,7 @@ import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { prefs } from '@/lib/localPrefs';
 import { useTheme } from '@/lib/theme';
+import { Wordmark } from '@/components/Wordmark';
 
 const RELOCK_AFTER_MS = 60_000;
 
@@ -44,7 +45,7 @@ export function LockGate({ children }: { children: ReactNode }) {
   if (!locked) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
-      <Text style={{ color: theme.text, fontSize: 30, fontFamily: Platform.select({ ios: 'Georgia', default: 'serif' }) }}>Authentic</Text>
+      <Wordmark size={44} center />
       <Text style={{ color: theme.muted, fontSize: 15 }}>Locked</Text>
       <Pressable
         onPress={unlock}
