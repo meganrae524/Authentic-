@@ -34,6 +34,45 @@ const MAX_SEARCHES = Number(Deno.env.get("AUTHENTIC_MAX_SEARCHES") ?? "8");
 const MAX_MEMORIES = 30;
 const MAX_PAUSE_LOOPS = 5;
 
+// ---------- Plans: what each tier can use, and its monthly AI allowance ----------
+// Allowance = AI fees Authentic will spend on that person per calendar month (USD).
+// Keep it well under the price so every paying person is profitable.
+type Tier = "free" | "plus" | "max" | "owner";
+const TIERS: Record<Tier, { models: ModelKey[]; efforts: Effort[]; monthlyUsd: number; searches: number }> = {
+  free:  { models: ["sonnet"],                  efforts: ["high"],                 monthlyUsd: Number(Deno.env.get("AUTHENTIC_FREE_USD") ?? "1.50"), searches: 3 },
+  plus:  { models: ["sonnet", "opus"],          efforts: ["high", "xhigh"],        monthlyUsd: Number(Deno.env.get("AUTHENTIC_PLUS_USD") ?? "8"),    searches: 8 },
+  max:   { models: ["sonnet", "opus", "fable"], efforts: ["high", "xhigh", "max"], monthlyUsd: Number(Deno.env.get("AUTHENTIC_MAX_USD") ?? "22"),    searches: 8 },
+  owner: { models: ["sonnet", "opus", "fable"], efforts: ["high", "xhigh", "max"], monthlyUsd: Infinity,                                              searches: 8 },
+};
+// API prices per million tokens (input, output). Web search: $10 per 1,000 searches.
+const PRICES: Record<ModelKey, { in: number; out: number }> = {
+  sonnet: { in: 2, out: 10 },
+  opus:   { in: 4, out: 20 },
+  fable:  { in: 10, out: 50 },
+};
+const SEARCH_USD = 0.01;
+
+// deno-lint-ignore no-explicit-any
+function costOf(modelKey: ModelKey, u: any): number {
+  const p = PRICES[modelKey];
+  const input = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0) * 0.05;
+  const output = u.output_tokens ?? 0;
+  const searches = u.server_tool_use?.web_search_requests ?? 0;
+  return (input * p.in + output * p.out) / 1_000_000 + searches * SEARCH_USD;
+}
+
+// deno-lint-ignore no-explicit-any
+async function loadPlan(admin: any, userId: string) {
+  const { data } = await admin.from("plans").select("tier, current_period_end").eq("user_id", userId).maybeSingle();
+  let tier: Tier = (data?.tier as Tier) ?? "free";
+  // A paid plan whose period has ended (and wasn't renewed) falls back to free.
+  if ((tier === "plus" || tier === "max") && data?.current_period_end && new Date(data.current_period_end) < new Date()) tier = "free";
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+  const { data: rows } = await admin.from("usage_log").select("cost_usd").eq("user_id", userId).gte("created_at", monthStart);
+  const spent = (rows ?? []).reduce((s: number, r: { cost_usd: number }) => s + Number(r.cost_usd), 0);
+  return { tier, spent };
+}
+
 // Memory categories that describe who the person is emotionally.
 const PROFILE_CATEGORIES = ["personality", "emotional", "values", "communication", "astrology"];
 
@@ -167,11 +206,13 @@ async function callClaude(
   messages: unknown[],
   modelKey: ModelKey,
   effort: Effort,
+  maxSearches: number,
 ) {
   const m = MODELS[modelKey];
   let convo = [...messages];
   // deno-lint-ignore no-explicit-any
   let data: any;
+  let cost = 0; // summed across every round trip, including paused web research
 
   for (let i = 0; i <= MAX_PAUSE_LOOPS; i++) {
     const res = await fetch(ANTHROPIC_URL, {
@@ -189,12 +230,13 @@ async function callClaude(
         // Fable has adaptive thinking always on; the others turn it on here.
         ...(m.adaptiveAlwaysOn ? {} : { thinking: { type: "adaptive" } }),
         output_config: { effort },
-        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: MAX_SEARCHES }],
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: Math.min(maxSearches, MAX_SEARCHES) }],
       }),
     });
 
     if (!res.ok) throw new Error(`Anthropic ${res.status}: ${await res.text()}`);
     data = await res.json();
+    if (data.usage) cost += costOf(modelKey, data.usage);
 
     // Long web research can pause; send the paused turn back unchanged to continue.
     if (data.stop_reason === "pause_turn") {
@@ -226,7 +268,7 @@ async function callClaude(
     .slice(0, 10);
 
   const usedWeb = blocks.some((b) => b.type === "server_tool_use" && b.name === "web_search");
-  return { text, sources, usedWeb, usage: data.usage };
+  return { text, sources, usedWeb, usage: data.usage, cost };
 }
 
 // ---------- HTTP handler ----------
@@ -261,8 +303,26 @@ Deno.serve(async (req) => {
     const name = await displayName(supabase, user);
     const history = (body.history ?? []).slice(-20).map((t) => ({ role: t.role, content: t.content }));
 
-    const modelKey: ModelKey = body.model && body.model in MODELS ? body.model : DEFAULT_MODEL;
-    const effort: Effort = body.effort && EFFORTS.includes(body.effort) ? body.effort : DEFAULT_EFFORT;
+    // Plan check: server-side admin client (plans/usage are read-only to the app).
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const plan = await loadPlan(admin, user.id);
+    const rules = TIERS[plan.tier];
+    if (plan.spent >= rules.monthlyUsd) {
+      // 200 + error so the app shows this message as-is.
+      return json({
+        error: plan.tier === "free"
+          ? "You've used this month's free answers. Upgrade to Authentic Plus in Settings to keep going."
+          : "You've used this month's answers on your plan. Upgrade in Settings, or it resets on the 1st.",
+        limit: true,
+        tier: plan.tier,
+      });
+    }
+
+    // Ask for a model/depth your plan doesn't include → use the best one it does (no dead ends).
+    const wantModel: ModelKey = body.model && body.model in MODELS ? body.model : DEFAULT_MODEL;
+    const wantEffort: Effort = body.effort && EFFORTS.includes(body.effort) ? body.effort : DEFAULT_EFFORT;
+    const modelKey: ModelKey = rules.models.includes(wantModel) ? wantModel : rules.models[rules.models.length - 1];
+    const effort: Effort = rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
 
     const result = await callClaude(
       apiKey,
@@ -270,9 +330,19 @@ Deno.serve(async (req) => {
       [...history, { role: "user", content: body.message }],
       modelKey,
       effort,
+      rules.searches,
     );
 
+    await admin.from("usage_log").insert({ user_id: user.id, model: modelKey, effort, cost_usd: result.cost.toFixed(5) });
+    const spent = plan.spent + result.cost;
+
     return json({
+      plan: {
+        tier: plan.tier,
+        usedPct: Number.isFinite(rules.monthlyUsd) ? Math.min(100, Math.round((spent / rules.monthlyUsd) * 100)) : 0,
+        // Set when their pick wasn't in their plan, so the app can say "Plus unlocks Opus".
+        requested: modelKey !== wantModel || effort !== wantEffort ? { model: wantModel, effort: wantEffort } : undefined,
+      },
       answer: result.text,
       knowledge: {
         emotionalProfile: profile.length > 0,

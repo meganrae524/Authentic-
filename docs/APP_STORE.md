@@ -49,12 +49,18 @@ personal assistant,AI,planner,calendar,reminders,schedule,organizer,journal,chat
 
 First release.
 
+## Pricing and availability
+
+- **Price:** Free (Tier 0). Paid plans are Authentic Plus and Max, bought on the web through Stripe.
+- **Availability:** United States only for now. US apps may link to web checkout (Guideline 3.1.1(a) / 3.1.3, US storefront). Other countries need Apple In-App Purchase first.
+- **Small Business Program:** enroll (developer.apple.com/app-store/small-business-program) so any future In-App Purchase fee is 15%, not 30%.
+
 ## App Review information
 
 - **Sign-in required:** Yes
 - **Demo account:** create a test account in the app (Create account), confirm its email, then enter that email and password here.
 - **Notes:**
-  > Authentic is a personal AI assistant. Sign in with the demo account above, then type a question in Chat. Calendar, Reminders and Contacts are optional and only read after the user taps Connect in Settings. Account deletion: Settings → Delete account. App icon switching is in Settings → App icon.
+  > Authentic is a personal AI assistant. Sign in with the demo account above, then type a question in Chat. Calendar, Reminders and Contacts are optional and only read after the user taps Connect in Settings. Account deletion: Settings → Delete account. App icon switching is in Settings → App icon. Settings → Your plan shows the free monthly allowance and links (US storefront) to optional web subscriptions.
 
 ## Age rating answers
 

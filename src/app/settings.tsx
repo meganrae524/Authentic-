@@ -9,6 +9,7 @@ import { buildTheme, GENDER_CHOICES, THEME_CHOICES, useTheme, type Theme } from 
 import { connect, permissionStatus, syncNow, type SourceKey } from '@/lib/icloudSync';
 import { prefs } from '@/lib/localPrefs';
 import { canChangeIcon, currentIcon, ICON_CHOICES, setIcon, type IconId } from '@/lib/appIcon';
+import { PlanCard } from '@/components/PlanCard';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
   { key: 'calendar', label: 'Calendar', desc: 'Every calendar on this device, iCloud included' },
@@ -86,6 +87,10 @@ export default function Settings() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center', paddingBottom: 60 }}>
+        {/* Plan */}
+        <Label theme={theme}>Your plan</Label>
+        <PlanCard theme={theme} />
+
         {/* Your data */}
         <Label theme={theme}>Your data · iCloud</Label>
         <Card theme={theme}>

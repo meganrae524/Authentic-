@@ -23,6 +23,8 @@ export interface AuthenticReply {
   sources: { title: string; url: string; cited: boolean }[];
   model: ModelKey;
   effort: Effort;
+  // Set when their pick wasn't in their plan and a lighter one answered instead.
+  plan?: { tier: string; usedPct: number; requested?: { model: ModelKey; effort: Effort } };
 }
 
 export async function askAuthentic(
@@ -47,6 +49,10 @@ export function knowledgeLabel(r: AuthenticReply): string {
   if (r.knowledge.emotionalProfile) parts.push('Knows you');
   if (r.knowledge.yourData) parts.push('Your data');
   if (r.knowledge.realSources) parts.push('Real sources');
+  if (r.plan?.requested) {
+    const used = MODEL_OPTIONS.find((m) => m.key === r.model)?.name ?? r.model;
+    parts.push(`Answered by ${used} · upgrade in Settings for more`);
+  }
   return parts.join(' · ');
 }
 
