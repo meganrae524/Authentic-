@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEB_TAB_INSET } from '@/lib/layout';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { askAuthentic, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { loadPick } from '@/lib/pickStore';
 import { supabase } from '@/lib/supabase';
@@ -16,7 +16,7 @@ import { MessageView, type Message } from '@/components/MessageView';
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${++idCounter}`;
 
-const SUGGESTIONS = ['Plan my week', 'Price my Airbnb for this weekend', 'Help me reply to a client', 'Teach me something deep'];
+const SUGGESTIONS = ['Plan my week', 'Price my Airbnb for this weekend', 'What should I invest in long term?', 'Help me reply to a client'];
 
 export default function Chat() {
   const { theme } = useTheme();
@@ -29,6 +29,8 @@ export default function Chat() {
   const [busy, setBusy] = useState(false);
   const list = useRef<FlatList<Message>>(null);
   const firstName = useFirstName();
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const lastAsked = useRef<string | null>(null);
 
   const send = async (text: string) => {
     const history: ChatTurn[] = messages
@@ -47,6 +49,15 @@ export default function Chat() {
       setBusy(false);
     }
   };
+
+  // Opened from Invest (or elsewhere) with a question: send it once.
+  useEffect(() => {
+    if (!q || q === lastAsked.current || busy) return;
+    lastAsked.current = q;
+    router.setParams({ q: undefined });
+    send(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top', 'bottom']}>

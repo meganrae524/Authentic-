@@ -94,5 +94,20 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
     sections.push("THEIR iMESSAGES (related + most recent):\n" + lines.join("\n"));
   }
 
+  // Investing: their goals, holdings and watchlist (Invest tab)
+  const [{ data: prof }, { data: holds }, { data: watch }] = await Promise.all([
+    db.from("invest_profile").select("goal, horizon, risk, monthly").maybeSingle(),
+    db.from("holdings").select("symbol, shares, cost_basis, account").limit(100),
+    db.from("watchlist").select("symbol").limit(60),
+  ]);
+  if (prof || holds?.length || watch?.length) {
+    used = true;
+    const lines: string[] = [];
+    if (prof) lines.push(`- Goals: ${prof.goal ?? "not set"} · horizon ${prof.horizon ?? "not set"} · risk ${prof.risk ?? "not set"}${prof.monthly ? ` · can invest about $${prof.monthly}/month` : ""}`);
+    if (holds?.length) lines.push("- Holdings: " + holds.map((h: Record<string, unknown>) => `${h.symbol} ${h.shares} sh${h.cost_basis ? ` @ $${h.cost_basis}` : ""}${h.account ? ` (${h.account})` : ""}`).join("; "));
+    if (watch?.length) lines.push("- Watchlist: " + watch.map((w: Record<string, string>) => w.symbol).join(", "));
+    sections.push("THEIR INVESTING (from the Invest tab; prices are NOT here, look them up):\n" + lines.join("\n"));
+  }
+
   return { text: sections.join("\n\n"), used };
 }

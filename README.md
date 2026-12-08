@@ -35,6 +35,7 @@ Authentic is the assistant I wanted: the depth of a frontier model, the emotiona
 | **Today board** | Today's iCloud calendar and reminders next to your tasks, Airbnb stays, salon clients and cars. |
 | **Spaces** | Salon, Airbnb, Dealership, CEO, Personal. Pick one and Chat and Today focus on it. |
 | **All your iCloud, merged** | Calendar, Reminders and Contacts from every iPhone, iPad and Mac you sign into, plus iMessages through a read-only Mac helper. Each device adds its own data; duplicates are skipped. |
+| **Invest** | Live prices, charts, watchlist, portfolio value and your long-term plan. Deep long-term analysis of any stock or your whole portfolio, fitted to your goals, with sources. Research only; no trading. |
 | **Face ID lock** | Locks when you open the app or come back after a minute. |
 
 <div align="center">

@@ -4,8 +4,8 @@ import { AppState } from 'react-native';
 
 // Your Authentic Supabase project. These are the public, safe-to-share values
 // (row-level security protects the data). Override with EXPO_PUBLIC_* in .env if needed.
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://fnjxtrlnvdahcpeqvxcg.supabase.co';
-const supabasePublishableKey =
+export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://fnjxtrlnvdahcpeqvxcg.supabase.co';
+export const supabasePublishableKey =
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_J9fPW8_9ot_mNXJWVnr7Vw_8RWW4XHO';
 
 // Preview mode (sample data, no sign-in): only when asked for, e.g. for screenshots.
