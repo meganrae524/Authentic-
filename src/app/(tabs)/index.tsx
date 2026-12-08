@@ -1,6 +1,6 @@
 // Main chat screen.
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router } from 'expo-router';
@@ -72,7 +72,7 @@ export default function Chat() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
           {messages.length === 0 ? (
-            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24 }}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 }} keyboardShouldPersistTaps="handled">
               <Text style={{ color: theme.text, ...display(34), textAlign: 'center', marginBottom: 28 }}>
                 {firstName ? `Hey ${firstName}, what's on your mind?` : "What's on your mind?"}
               </Text>
@@ -89,7 +89,7 @@ export default function Chat() {
                   </Pressable>
                 ))}
               </View>
-            </View>
+            </ScrollView>
           ) : (
             <FlatList
               ref={list}
