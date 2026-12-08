@@ -1,10 +1,10 @@
--- Authentic: plans (Free / Plus / Max) and AI usage per person.
+-- Authentic: plans (Free / Go / Plus / Max) and AI usage per person.
 -- People can READ their own plan and usage. Only the server (service role) can WRITE them,
 -- so nobody can give themselves a free upgrade from the app.
 
 create table if not exists public.plans (
   user_id                 uuid primary key references auth.users(id) on delete cascade,
-  tier                    text not null default 'free' check (tier in ('free', 'plus', 'max', 'owner')),
+  tier                    text not null default 'free' check (tier in ('free', 'go', 'plus', 'max', 'owner')),
   source                  text,                 -- 'stripe' | 'apple' | 'manual'
   stripe_customer_id      text,
   stripe_subscription_id  text,

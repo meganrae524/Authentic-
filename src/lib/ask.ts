@@ -1,11 +1,12 @@
 // Talks to the Supabase "ask" brain (supabase/functions/ask).
 import { DEMO, supabase } from './supabase';
 
-export type ModelKey = 'sonnet' | 'opus' | 'fable';
+export type ModelKey = 'haiku' | 'sonnet' | 'opus' | 'fable';
 export type Effort = 'high' | 'xhigh' | 'max';
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
 export const MODEL_OPTIONS: { key: ModelKey; name: string; desc: string; badge?: string }[] = [
+  { key: 'haiku', name: 'Haiku 5.5', desc: 'Quick answers, the most of them on Free' },
   { key: 'sonnet', name: 'Sonnet 5.5', desc: 'Fast and smart for everyday questions' },
   { key: 'opus', name: 'Opus 5.5', desc: 'Deep answers on anything' },
   { key: 'fable', name: 'Fable 5.2', desc: 'Most capable, for the hardest problems', badge: 'Highest' },

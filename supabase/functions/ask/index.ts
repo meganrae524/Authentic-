@@ -19,10 +19,11 @@ import { loadLifeContext } from "./lifeContext.ts";
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 // Model picker (like Claude's). The app sends a key; only these are allowed.
 const MODELS = {
+  haiku:  { id: "claude-haiku-5-5",  adaptiveAlwaysOn: false, lite: true }, // quick + very cheap (Free default)
   sonnet: { id: "claude-sonnet-5-5", adaptiveAlwaysOn: false }, // fast + smart
   opus:   { id: "claude-opus-5-5",   adaptiveAlwaysOn: false }, // deep (default)
   fable:  { id: "claude-fable-5-2",  adaptiveAlwaysOn: true  }, // most capable
-} as const;
+} as { [k in "haiku" | "sonnet" | "opus" | "fable"]: { id: string; adaptiveAlwaysOn: boolean; lite?: boolean } };
 type ModelKey = keyof typeof MODELS;
 const DEFAULT_MODEL: ModelKey = (Deno.env.get("AUTHENTIC_DEFAULT_MODEL") as ModelKey) ?? "opus";
 
@@ -37,18 +38,24 @@ const MAX_PAUSE_LOOPS = 5;
 // ---------- Plans: what each tier can use, and its monthly AI allowance ----------
 // Allowance = AI fees Authentic will spend on that person per calendar month (USD).
 // Keep it well under the price so every paying person is profitable.
-type Tier = "free" | "plus" | "max" | "owner";
-const TIERS: Record<Tier, { models: ModelKey[]; efforts: Effort[]; monthlyUsd: number; searches: number }> = {
-  free:  { models: ["sonnet"],                  efforts: ["high"],                 monthlyUsd: Number(Deno.env.get("AUTHENTIC_FREE_USD") ?? "1.50"), searches: 3 },
-  plus:  { models: ["sonnet", "opus"],          efforts: ["high", "xhigh"],        monthlyUsd: Number(Deno.env.get("AUTHENTIC_PLUS_USD") ?? "8"),    searches: 8 },
-  max:   { models: ["sonnet", "opus", "fable"], efforts: ["high", "xhigh", "max"], monthlyUsd: Number(Deno.env.get("AUTHENTIC_MAX_USD") ?? "22"),    searches: 8 },
-  owner: { models: ["sonnet", "opus", "fable"], efforts: ["high", "xhigh", "max"], monthlyUsd: Infinity,                                              searches: 8 },
+// Prices line up with ChatGPT / Claude / Gemini: Free, ~$8, ~$20, ~$100.
+type Tier = "free" | "go" | "plus" | "max" | "owner";
+type Rules = { models: ModelKey[]; fallback: ModelKey; efforts: Effort[]; monthlyUsd: number; searches: number };
+const env = (k: string, d: string) => Number(Deno.env.get(k) ?? d);
+const ALL: ModelKey[] = ["haiku", "sonnet", "opus", "fable"];
+const TIERS: Record<Tier, Rules> = {
+  free:  { models: ["haiku", "sonnet"],         fallback: "haiku",  efforts: ["high"],                 monthlyUsd: env("AUTHENTIC_FREE_USD", "1.50"), searches: 2 },
+  go:    { models: ["haiku", "sonnet"],         fallback: "sonnet", efforts: ["high", "xhigh"],        monthlyUsd: env("AUTHENTIC_GO_USD", "3.50"),   searches: 5 },
+  plus:  { models: ["haiku", "sonnet", "opus"], fallback: "opus",   efforts: ["high", "xhigh"],        monthlyUsd: env("AUTHENTIC_PLUS_USD", "10"),   searches: 8 },
+  max:   { models: ALL,                         fallback: "opus",   efforts: ["high", "xhigh", "max"], monthlyUsd: env("AUTHENTIC_MAX_USD", "55"),    searches: 8 },
+  owner: { models: ALL,                         fallback: "opus",   efforts: ["high", "xhigh", "max"], monthlyUsd: Infinity,                      searches: 8 },
 };
 // API prices per million tokens (input, output). Web search: $10 per 1,000 searches.
 const PRICES: Record<ModelKey, { in: number; out: number }> = {
+  haiku:  { in: 0.1, out: 0.5 },
   sonnet: { in: 2, out: 10 },
   opus:   { in: 4, out: 20 },
-  fable:  { in: 10, out: 50 },
+  fable:  { in: 8, out: 40 },
 };
 const SEARCH_USD = 0.01;
 
@@ -66,7 +73,7 @@ async function loadPlan(admin: any, userId: string) {
   const { data } = await admin.from("plans").select("tier, current_period_end").eq("user_id", userId).maybeSingle();
   let tier: Tier = (data?.tier as Tier) ?? "free";
   // A paid plan whose period has ended (and wasn't renewed) falls back to free.
-  if ((tier === "plus" || tier === "max") && data?.current_period_end && new Date(data.current_period_end) < new Date()) tier = "free";
+  if ((tier === "go" || tier === "plus" || tier === "max") && data?.current_period_end && new Date(data.current_period_end) < new Date()) tier = "free";
   const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
   const { data: rows } = await admin.from("usage_log").select("cost_usd").eq("user_id", userId).gte("created_at", monthStart);
   const spent = (rows ?? []).reduce((s: number, r: { cost_usd: number }) => s + Number(r.cost_usd), 0);
@@ -87,7 +94,7 @@ interface ChatTurn { role: Role; content: string }
 interface AskBody {
   message: string;
   history?: ChatTurn[];
-  model?: ModelKey;   // "sonnet" | "opus" | "fable"
+  model?: ModelKey;   // "haiku" | "sonnet" | "opus" | "fable"
   effort?: Effort;    // "high" | "xhigh" | "max"
   space?: string;     // "all" | "mind" | "relationships" | "work" | "health" | "money" | "growth" | "personal"
   timeZone?: string;  // e.g. "America/New_York"
@@ -227,9 +234,9 @@ async function callClaude(
         max_tokens: 32000,
         system,
         messages: convo,
-        // Fable has adaptive thinking always on; the others turn it on here.
-        ...(m.adaptiveAlwaysOn ? {} : { thinking: { type: "adaptive" } }),
-        output_config: { effort },
+        // Fable has adaptive thinking always on; Sonnet/Opus turn it on here; Haiku answers directly.
+        ...(m.lite || m.adaptiveAlwaysOn ? {} : { thinking: { type: "adaptive" } }),
+        ...(m.lite ? {} : { output_config: { effort } }),
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: Math.min(maxSearches, MAX_SEARCHES) }],
       }),
     });
@@ -311,7 +318,7 @@ Deno.serve(async (req) => {
       // 200 + error so the app shows this message as-is.
       return json({
         error: plan.tier === "free"
-          ? "You've used this month's free answers. Upgrade to Authentic Plus in Settings to keep going."
+          ? "You've used this month's free answers. Plans start at $7.99 in Settings, or it resets on the 1st."
           : "You've used this month's answers on your plan. Upgrade in Settings, or it resets on the 1st.",
         limit: true,
         tier: plan.tier,
@@ -321,7 +328,7 @@ Deno.serve(async (req) => {
     // Ask for a model/depth your plan doesn't include → use the best one it does (no dead ends).
     const wantModel: ModelKey = body.model && body.model in MODELS ? body.model : DEFAULT_MODEL;
     const wantEffort: Effort = body.effort && EFFORTS.includes(body.effort) ? body.effort : DEFAULT_EFFORT;
-    const modelKey: ModelKey = rules.models.includes(wantModel) ? wantModel : rules.models[rules.models.length - 1];
+    const modelKey: ModelKey = rules.models.includes(wantModel) ? wantModel : rules.fallback;
     const effort: Effort = rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
 
     const result = await callClaude(

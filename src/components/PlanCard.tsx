@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { canManage, canUpgrade, loadPlan, manage, PLAN_INFO, upgrade, type Tier } from '@/lib/plan';
 import type { Theme } from '@/lib/theme';
 
-const ALLOWANCE_USD: Record<Tier, number> = { free: 1.5, plus: 8, max: 22, owner: Infinity };
+const ALLOWANCE_USD: Record<Tier, number> = { free: 1.5, go: 3.5, plus: 10, max: 55, owner: Infinity };
 
 export function PlanCard({ theme }: { theme: Theme }) {
   const [tier, setTier] = useState<Tier>('free');
@@ -19,7 +19,7 @@ export function PlanCard({ theme }: { theme: Theme }) {
   const info = PLAN_INFO[tier];
   const cap = ALLOWANCE_USD[tier];
   const pct = Number.isFinite(cap) ? Math.min(100, Math.round((spent / cap) * 100)) : 0;
-  const offers = (['plus', 'max'] as const).filter((t) => canUpgrade(t) && rank(t) > rank(tier));
+  const offers = (['go', 'plus', 'max'] as const).filter((t) => canUpgrade(t) && rank(t) > rank(tier));
 
   return (
     <View style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
@@ -44,7 +44,7 @@ export function PlanCard({ theme }: { theme: Theme }) {
         </Pressable>
       ))}
 
-      {(tier === 'plus' || tier === 'max') && canManage() && (
+      {(tier === 'go' || tier === 'plus' || tier === 'max') && canManage() && (
         <Pressable accessibilityRole="button" onPress={manage} style={{ padding: 10, alignItems: 'center' }}>
           <Text style={{ color: theme.soft, fontSize: 14 }}>Manage or cancel subscription</Text>
         </Pressable>
@@ -53,4 +53,4 @@ export function PlanCard({ theme }: { theme: Theme }) {
   );
 }
 
-const rank = (t: Tier) => ({ free: 0, plus: 1, max: 2, owner: 3 })[t];
+const rank = (t: Tier) => ({ free: 0, go: 1, plus: 2, max: 3, owner: 4 })[t];

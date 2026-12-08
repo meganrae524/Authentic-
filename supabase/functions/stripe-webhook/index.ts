@@ -7,6 +7,7 @@
 // Deploy (no JWT, Stripe calls it):  supabase functions deploy stripe-webhook --no-verify-jwt
 // Secrets:
 //   STRIPE_WEBHOOK_SECRET = whsec_...        (Stripe → Developers → Webhooks → your endpoint → Signing secret)
+//   STRIPE_LINK_GO        = plink_...        (the Payment Link id for Authentic Go)
 //   STRIPE_LINK_PLUS      = plink_...        (the Payment Link id for Authentic Plus)
 //   STRIPE_LINK_MAX       = plink_...        (the Payment Link id for Authentic Max)
 // Events to send: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted
@@ -34,8 +35,9 @@ function timingSafeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-function tierForLink(link: string | null): "plus" | "max" | null {
+function tierForLink(link: string | null): "go" | "plus" | "max" | null {
   if (link && link === Deno.env.get("STRIPE_LINK_MAX")) return "max";
+  if (link && link === Deno.env.get("STRIPE_LINK_GO")) return "go";
   if (link && link === Deno.env.get("STRIPE_LINK_PLUS")) return "plus";
   return null;
 }

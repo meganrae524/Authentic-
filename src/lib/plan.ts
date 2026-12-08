@@ -3,23 +3,25 @@
 import { Linking } from 'react-native';
 import { DEMO, supabase } from './supabase';
 
-export type Tier = 'free' | 'plus' | 'max' | 'owner';
+export type Tier = 'free' | 'go' | 'plus' | 'max' | 'owner';
 
 export const PLAN_INFO: Record<Tier, { name: string; price?: string; perks: string }> = {
-  free: { name: 'Free', perks: 'Sonnet · Deep thinking · a monthly allowance of answers' },
-  plus: { name: 'Authentic Plus', price: process.env.EXPO_PUBLIC_PLUS_PRICE || '$14.99/month', perks: 'Opus + Sonnet · Deeper thinking · about 5× the answers' },
-  max: { name: 'Authentic Max', price: process.env.EXPO_PUBLIC_MAX_PRICE || '$39.99/month', perks: 'Every model incl. Fable · Max thinking · about 15× the answers' },
+  free: { name: 'Free', perks: 'Haiku + Sonnet · web sources · knows you · a monthly allowance' },
+  go: { name: 'Authentic Go', price: process.env.EXPO_PUBLIC_GO_PRICE || '$7.99/month', perks: 'Sonnet as your default · Deeper thinking · more answers' },
+  plus: { name: 'Authentic Plus', price: process.env.EXPO_PUBLIC_PLUS_PRICE || '$19.99/month', perks: 'Opus · Deeper thinking · about 7× Free' },
+  max: { name: 'Authentic Max', price: process.env.EXPO_PUBLIC_MAX_PRICE || '$99.99/month', perks: 'Every model incl. Fable · Max thinking · about 35× Free' },
   owner: { name: 'Owner', perks: 'Everything, unlimited' },
 };
 
 // Stripe Payment Links (set in .env / EAS env). Buttons hide until they're set.
 const LINKS = {
+  go: process.env.EXPO_PUBLIC_GO_URL,
   plus: process.env.EXPO_PUBLIC_PLUS_URL,
   max: process.env.EXPO_PUBLIC_MAX_URL,
   manage: process.env.EXPO_PUBLIC_MANAGE_URL, // Stripe customer portal login link
 };
 
-export const canUpgrade = (t: 'plus' | 'max') => !!LINKS[t];
+export const canUpgrade = (t: 'go' | 'plus' | 'max') => !!LINKS[t];
 export const canManage = () => !!LINKS.manage;
 
 export async function loadPlan(): Promise<{ tier: Tier; spentUsd: number }> {
@@ -33,13 +35,13 @@ export async function loadPlan(): Promise<{ tier: Tier; spentUsd: number }> {
     supabase.from('usage_log').select('cost_usd').gte('created_at', monthStart),
   ]);
   let tier = (plan?.tier as Tier) ?? 'free';
-  if ((tier === 'plus' || tier === 'max') && plan?.current_period_end && new Date(plan.current_period_end) < now) tier = 'free';
+  if ((tier === 'go' || tier === 'plus' || tier === 'max') && plan?.current_period_end && new Date(plan.current_period_end) < now) tier = 'free';
   const spentUsd = (rows ?? []).reduce((s, r) => s + Number(r.cost_usd), 0);
   return { tier, spentUsd };
 }
 
 // Opens checkout with their account attached, so the payment lands on the right person.
-export async function upgrade(t: 'plus' | 'max') {
+export async function upgrade(t: 'go' | 'plus' | 'max') {
   const base = LINKS[t];
   if (!base) return;
   const { data } = await supabase.auth.getUser();
