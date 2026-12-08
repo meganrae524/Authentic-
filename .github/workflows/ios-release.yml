@@ -1,0 +1,29 @@
+# Build Authentic for iPhone/iPad and send it to the App Store — from your phone.
+# GitHub → Actions → "iOS release" → Run workflow.
+#
+# One-time setup:
+#   1. The very first iOS build must be run once on a Mac (Apple asks for your sign-in code):
+#        npx eas-cli@latest build -p ios --profile production --auto-submit
+#   2. expo.dev → Account settings → Access tokens → Create token
+#      GitHub repo → Settings → Secrets and variables → Actions → New repository secret
+#      Name: EXPO_TOKEN   Value: the token
+name: iOS release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - run: eas build --platform ios --profile production --non-interactive --no-wait --auto-submit

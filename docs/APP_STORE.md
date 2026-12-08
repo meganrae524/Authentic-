@@ -4,7 +4,7 @@
 
 | Field | Paste this |
 |---|---|
-| Name | Authentic |
+| Name | Authentic (if taken: Authentic AI, or Authentic: Your Life AI) |
 | Subtitle (30 max) | Your life, understood |
 | Bundle ID | com.meganrae.authentic |
 | SKU | authentic-ios-1 |
@@ -51,14 +51,14 @@ First release.
 
 ## Pricing and availability
 
-- **Price:** Free (Tier 0). Paid plans are Authentic Plus and Max, bought on the web through Stripe.
+- **Price:** Free (Tier 0). Optional paid plans (Go $7.99, Plus $19.99, Max $99.99 a month) are bought on the web through Stripe.
 - **Availability:** United States only for now. US apps may link to web checkout (Guideline 3.1.1(a) / 3.1.3, US storefront). Other countries need Apple In-App Purchase first.
 - **Small Business Program:** enroll (developer.apple.com/app-store/small-business-program) so any future In-App Purchase fee is 15%, not 30%.
 
 ## App Review information
 
 - **Sign-in required:** Yes
-- **Demo account:** create a test account in the app (Create account), confirm its email, then enter that email and password here.
+- **Demo account:** create a test account in the app (Create account), confirm its email, then enter that email and password here. Tell Claude the email so it can put the account on Max, so reviewers see every model.
 - **Notes:**
   > Authentic is a personal AI assistant. Sign in with the demo account above, then type a question in Chat. Calendar, Reminders and Contacts are optional and only read after the user taps Connect in Settings. Account deletion: Settings → Delete account. App icon switching is in Settings → App icon. Settings → Your plan shows the free monthly allowance and links (US storefront) to optional web subscriptions.
 
@@ -77,8 +77,9 @@ Data used to track you: **No**.
 | Contacts | Yes | Yes | App functionality |
 | Identifiers → User ID | Yes | Yes | App functionality |
 | Other data (calendar events, reminders) | Yes | Yes | App functionality |
+| Purchases → Purchase history (which plan you're on) | Yes | Yes | App functionality |
 
-Not collected: location, health, financial info, browsing history, search history, purchases, diagnostics, usage data.
+Not collected: location, health, financial info (cards are handled by Stripe, never by Authentic), browsing history, search history, diagnostics, usage data.
 
 ## Screenshots
 
