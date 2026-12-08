@@ -37,19 +37,19 @@ Testers sign in with their Authentic account, or tap **Create account** on the s
 4. Do the same on your iPad and any other iPhone. Each one adds its iCloud, so everything merges into one account.
 5. For iMessages, follow **bridge/README.md** on your Mac (5 minutes, one time).
 
-## D. Put it on the App Store
+## D. Put it on the App Store (TestFlight first)
 
-1. Join the Apple Developer Program ($99/year): https://developer.apple.com/programs/enroll/ → **Start Your Enrollment**.
-2. In Terminal:
+You need an Apple Developer account ($99/year): https://developer.apple.com/programs/enroll/ → **Start Your Enrollment**. Approval is often same-day but can take 1–2 days.
+
+1. On your Mac, in the Authentic folder:
    ```
    npx eas-cli@latest login
-   npx eas-cli@latest build:configure
+   npx eas-cli@latest build --platform ios --profile production --auto-submit
    ```
-   Pick **iOS** when asked.
-3. Build the app: `npx eas-cli@latest build --platform ios` → when asked, sign in with your Apple ID and let it **generate a new certificate and provisioning profile**.
-4. Send it to Apple: `npx eas-cli@latest submit --platform ios` → choose the build you just made.
-5. Go to https://appstoreconnect.apple.com → **Apps** → **Authentic** → **TestFlight** to test it on your phone first.
-6. When ready: **App Store** tab → fill in description, screenshots (use the ones in `docs/screenshots`), privacy details → **Add for Review** → **Submit to App Review**.
+   Make a free Expo account if asked. When it asks about your Apple account, sign in with your Apple ID and say **yes** to letting it create the certificates and the app in App Store Connect. The build runs in the cloud (about 15–25 min) and is sent to Apple automatically.
+2. Apple processes it (about 10–30 min) and emails you.
+3. https://appstoreconnect.apple.com → **Apps** → **Authentic** → **TestFlight** → **Internal Testing** → **+** → add yourself and your tester (they must be added under **Users and Access** first). Install the **TestFlight** app on your iPhone → open the invite → **Install**.
+4. For the public App Store: **App Store** tab → paste everything from `docs/APP_STORE.md` → add screenshots → pick the build → **Add for Review** → **Submit to App Review**. Review usually takes 1–2 days.
 
 ## E. Setting someone's theme
 

@@ -1,6 +1,6 @@
 // Settings: your data (iCloud + iMessages), Face ID lock, theme, sign out.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -55,6 +55,26 @@ export default function Settings() {
   };
 
   const last = prefs.lastSync();
+
+  const confirmDelete = () => {
+    const run = async () => {
+      const { data, error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
+      if (error || data?.error) {
+        Alert.alert("Couldn't delete your account", 'Check your connection and try again.');
+        return;
+      }
+      await supabase.auth.signOut();
+    };
+    const msg = 'This permanently deletes your Authentic account and everything in it: memories, Today board, synced calendar, contacts and messages. This cannot be undone.';
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm?.(msg)) run();
+      return;
+    }
+    Alert.alert('Delete your account?', msg, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: run },
+    ]);
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
@@ -159,6 +179,11 @@ export default function Settings() {
         <Pressable onPress={() => supabase.auth.signOut()}
           style={{ marginTop: 24, padding: 14, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center' }}>
           <Text style={{ color: theme.soft, fontSize: 16 }}>Sign out</Text>
+        </Pressable>
+
+        <Pressable onPress={confirmDelete} accessibilityRole="button"
+          style={{ marginTop: 10, padding: 14, borderRadius: 16, alignItems: 'center' }}>
+          <Text style={{ color: '#F0A3A3', fontSize: 15 }}>Delete account</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>

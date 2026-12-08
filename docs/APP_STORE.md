@@ -1,0 +1,79 @@
+# Authentic: App Store Connect, copy and paste
+
+## App information
+
+| Field | Paste this |
+|---|---|
+| Name | Authentic |
+| Subtitle (30 max) | Your life, understood |
+| Bundle ID | com.meganrae.authentic |
+| SKU | authentic-ios-1 |
+| Primary category | Productivity |
+| Secondary category | Lifestyle |
+| Privacy Policy URL | your shared privacy page link (see step 3 in the guide) |
+| Support URL | same link as the privacy page, until you have a website |
+
+## Promotional text (170 max)
+
+A personal AI that knows your life: your businesses, your people, your plans. Deep answers, shaped by who you are, with facts checked against real sources.
+
+## Description
+
+Authentic is a personal AI that actually knows you.
+
+Ask anything and get deep, expert-level answers shaped by your own life and how you like to hear things, with facts checked against real sources and links you can tap.
+
+TODAY
+Your calendar, reminders and to-dos in one calm list, next to the things only you track: clients, stays, cars, tasks.
+
+SPACES
+Keep each part of your life in its own space. Pick one and everything focuses on it.
+
+YOUR DATA, MERGED
+Connect Calendar, Reminders and Contacts from every iPhone and iPad you use. Everything comes together in one private place.
+
+CHOOSE HOW IT THINKS
+Pick the model and how deeply it reasons, from quick answers to its most thorough thinking.
+
+PRIVATE BY DESIGN
+Only you can see your data. Lock the app with Face ID. Delete your account and everything in it anytime from Settings. No ads, and your data is never sold.
+
+MAKE IT YOURS
+Three themes and three app icons.
+
+## Keywords (100 max)
+
+personal assistant,AI,planner,calendar,reminders,schedule,organizer,journal,chat,life,productivity
+
+## What's New
+
+First release.
+
+## App Review information
+
+- **Sign-in required:** Yes
+- **Demo account:** create a test account in the app (Create account), confirm its email, then enter that email and password here.
+- **Notes:**
+  > Authentic is a personal AI assistant. Sign in with the demo account above, then type a question in Chat. Calendar, Reminders and Contacts are optional and only read after the user taps Connect in Settings. Account deletion: Settings → Delete account. App icon switching is in Settings → App icon.
+
+## Age rating answers
+
+Answer the questionnaire honestly. Because the AI can search the web and answer open-ended questions, mark **Unrestricted web access: Yes** and any AI-generated content questions accordingly. Everything else: None.
+
+## App Privacy ("nutrition label")
+
+Data used to track you: **No**.
+
+| Data type | Collected | Linked to user | Used for |
+|---|---|---|---|
+| Contact Info → Email address | Yes | Yes | App functionality |
+| User Content → Other user content (messages, memories) | Yes | Yes | App functionality |
+| Contacts | Yes | Yes | App functionality |
+| Identifiers → User ID | Yes | Yes | App functionality |
+| Other data (calendar events, reminders) | Yes | Yes | App functionality |
+
+Not collected: location, health, financial info, browsing history, search history, purchases, diagnostics, usage data.
+
+## Screenshots
+
+Required: 6.9" iPhone (1320 × 2868). Take them on your iPhone in the TestFlight build (Today, Chat with an answer, model picker, Spaces, Settings), or use the ones in `docs/screenshots` as a start.

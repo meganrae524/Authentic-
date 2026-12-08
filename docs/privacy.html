@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authentic Privacy Policy</title>
+<meta name="claude:search" content="Privacy policy for the Authentic personal AI app. A plain, single-column legal document explaining what data the app collects, how it is used and stored, who processes it, and how to delete an account. Similar to an App Store privacy policy page.">
+<style>
+/* VOICE: formal and calm, a well-set legal memo
+   IDEA: a printed policy page
+   PICTURE: none; the text is the work
+   COLOUR and TYPE: black on white (night: light on near-black), Source Serif 4 headings, Inter body
+   LAYOUT: one centred column, section links at the top */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141513);--ink:light-dark(#1c1c1a,#ecebe6);--soft:light-dark(#55554f,#a9a8a0);--rule:light-dark(#e3e2dc,#2d2e2a);--link:light-dark(#3b5a2a,#b9d39c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,18px) 80px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(32px,6vw,44px);margin:0 0 8px}
+h2{font-size:22px;margin:40px 0 10px;padding-top:24px;border-top:1px solid var(--rule)}
+p,li{max-width:68ch}
+a{color:var(--link)}
+.meta{color:var(--soft);font-size:14px;margin:0 0 24px}
+.summary{border:1px solid var(--rule);border-radius:10px;padding:16px 20px;margin:24px 0}
+.summary p{margin:6px 0}
+.scroll{display:flex;gap:16px;overflow-x:auto;padding:8px 0;font-size:14px;white-space:nowrap}
+.blank{background:light-dark(#fff3c4,#4a4020);padding:0 4px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Authentic Privacy Policy</h1>
+<p class="meta">Effective December 8, 2026</p>
+
+<div class="summary">
+<p><strong>In short:</strong> Authentic uses your information only to answer you and run the app for you. We don't sell it, we don't show ads, and we don't use it to train AI models. Each person can only ever see their own data, and you can delete your account and everything in it from Settings at any time.</p>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#collect">What we collect</a><a href="#use">How we use it</a><a href="#share">Who processes it</a><a href="#keep">Storage and security</a><a href="#choices">Your choices</a><a href="#delete">Deleting your account</a><a href="#children">Children</a><a href="#contact">Contact</a>
+</nav>
+
+<h2 id="collect">What we collect</h2>
+<ul>
+<li><strong>Account:</strong> your email address and password (passwords are stored hashed by our database provider).</li>
+<li><strong>What you write:</strong> your messages to Authentic, the answers it gives, memories you save, and items on your Today board.</li>
+<li><strong>Your profile:</strong> anything you choose to share about yourself, such as personality test results or how you like to be spoken to.</li>
+<li><strong>Calendar, Reminders and Contacts (optional):</strong> only if you tap Connect and allow access on your device. Authentic reads upcoming events, open reminders, and contact names, companies, phone numbers, emails and birthdays.</li>
+<li><strong>iMessages (optional):</strong> only if you install the separate Authentic Mac helper. It reads your messages on your Mac, read-only, and syncs recent ones to your account.</li>
+<li><strong>Settings:</strong> your theme, app icon, and Face ID preference. Face ID itself is handled entirely by your device; Authentic never receives your face data.</li>
+</ul>
+<p>We do not collect your location, advertising identifiers, or browsing activity, and the app contains no third-party analytics or ad trackers.</p>
+
+<h2 id="use">How we use it</h2>
+<ul>
+<li>To answer your questions in a way that fits your life and how you like to communicate.</li>
+<li>To show your Today board, Spaces, calendar and reminders.</li>
+<li>To keep you signed in and keep your data private to you.</li>
+</ul>
+<p>We don't sell your information, share it for advertising, or use it to train AI models.</p>
+
+<h2 id="share">Who processes it</h2>
+<ul>
+<li><strong>Supabase</strong> hosts the database, sign-in and server functions. Your data is stored there with row-level security, so only your account can read it.</li>
+<li><strong>Anthropic</strong> provides the AI model. When you ask a question, your message and the relevant parts of your saved data are sent to Anthropic's API to generate the answer. Anthropic does not use API data to train its models by default.</li>
+<li><strong>Web search:</strong> to check facts, the AI may search the web. Search queries are made by the AI service and are written about your question, not linked to your identity.</li>
+</ul>
+<p>We may disclose information if required by law.</p>
+
+<h2 id="keep">Storage and security</h2>
+<p>Data is encrypted in transit (HTTPS) and stored by Supabase in the United States. Every table is protected so a signed-in person can only access their own rows. The AI key and the database's admin key are kept on the server and never sent to the app. You can turn on Face ID lock to protect the app on your phone.</p>
+<p>We keep your data until you delete it or delete your account.</p>
+
+<h2 id="choices">Your choices</h2>
+<ul>
+<li>Connecting Calendar, Reminders, Contacts and iMessages is optional. You can turn off access anytime in your device's Settings → Privacy &amp; Security.</li>
+<li>You can stop iMessage syncing on your Mac with the helper's <code>uninstall</code> command.</li>
+<li>You can edit or remove saved memories and Today items in the app.</li>
+</ul>
+
+<h2 id="delete">Deleting your account</h2>
+<p>In Authentic, open <strong>Settings → Delete account</strong> and confirm. This permanently deletes your account and everything stored with it: memories, Today board, synced calendar, reminders, contacts and messages. It cannot be undone.</p>
+
+<h2 id="children">Children</h2>
+<p>Authentic is not intended for children under 13, and we do not knowingly collect information from them.</p>
+
+<h2 id="contact">Contact</h2>
+<p>Questions or requests about your data: <span class="blank">add your contact email here</span></p>
+<p>If this policy changes, we'll update the date at the top of this page.</p>
+</main>
+</body>
+</html>
