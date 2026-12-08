@@ -54,6 +54,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
               <Stack.Screen name="stock/[symbol]" />
+              <Stack.Screen name="leads" />
             </Stack>
           </SpaceProvider>
         </LockGate>

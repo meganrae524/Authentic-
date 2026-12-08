@@ -1,7 +1,7 @@
 // Settings → Your plan: current plan, allowance used this month, and upgrade buttons.
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { canManage, canUpgrade, loadPlan, manage, PLAN_INFO, upgrade, type Tier } from '@/lib/plan';
 import type { Theme } from '@/lib/theme';
@@ -43,6 +43,14 @@ export function PlanCard({ theme }: { theme: Theme }) {
           <Text style={{ color: theme.bg, fontSize: 12, opacity: 0.85, marginTop: 2 }}>{PLAN_INFO[t].perks}</Text>
         </Pressable>
       ))}
+
+      {tier === 'owner' && (
+        <Pressable accessibilityRole="button" onPress={() => { router.back(); router.push('/leads'); }}
+          style={({ pressed }) => ({ padding: 14, borderRadius: 14, alignItems: 'center', backgroundColor: pressed ? theme.raised : theme.accent })}>
+          <Text style={{ color: theme.bg, fontSize: 16, fontWeight: '700' }}>Lead agents</Text>
+          <Text style={{ color: theme.bg, fontSize: 12, opacity: 0.85, marginTop: 2 }}>Find businesses · write emails · track replies</Text>
+        </Pressable>
+      )}
 
       {(tier === 'go' || tier === 'plus' || tier === 'max') && canManage() && (
         <Pressable accessibilityRole="button" onPress={manage} style={{ padding: 10, alignItems: 'center' }}>
