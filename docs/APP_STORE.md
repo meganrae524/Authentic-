@@ -10,8 +10,8 @@
 | SKU | authentic-ios-1 |
 | Primary category | Productivity |
 | Secondary category | Lifestyle |
-| Privacy Policy URL | your shared privacy page link (see step 3 in the guide) |
-| Support URL | same link as the privacy page, until you have a website |
+| Privacy Policy URL | https://meganrae524.github.io/Authentic-/privacy.html |
+| Support URL | https://meganrae524.github.io/Authentic-/privacy.html (until you have a website) |
 
 ## Promotional text (170 max)
 

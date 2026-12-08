@@ -24,7 +24,12 @@
       "package": "com.meganrae.authentic"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Authentic",
+      "shortName": "Authentic",
+      "themeColor": "#2B3324",
+      "backgroundColor": "#2B3324"
     },
     "plugins": [
       "expo-router",
@@ -74,7 +79,8 @@
     "scheme": "authentic",
     "backgroundColor": "#2B3324",
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/Authentic-"
     }
   }
 }
