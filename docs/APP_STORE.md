@@ -4,8 +4,8 @@
 
 | Field | Paste this |
 |---|---|
-| Name | Authentic (if taken: Authentic AI, or Authentic: Your Life AI) |
-| Subtitle (30 max) | Your life, understood |
+| Name | Authentic: AI True to You |
+| Subtitle (30 max) | Ask, create, code. Your way. |
 | Bundle ID | com.meganrae.authentic |
 | SKU | authentic-ios-1 |
 | Primary category | Productivity |
@@ -15,11 +15,11 @@
 
 ## Promotional text (170 max)
 
-A personal AI that knows your life: your businesses, your people, your plans. Deep answers, shaped by who you are, with facts checked against real sources.
+Ask anything, create anything, code anything. Authentic learns how your brain works and how you need to hear things, so every answer feels like it came from you.
 
 ## Description
 
-Authentic is a personal AI that actually knows you.
+Authentic is an AI that's true to you. Ask anything, create, write, code, plan, research: it does everything a top AI can, but it learns how your brain works and answers the way you need to hear it.
 
 Ask anything and get deep, expert-level answers shaped by your own life and how you like to hear things, with facts checked against real sources and links you can tap.
 
