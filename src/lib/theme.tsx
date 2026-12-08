@@ -59,7 +59,12 @@ export interface Theme {
   text: string; soft: string; muted: string;
   border: string;
   accent: string; onAccent: string; accentSoft: string; accentRing: string;
+  /** The underline under the Authentic logo, matching the app icon. */
+  logoLine: string;
 }
+
+// Underline colors from the app icons: nude under pink (31), caramel under amber (35).
+const LOGO_LINE: Record<string, string> = { classic: '#C4A084', pick: '#A8865F', amber: '#B07D52' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
@@ -71,6 +76,7 @@ export function buildTheme(id: ThemeId): Theme {
     accent: a.c, onAccent: a.on,
     accentSoft: hexToRgba(a.c, 0.16),
     accentRing: a.ring ?? 'transparent',
+    logoLine: LOGO_LINE[t.id] ?? '#C4A084',
   };
 }
 

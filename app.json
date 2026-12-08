@@ -74,7 +74,8 @@
             }
           }
         ]
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "authentic",
     "backgroundColor": "#2B3324",

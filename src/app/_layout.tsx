@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
+import { useFonts, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
@@ -14,6 +15,8 @@ import { SpaceProvider } from '@/lib/spaceContext';
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  // The serif used in the Authentic logo (same look as the app icon).
+  const [fontsLoaded, fontError] = useFonts({ PlayfairDisplay_700Bold });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -27,7 +30,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider user={session?.user ?? null}>
-        <Shell ready={ready || DEMO} signedIn={!!session || DEMO} />
+        <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError)} signedIn={!!session || DEMO} />
       </ThemeProvider>
     </SafeAreaProvider>
   );
