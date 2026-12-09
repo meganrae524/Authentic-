@@ -2,7 +2,7 @@
 // Listen (speech → text on the device) → ask → speak the answer → listen again.
 // Tap the circle to interrupt, ✕ to end. Works in the iPhone app and in Safari/Chrome on the web.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
@@ -50,6 +50,10 @@ export function VoiceMode(props: {
   const voiceId = useRef<string | undefined>(undefined);
   const open = useRef(false);
   const [pulse] = useState(() => new Animated.Value(0));
+  const [spin] = useState(() => new Animated.Value(0));
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
+  const [typed, setTyped] = useState('');
 
   const go = (p: Phase) => { phaseRef.current = p; setPhase(p); };
 
@@ -63,8 +67,16 @@ export function VoiceMode(props: {
     return () => loop.stop();
   }, [phase, pulse]);
 
+  // Slow swirl inside the orb, like ChatGPT's voice ball.
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [spin]);
+
   const listen = () => {
     if (!open.current) return;
+    if (mutedRef.current) { go('paused'); return; }
     finalText.current = '';
     setHeard('');
     go('listening');
@@ -88,7 +100,10 @@ export function VoiceMode(props: {
   useEffect(() => {
     if (!props.visible) return;
     open.current = true;
+    mutedRef.current = false;
     (async () => {
+      setMuted(false);
+      setTyped('');
       setSaid('');
       setProblem('');
       go('starting');
@@ -156,6 +171,29 @@ export function VoiceMode(props: {
     else if (phaseRef.current === 'paused') listen();
   };
 
+  const toggleMute = () => {
+    Haptics.selectionAsync().catch(() => {});
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    if (next && phaseRef.current === 'listening') { ExpoSpeechRecognitionModule.abort(); go('paused'); }
+    else if (!next && phaseRef.current === 'paused') listen();
+  };
+
+  // Type while in voice mode; the answer is still spoken.
+  const sendTyped = async () => {
+    const text = typed.trim();
+    if (!text || phaseRef.current === 'thinking') return;
+    setTyped('');
+    Speech.stop();
+    ExpoSpeechRecognitionModule.abort();
+    setHeard(text);
+    go('thinking');
+    const answer = await props.onAsk(text);
+    if (!open.current) return;
+    if (answer) speak(answer); else go('paused');
+  };
+
   const close = () => {
     open.current = false;
     ExpoSpeechRecognitionModule.abort();
@@ -163,39 +201,56 @@ export function VoiceMode(props: {
     props.onClose();
   };
 
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, phase === 'listening' ? 1.12 : 1.05] });
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, phase === 'listening' ? 1.1 : phase === 'speaking' ? 1.06 : 1.03] });
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const caption = phase === 'listening' || phase === 'thinking' ? heard : phase === 'speaking' ? said : '';
+  const status = phase === 'error' ? 'Voice is off' : muted && phase === 'paused' ? 'Muted · type below' : LABEL[phase];
 
   return (
     <Modal visible={props.visible} animationType="fade" onRequestClose={close} presentationStyle="fullScreen">
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8 }}>
-          <Text style={{ color: theme.muted, fontSize: 14, fontWeight: '600', letterSpacing: 1 }}>VOICE</Text>
-          <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End voice"
-            style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-            <Text style={{ color: theme.text, fontSize: 18 }}>✕</Text>
-          </Pressable>
-        </View>
-
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0B0B0A' }} edges={['top', 'bottom']}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }}>
-          <Pressable onPress={tapCircle} accessibilityRole="button" accessibilityLabel={LABEL[phase] || 'Voice'} disabled={phase === 'thinking' || phase === 'starting' || phase === 'error'}>
+          <Pressable onPress={tapCircle} accessibilityRole="button" accessibilityLabel={status || 'Voice'} disabled={phase === 'thinking' || phase === 'starting' || phase === 'error'}>
             <Animated.View style={{
-              width: 190, height: 190, borderRadius: 95, backgroundColor: theme.accent,
-              opacity: phase === 'thinking' || phase === 'paused' ? 0.55 : 1,
-              transform: [{ scale }], borderWidth: 1, borderColor: theme.accentRing,
-            }} />
+              width: 200, height: 200, borderRadius: 100, overflow: 'hidden', backgroundColor: theme.accent,
+              opacity: phase === 'thinking' || phase === 'paused' ? 0.7 : 1, transform: [{ scale }],
+            }}>
+              {/* Soft light band that slowly swirls, so the orb looks alive */}
+              <Animated.View style={{ position: 'absolute', width: 320, height: 320, left: -60, top: -60, transform: [{ rotate }] }}>
+                {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                  <View key={i} style={{ position: 'absolute', left: -40 + i * 6, width: 400 - i * 12, height: 400 - i * 12, top: 150 + i * 14, borderRadius: 200, backgroundColor: 'rgba(255,255,255,0.11)' }} />
+                ))}
+              </Animated.View>
+            </Animated.View>
           </Pressable>
-          <Text style={{ color: theme.text, fontSize: 18, fontWeight: '600', marginTop: 34 }}>{phase === 'error' ? 'Voice is off' : LABEL[phase]}</Text>
+          <Text style={{ color: '#F3EFE6', fontSize: 17, fontWeight: '600', marginTop: 36 }}>{status}</Text>
           {problem ? (
-            <Text style={{ color: theme.soft, fontSize: 15, textAlign: 'center', marginTop: 10 }}>{problem}</Text>
+            <Text style={{ color: '#CFCAC0', fontSize: 15, textAlign: 'center', marginTop: 10 }}>{problem}</Text>
           ) : caption ? (
-            <Text numberOfLines={6} style={{ color: theme.soft, fontSize: 16, lineHeight: 23, textAlign: 'center', marginTop: 12 }}>{caption}</Text>
+            <Text numberOfLines={6} style={{ color: '#CFCAC0', fontSize: 16, lineHeight: 23, textAlign: 'center', marginTop: 12 }}>{caption}</Text>
           ) : null}
         </View>
 
-        <Text style={{ color: theme.muted, fontSize: 12, textAlign: 'center', paddingHorizontal: 30, paddingBottom: 14 }}>
-          Your conversation also shows up in the chat. Turn your ringer on to hear answers.
-        </Text>
+        {/* Bottom bar like ChatGPT: type, mute, end */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 10 }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#1C1C1A', borderRadius: 26, borderWidth: 1, borderColor: '#2E2E2B', paddingHorizontal: 16, height: 52 }}>
+            <TextInput value={typed} onChangeText={setTyped} placeholder="Ask Authentic" placeholderTextColor="#8A877F"
+              style={[{ flex: 1, color: '#F3EFE6', fontSize: 16 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]} returnKeyType="send" onSubmitEditing={sendTyped} selectionColor={theme.accent} />
+            {typed.trim() ? (
+              <Pressable onPress={sendTyped} hitSlop={8} accessibilityRole="button" accessibilityLabel="Send">
+                <Text style={{ color: theme.accent, fontSize: 20, fontWeight: '700' }}>↑</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <Pressable onPress={toggleMute} accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'}
+            style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: muted ? '#F3EFE6' : '#1C1C1A', borderWidth: 1, borderColor: '#2E2E2B' }}>
+            <Text style={{ fontSize: 20, color: muted ? '#0B0B0A' : '#F3EFE6' }}>{muted ? '🔇' : '🎙'}</Text>
+          </Pressable>
+          <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="End voice"
+            style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3EFE6' }}>
+            <Text style={{ fontSize: 20, color: '#0B0B0A', fontWeight: '600' }}>✕</Text>
+          </Pressable>
+        </View>
       </SafeAreaView>
     </Modal>
   );
