@@ -277,7 +277,7 @@ async function callClaude(
     .slice(0, 10);
 
   const usedWeb = blocks.some((b) => b.type === "server_tool_use" && b.name === "web_search");
-  return { text, sources, usedWeb, usage: data.usage, cost };
+  return { text, sources, usedWeb, usage: data.usage, cost, stop: data.stop_reason as string, kinds: blocks.map((b) => b.type).join(",") };
 }
 
 // Voice mode: the answer is read aloud, so it has to sound like talking, not like a document.
@@ -364,6 +364,10 @@ Deno.serve(async (req) => {
 
     await admin.from("usage_log").insert({ user_id: user.id, model: modelKey, effort, cost_usd: result.cost.toFixed(5) });
     const spent = plan.spent + result.cost;
+    if (!result.text) {
+      console.error("empty answer", modelKey, result.stop, result.kinds);
+      return json({ error: "I didn't get a full answer that time. Please ask again (or try Sonnet in the model picker)." });
+    }
 
     return json({
       plan: {

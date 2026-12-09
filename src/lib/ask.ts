@@ -34,13 +34,20 @@ export async function askAuthentic(
   opts: { model: ModelKey; effort: Effort; space?: string; voice?: boolean },
 ): Promise<AuthenticReply> {
   if (DEMO) return demoReply(opts);
-  const { data, error } = await supabase.functions.invoke('ask', {
-    body: {
-      message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    },
-  });
-  if (error) throw error;
+  const body = {
+    message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+  let { data, error } = await supabase.functions.invoke('ask', { body });
+  // A dropped connection (phone switching networks, app waking up): try once more.
+  if (error && /Failed to send a request/i.test(error.message)) {
+    await new Promise((r) => setTimeout(r, 1200));
+    ({ data, error } = await supabase.functions.invoke('ask', { body }));
+  }
+  if (error) {
+    if (/Failed to send a request/i.test(error.message)) throw new Error("Couldn't reach Authentic. Check your connection and try again.");
+    throw error;
+  }
   if (data?.error) throw new Error(data.error);
   return data as AuthenticReply;
 }
