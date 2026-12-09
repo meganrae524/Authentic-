@@ -1,7 +1,7 @@
 // Authentic themes: same app for everyone, 3 choices.
-//   espresso = espresso brown + champagne gold (the automatic look for everyone)
+//   earth    = olive green + warm brown (the automatic look for everyone)
 //   classic  = olive + baby pink (Megan's)
-//   earth    = olive green + warm brown
+//   espresso = espresso brown + champagne gold
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -42,14 +42,14 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
+  { id: 'earth', label: 'Olive green + brown', base: 'olive' as BaseKey, accent: 'latteBrown' as AccentKey },
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
-  { id: 'earth', label: 'Olive green + brown', base: 'olive' as BaseKey, accent: 'latteBrown' as AccentKey },
 ] as const;
 
-export const DEFAULT_THEME = 'espresso';
+export const DEFAULT_THEME = 'earth';
 // Older saved choices that no longer exist land on today's equivalents.
-const RENAMED: Record<string, string> = { pick: 'espresso', amber: 'espresso' };
+const RENAMED: Record<string, string> = { pick: 'earth', amber: 'earth' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 

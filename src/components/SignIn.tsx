@@ -40,7 +40,7 @@ export default function SignIn() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center', gap: 12 }}>
           <Wordmark size={52} />
-          <Text style={{ color: theme.muted, fontSize: 18, marginBottom: 20 }}>Your life, understood.</Text>
+          <Text style={{ color: theme.muted, fontSize: 18, marginBottom: 20 }}>Built around how you think.</Text>
           <TextInput style={field} placeholder="you@email.com" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
           <TextInput style={field} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry value={password} onChangeText={setPassword} />
           {msg && <Text style={{ color: theme.soft, fontSize: 14 }}>{msg}</Text>}
