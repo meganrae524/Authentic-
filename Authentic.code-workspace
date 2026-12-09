@@ -1,0 +1,12 @@
+{
+  "folders": [{ "name": "Authentic", "path": "." }],
+  "settings": {
+    "files.exclude": { "node_modules": true, "dist": true, ".expo": true },
+    "search.exclude": { "node_modules": true, "dist": true, "package-lock.json": true },
+    "typescript.tsdk": "node_modules/typescript/lib",
+    "editor.formatOnSave": false
+  },
+  "extensions": {
+    "recommendations": ["expo.vscode-expo-tools", "dbaeumer.vscode-eslint", "denoland.vscode-deno"]
+  }
+}
