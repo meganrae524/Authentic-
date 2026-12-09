@@ -7,6 +7,7 @@ export const ICON_CHOICES = [
   { id: 'cocoa', label: 'Pink, cocoa line', native: 'Cocoa', preview: require('../../assets/icon-cocoa.png') },
   { id: 'espresso', label: 'Espresso + gold', native: 'Espresso', preview: require('../../assets/icon-espresso.png') },
   { id: 'earth', label: 'Brown + olive', native: 'Earth', preview: require('../../assets/icon-earth.png') },
+  { id: 'forest', label: 'Olive + brown', native: 'Forest', preview: require('../../assets/icon-forest.png') },
   { id: 'amber', label: 'Amber, caramel line', native: 'Amber', preview: require('../../assets/icon-amber.png') },
 ] as const;
 

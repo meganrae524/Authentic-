@@ -92,6 +92,14 @@
               "foregroundImage": "./assets/icon-earth-foreground.png",
               "backgroundColor": "#2A221D"
             }
+          },
+          {
+            "name": "Forest",
+            "ios": "./assets/icon-forest.png",
+            "android": {
+              "foregroundImage": "./assets/icon-forest-foreground.png",
+              "backgroundColor": "#1E2518"
+            }
           }
         ]
       ],

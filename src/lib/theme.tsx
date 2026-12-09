@@ -1,5 +1,6 @@
 // Authentic themes: same app for everyone, 3 choices.
 //   earth    = dark espresso brown + olive green (the automatic look for everyone)
+//   forest   = darker olive green + cocoa brown
 //   classic  = olive + baby pink (Megan's)
 //   espresso = espresso brown + champagne gold
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
@@ -14,6 +15,7 @@ export const BASES = {
   olive:    { bg: '#2B3324', surface: '#353F2C', raised: '#3F4A35', text: '#F3EFE6', soft: '#E4E0D6', muted: '#9AA38E' },
   moss:     { bg: '#232B22', surface: '#2E382C', raised: '#38432F', text: '#F2EFE4', soft: '#E0DED2', muted: '#94A08D' },
   espresso: { bg: '#2A221D', surface: '#362C26', raised: '#41352E', text: '#F5EEE6', soft: '#E6DDD3', muted: '#A39385' },
+  deepOlive: { bg: '#1E2518', surface: '#273020', raised: '#303A28', text: '#F2EFE4', soft: '#E0DED2', muted: '#98A08A' },
   charcoal: { bg: '#262824', surface: '#30332E', raised: '#3A3D37', text: '#F1EFEA', soft: '#DFDDD7', muted: '#999B92' },
 } as const;
 
@@ -34,6 +36,7 @@ export const ACCENTS = {
   eucalyptus:    { c: '#8FA89B', on: '#15231C' },
   latteBrown:    { c: '#B8916B', on: '#21170E' },
   oliveGreen:    { c: '#9CA66B', on: '#1C2010' },
+  cocoaBrown:    { c: '#9C6A44', on: '#FFF4EA' },
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
   blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
@@ -45,6 +48,7 @@ type AccentKey = keyof typeof ACCENTS;
 export const THEME_CHOICES = [
   { id: 'earth', label: 'Dark brown + olive green', base: 'espresso' as BaseKey, accent: 'oliveGreen' as AccentKey },
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
+  { id: 'forest', label: 'Dark olive + brown', base: 'deepOlive' as BaseKey, accent: 'cocoaBrown' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
 ] as const;
 
@@ -65,7 +69,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44' };
+const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
