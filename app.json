@@ -75,7 +75,15 @@
           }
         ]
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Authentic reads the screenshot you pick so it can write your reply the way you would.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "authentic",
     "backgroundColor": "#2B3324",

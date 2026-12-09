@@ -87,6 +87,13 @@ export default function Settings() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center', paddingBottom: 60 }}>
+        {/* Replies */}
+        <Pressable accessibilityRole="button" onPress={() => { router.back(); router.push('/replies'); }}
+          style={({ pressed }) => ({ padding: 16, borderRadius: 16, backgroundColor: pressed ? theme.raised : theme.accent })}>
+          <Text style={{ color: theme.bg, fontSize: 17, fontWeight: '700' }}>Replies</Text>
+          <Text style={{ color: theme.bg, fontSize: 13, opacity: 0.85, marginTop: 2 }}>Your texts and emails, answered the way you would</Text>
+        </Pressable>
+
         {/* Plan */}
         <Label theme={theme}>Your plan</Label>
         <PlanCard theme={theme} />
@@ -122,7 +129,7 @@ export default function Settings() {
         <Card theme={theme}>
           <Text style={{ color: theme.text, fontSize: 16 }}>{imsg ? 'Connected' : 'Not connected yet'}</Text>
           <Text style={{ color: theme.muted, fontSize: 13, marginTop: 4 }}>
-            {imsg ? `Newest message synced: ${imsg}` : 'Apple only lets a Mac read iMessages. Run the Authentic Mac helper once and it syncs every 15 minutes.'}
+            {imsg ? `Newest message synced: ${imsg}` : 'Apple only lets a Mac read and send iMessages. Run the Authentic Mac helper once: it syncs every minute and sends the replies you approve.'}
           </Text>
           <Pressable onPress={() => Linking.openURL(BRIDGE_GUIDE)} style={{ marginTop: 10 }}>
             <Text style={{ color: theme.accent, fontWeight: '600', fontSize: 14 }}>Mac setup steps</Text>

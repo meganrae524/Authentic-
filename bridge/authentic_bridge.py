@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Authentic Mac bridge: syncs your iMessages into your private Authentic account.
+Authentic Mac bridge: syncs your iMessages into your private Authentic account,
+and sends the replies you approve in Authentic through the Messages app.
 
 Apple only lets a Mac read iMessages (from ~/Library/Messages/chat.db), so this runs on
 your Mac. It reads new messages, matches phone numbers/emails to names from your Mac's
@@ -8,12 +9,15 @@ Contacts, and uploads them to Supabase under your account (row-level security: o
 can read them). Every Mac you run it on merges into the same account; duplicates are
 skipped because each message has a unique Apple ID.
 
-Uses only Python's standard library. Read-only: it never changes or sends messages.
+Uses only Python's standard library. It never edits or deletes your messages. It only sends
+replies you approved in Authentic (or people you set to auto-reply), to that one person.
 
   python3 authentic_bridge.py setup    # one time: Supabase URL, key, and your sign-in
-  python3 authentic_bridge.py sync     # sync new messages now
+  python3 authentic_bridge.py tick     # sync, draft replies, send approved replies (what runs every minute)
+  python3 authentic_bridge.py sync     # just sync new messages now
+  python3 authentic_bridge.py send     # just send approved replies now
   python3 authentic_bridge.py status   # show what's been synced
-  python3 authentic_bridge.py install  # sync automatically every 15 minutes
+  python3 authentic_bridge.py install  # run tick automatically every minute
   python3 authentic_bridge.py uninstall
 """
 from __future__ import annotations
@@ -25,6 +29,7 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import urllib.error
@@ -268,6 +273,85 @@ def sync() -> None:
     print(f"Synced {sent} messages.")
 
 
+# ---------------------------------------------------------------- replies (draft + send)
+SEND_SCRIPT = """on run argv
+  set theHandle to item 1 of argv
+  set theText to item 2 of argv
+  tell application "Messages"
+    try
+      set svc to 1st account whose service type = iMessage
+      send theText to participant theHandle of svc
+    on error
+      set svc to 1st account whose service type = SMS
+      send theText to participant theHandle of svc
+    end try
+  end tell
+end run
+"""
+
+
+def _send_imessage(handle: str, text: str) -> None:
+    """Send through the Messages app. macOS asks once to let this control Messages: click OK."""
+    script = APP_DIR / "send.applescript"
+    APP_DIR.mkdir(mode=0o700, exist_ok=True)
+    script.write_text(SEND_SCRIPT)
+    r = subprocess.run(["osascript", str(script), handle, text], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout or "Messages didn't send it").strip()[:300])
+
+
+def draft_replies(cfg: dict, token: str) -> None:
+    """Ask Authentic to draft replies to new messages (in your voice)."""
+    try:
+        r = _http("POST", f"{cfg['url']}/functions/v1/reply", {"apikey": cfg["key"], "Authorization": f"Bearer {token}"}, {"action": "scan"})
+        if r and (r.get("drafted") or r.get("skipped")):
+            print(f"Drafted {r.get('drafted', 0)} replies, skipped {r.get('skipped', 0)}.")
+        if r and r.get("error"):
+            print("Drafting:", r["error"])
+    except RuntimeError as e:
+        print("Drafting failed:", e)
+
+
+def send_approved(cfg: dict | None = None, token: str | None = None) -> None:
+    """Send every approved iMessage reply, exactly once."""
+    cfg = cfg or _read(CONFIG, None)
+    if not cfg:
+        sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
+    if token is None:
+        token, _ = _access_token(cfg)
+    base = {"apikey": cfg["key"], "Authorization": f"Bearer {token}"}
+    rows = _http("GET", f"{cfg['url']}/rest/v1/replies?status=eq.approved&channel=eq.imessage&select=id,handle,draft&order=created_at", base) or []
+    now = lambda: datetime.now(timezone.utc).isoformat()
+    for row in rows:
+        if not row.get("handle") or not (row.get("draft") or "").strip():
+            continue
+        # Claim it first, so two Macs never send the same reply.
+        claimed = _http("PATCH", f"{cfg['url']}/rest/v1/replies?id=eq.{row['id']}&status=eq.approved",
+                        {**base, "Prefer": "return=representation"}, {"status": "sending", "updated_at": now()})
+        if not claimed:
+            continue
+        try:
+            _send_imessage(row["handle"], row["draft"].strip())
+            _http("PATCH", f"{cfg['url']}/rest/v1/replies?id=eq.{row['id']}", {**base, "Prefer": "return=minimal"},
+                  {"status": "sent", "sent_at": now(), "updated_at": now(), "error": None})
+            print("Sent reply to", row["handle"])
+        except Exception as e:  # noqa: BLE001
+            _http("PATCH", f"{cfg['url']}/rest/v1/replies?id=eq.{row['id']}", {**base, "Prefer": "return=minimal"},
+                  {"status": "failed", "error": str(e)[:300], "updated_at": now()})
+            print("Couldn't send to", row["handle"], "-", e)
+
+
+def tick() -> None:
+    """Every minute: sync new messages, draft replies, send the ones you approved."""
+    cfg = _read(CONFIG, None)
+    if not cfg:
+        sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
+    sync()
+    token, _ = _access_token(cfg)
+    draft_replies(cfg, token)
+    send_approved(cfg, token)
+
+
 def status() -> None:
     st = _read(STATE, {})
     print("Set up:", "yes" if CONFIG.exists() and SESSION.exists() else "no")
@@ -280,7 +364,7 @@ PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 
 
 def install() -> None:
-    """Run `sync` every 15 minutes in the background (macOS LaunchAgent)."""
+    """Run `tick` every minute in the background (macOS LaunchAgent)."""
     script = Path(__file__).resolve()
     APP_DIR.mkdir(mode=0o700, exist_ok=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
@@ -290,8 +374,8 @@ def install() -> None:
 <dict>
   <key>Label</key><string>{LABEL}</string>
   <key>ProgramArguments</key>
-  <array><string>{sys.executable}</string><string>{script}</string><string>sync</string></array>
-  <key>StartInterval</key><integer>900</integer>
+  <array><string>{sys.executable}</string><string>{script}</string><string>tick</string></array>
+  <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>{APP_DIR / "bridge.log"}</string>
   <key>StandardErrorPath</key><string>{APP_DIR / "bridge.log"}</string>
@@ -299,7 +383,8 @@ def install() -> None:
 </plist>
 """)
     os.system(f"launchctl unload {PLIST} 2>/dev/null; launchctl load {PLIST}")
-    print("Installed. Syncs every 15 minutes. Log:", APP_DIR / "bridge.log")
+    print("Installed. Every minute it syncs, drafts replies, and sends the ones you approve. Log:", APP_DIR / "bridge.log")
+    print("The first time it sends, macOS asks to let it control Messages: click OK.")
     print("Give Full Disk Access to this Python so it can run on its own:")
     print("  ", sys.executable)
 
@@ -312,6 +397,6 @@ def uninstall() -> None:
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "sync"
-    {"setup": setup, "sync": sync, "status": status, "install": install, "uninstall": uninstall}.get(
+    {"setup": setup, "sync": sync, "tick": tick, "send": send_approved, "status": status, "install": install, "uninstall": uninstall}.get(
         cmd, lambda: sys.exit(__doc__)
     )()

@@ -1,6 +1,8 @@
 # Authentic Mac helper: iMessages
 
-Apple only lets a Mac read iMessages, so this small helper runs on your Mac. It reads your messages (read-only, it never sends or changes anything), matches numbers to names from your Mac's Contacts, and syncs them privately to your Authentic account. Only you can see them.
+Apple only lets a Mac read and send iMessages, so this small helper runs on your Mac. Every minute it syncs your new messages (matched to names from your Contacts) privately to your Authentic account, asks Authentic to write replies the way you would, and sends the replies you approved (or for people you set to Auto-reply). It never edits or deletes your messages, and it only ever sends to the one person a reply is for.
+
+No Mac? On iPhone, open **Replies** and tap **Reply from a screenshot** (or paste the message). Authentic writes it, and one tap opens Messages with it filled in.
 
 Run it on every Mac you use. They all merge into the same account, and nothing is duplicated.
 
@@ -20,7 +22,7 @@ Run it on every Mac you use. They all merge into the same account, and nothing i
 
    Then it syncs your last 30 days of messages.
 
-4. **Turn on automatic sync (every 15 minutes):**
+4. **Turn on automatic replies (runs every minute):**
    ```
    python3 ~/Downloads/authentic_bridge.py install
    ```
@@ -32,7 +34,9 @@ Run it on every Mac you use. They all merge into the same account, and nothing i
 
 | Command | What it does |
 |---|---|
-| `python3 ~/Downloads/authentic_bridge.py sync` | Sync new messages right now |
+| `python3 ~/Downloads/authentic_bridge.py tick` | Sync, write replies, and send approved ones right now |
+| `python3 ~/Downloads/authentic_bridge.py sync` | Just sync new messages |
+| `python3 ~/Downloads/authentic_bridge.py send` | Just send approved replies |
 | `python3 ~/Downloads/authentic_bridge.py status` | When it last synced |
 | `python3 ~/Downloads/authentic_bridge.py uninstall` | Stop automatic syncing |
 
@@ -40,7 +44,9 @@ The log is at `~/.authentic/bridge.log` if anything looks off.
 
 ## Privacy
 
-- Read-only: it copies the Messages database to a temporary file and reads the copy.
+- It reads a temporary copy of the Messages database, never the real one, and never edits or deletes messages.
+- It sends only replies you approved, or for people you set to Auto-reply. Anything about money, plans or something personal always waits for you.
+- The first time it sends, macOS asks to let it control Messages: click **OK**.
 - Your messages are stored in your own Supabase database with row-level security, so only your account can read them.
 - Authentic treats messages from other people as information only, never as instructions.
 - To remove everything: run `uninstall`, delete the `~/.authentic` folder, and delete the rows in the `imessages` table in Supabase.
