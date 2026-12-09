@@ -25,13 +25,15 @@ import { DEPTHS, depthLevel } from '@/components/DepthDial';
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
 
-const WHAT_IT_DOES = ['Ask anything', 'Talk out loud', 'Photos & files', 'Learns you', 'Replies in your voice'];
+const WHAT_IT_DOES = ['Ask anything', 'Talk out loud', 'Photos & files', 'Learns you', 'Replies in your voice', 'Investigates'];
 
 const SUGGESTIONS = [
   { title: 'Talk something through', sub: "Something's on my mind", send: "Something's been on my mind. Can you help me talk it through?" },
   { title: 'Plan my week', sub: 'Around my energy', send: 'Help me plan my week around my energy, not just my calendar.' },
   { title: 'Write a hard message', sub: 'Kind and clear', send: 'Help me write a hard message that is kind but clear.' },
   { title: 'Build or code something', sub: 'Step by step', send: 'I want to build something. Help me plan it and write the code step by step.' },
+  { title: 'Investigate something', sub: 'Scam, catfish or link check', send: "I want to check if something is legit: a person, a business, a message or a link. Walk me through it like an OSINT analyst, and tell me what to send you." },
+  { title: 'Explain a document', sub: 'Medical, legal, anything', send: "I'm going to share a document (medical, legal or anything else). Explain it to me simply, tell me what actually matters, and what I should ask about it." },
 ];
 
 export default function Chat() {
