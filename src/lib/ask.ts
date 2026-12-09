@@ -86,31 +86,38 @@ export async function streamAuthentic(
     try { res = await call(); } catch { throw new Error("Couldn't reach Authentic. Check your connection and try again."); }
   }
   if (!res.ok || !res.body) throw new Error(res.status === 401 ? 'Please sign in again.' : `Authentic had a problem (${res.status}). Try again.`);
+  // A plan limit or other problem comes back as one plain JSON object, not a stream.
+  if ((res.headers.get('content-type') ?? '').includes('application/json')) {
+    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(j.error ?? 'Something went wrong. Try again.');
+  }
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
   let done: AuthenticReply | null = null;
   let failure: string | null = null;
+  const handle = (line: string) => {
+    if (!line) return;
+    let ev: { t?: string; text?: string; conversationId?: string; reply?: AuthenticReply; error?: string };
+    try { ev = JSON.parse(line); } catch { return; }
+    if (ev.t === 'delta' && ev.text) on.delta(ev.text);
+    else if (ev.t === 'status' && ev.text) on.status?.(ev.text);
+    else if (ev.t === 'meta' && ev.conversationId) on.conversation?.(ev.conversationId);
+    else if (ev.t === 'done' && ev.reply) done = ev.reply;
+    else if (ev.t === 'error' || (!ev.t && ev.error)) failure = ev.error ?? 'Something went wrong.';
+  };
   while (true) {
     const { done: end, value } = await reader.read();
     if (end) break;
     buf += dec.decode(value, { stream: true });
     let nl: number;
     while ((nl = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, nl).trim();
+      handle(buf.slice(0, nl).trim());
       buf = buf.slice(nl + 1);
-      if (!line) continue;
-      let ev: { t: string; text?: string; conversationId?: string; reply?: AuthenticReply; error?: string };
-      try { ev = JSON.parse(line); } catch { continue; }
-      if (ev.t === 'delta' && ev.text) on.delta(ev.text);
-      else if (ev.t === 'status' && ev.text) on.status?.(ev.text);
-      else if (ev.t === 'meta' && ev.conversationId) on.conversation?.(ev.conversationId);
-      else if (ev.t === 'done' && ev.reply) done = ev.reply;
-      else if (ev.t === 'error') failure = ev.error ?? 'Something went wrong.';
-      // A plan limit or other plain error comes back as a single JSON object.
-      else if ((ev as { error?: string }).error && !ev.t) failure = (ev as { error: string }).error;
     }
   }
+  buf += dec.decode();
+  handle(buf.trim());
   if (failure) throw new Error(failure);
   if (!done) throw new Error('The answer got cut off. Try again.');
   return done;

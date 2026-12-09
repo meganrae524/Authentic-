@@ -305,6 +305,7 @@ async function streamClaude(
   let usage: any = {};
 
   for (let i = 0; i <= MAX_PAUSE_LOOPS; i++) {
+    stop = "";
     const res = await fetch(ANTHROPIC_URL, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
@@ -329,6 +330,8 @@ async function streamClaude(
     const dec = new TextDecoder();
     let buf = "";
     let turnUsage: Record<string, unknown> = {};
+    let lastBeat = Date.now();
+    const beat = (s: string) => { if (Date.now() - lastBeat > 10_000) { lastBeat = Date.now(); onStatus(s); } };
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -353,9 +356,9 @@ async function streamClaude(
           const d = ev.delta;
           if (!b) continue;
           if (d.type === "text_delta") { b.text = (b.text ?? "") + d.text; onText(d.text); }
-          else if (d.type === "thinking_delta") b.thinking = (b.thinking ?? "") + d.thinking;
+          else if (d.type === "thinking_delta") { b.thinking = (b.thinking ?? "") + d.thinking; beat("Still thinking…"); }
           else if (d.type === "signature_delta") b.signature = d.signature;
-          else if (d.type === "input_json_delta") partialJson[ev.index] = (partialJson[ev.index] ?? "") + d.partial_json;
+          else if (d.type === "input_json_delta") { partialJson[ev.index] = (partialJson[ev.index] ?? "") + d.partial_json; beat("Searching the web…"); }
           else if (d.type === "citations_delta") (b.citations ??= []).push(d.citation);
         } else if (ev.type === "content_block_stop") {
           if (partialJson[ev.index] !== undefined && turn[ev.index]) {
@@ -364,6 +367,8 @@ async function streamClaude(
         } else if (ev.type === "message_delta") {
           stop = ev.delta?.stop_reason ?? stop;
           turnUsage = { ...turnUsage, ...(ev.usage ?? {}) };
+        } else if (ev.type === "ping") {
+          beat("Working on it…");
         } else if (ev.type === "error") {
           throw new Error(`Anthropic stream: ${JSON.stringify(ev.error)}`);
         }
@@ -391,8 +396,12 @@ async function streamClaude(
 }
 
 // The person's message, with any attached photos / PDFs / text files, as model content.
+const MAX_ATTACH_B64 = 28_000_000; // all attachments together (the AI takes ~32 MB per request)
+function tooBig(attachments: AskBody["attachments"]) {
+  return (attachments ?? []).reduce((n, a) => n + (typeof a?.data === "string" ? a.data.length : 0), 0) > MAX_ATTACH_B64;
+}
 function userContent(message: string, attachments: AskBody["attachments"]) {
-  const files = (attachments ?? []).filter((a) => a && typeof a.data === "string" && a.data.length < 15_000_000).slice(0, 6);
+  const files = (attachments ?? []).filter((a) => a && typeof a.data === "string" && a.data.length > 0).slice(0, 6);
   if (!files.length) return message;
   // deno-lint-ignore no-explicit-any
   const parts: any[] = [];
@@ -476,6 +485,7 @@ Deno.serve(async (req) => {
     const body = (await req.json()) as AskBody;
     body.message = typeof body.message === "string" ? body.message : "";
     if (!body.message.trim() && !body.attachments?.length) return json({ error: "message is required" }, 400);
+    if (tooBig(body.attachments)) return json({ error: "Those files are too big to send together. Try one or two at a time (about 20 MB max)." });
 
     const space = typeof body.space === "string" ? body.space : "all";
     const tz = typeof body.timeZone === "string" && body.timeZone.length < 64 ? body.timeZone : "America/New_York";
@@ -516,40 +526,63 @@ Deno.serve(async (req) => {
     const system = systemPrompt(name, profile, life, live.text, space, nowText) + (body.voice ? VOICE_RULES : "");
 
     // ---------- Newer apps: stream the answer, save chat history, learn ----------
+    const userId: string = user.id;
+    const anthropicKey: string = apiKey;
     if (body.stream) {
       const enc = new TextEncoder();
       const stream = new ReadableStream({
-        async start(controller) {
-          const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+        start(controller) {
+          // Keep the whole job alive even if the app disconnects, so the answer is still saved and billed.
+          const work = run(controller);
+          // deno-lint-ignore no-explicit-any
+          (globalThis as any).EdgeRuntime?.waitUntil?.(work);
+        },
+      });
+      // deno-lint-ignore no-explicit-any
+      async function run(controller: ReadableStreamDefaultController<any>) {
+        const uid = userId;
+        const key = anthropicKey;
+          // If the app closes mid-answer, keep going (so the answer is saved and billed) but stop sending.
+          let gone = false;
+          const send = (o: unknown) => {
+            if (gone) return;
+            try { controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); } catch { gone = true; }
+          };
+          const finish = () => { try { controller.close(); } catch { /* already closed */ } };
           try {
             // Chat history: make the conversation if this is its first message, save their message.
             let convId = typeof body.conversationId === "string" ? body.conversationId : null;
+            if (convId) {
+              // Deleted (or not theirs): start a fresh conversation instead of silently not saving.
+              const { data: had } = await supabase.from("conversations").select("id").eq("id", convId).maybeSingle();
+              if (!had) convId = null;
+            }
             if (!convId) {
               const title = body.message.trim().replace(/\s+/g, " ").slice(0, 60) || body.attachments?.[0]?.name || "New chat";
-              const { data: c } = await supabase.from("conversations").insert({ user_id: user.id, title }).select("id").single();
+              const { data: c } = await supabase.from("conversations").insert({ user_id: uid, title }).select("id").single();
               convId = c?.id ?? null;
             }
             send({ t: "meta", conversationId: convId });
             const atts = (body.attachments ?? []).map((a) => ({ name: a.name, type: a.type, path: a.path ?? null }));
-            if (convId) await supabase.from("messages").insert({ conversation_id: convId, user_id: user.id, role: "user", content: body.message, attachments: atts });
+            if (convId) await supabase.from("messages").insert({ conversation_id: convId, user_id: uid, role: "user", content: body.message, attachments: atts });
 
             let usedModel: ModelKey = modelKey;
             let sent = "";
-            let r = await streamClaude(apiKey, system, convo, modelKey, effort, searches,
+            let r = await streamClaude(key, system, convo, modelKey, effort, searches,
               (t) => { sent += t; send({ t: "delta", text: t }); }, (st) => send({ t: "status", text: st }));
             let cost = r.cost;
             if (!r.text && !sent) {
               console.error("empty answer (stream)", modelKey, r.stop, r.kinds, "→ retrying");
               usedModel = rules.models.includes("sonnet") ? "sonnet" : rules.fallback;
               send({ t: "status", text: "Thinking…" });
-              r = await streamClaude(apiKey, systemPrompt(name, profile, life, "", space, nowText) + (body.voice ? VOICE_RULES : ""), convo, usedModel, "high", searches,
+              r = await streamClaude(key, systemPrompt(name, profile, life, "", space, nowText) + (body.voice ? VOICE_RULES : ""), convo, usedModel, "high", searches,
                 (t) => { sent += t; send({ t: "delta", text: t }); }, (st) => send({ t: "status", text: st }));
               cost += r.cost;
             }
-            await admin.from("usage_log").insert({ user_id: user.id, model: usedModel, effort, cost_usd: cost.toFixed(5) });
+            await admin.from("usage_log").insert({ user_id: uid, model: usedModel, effort, cost_usd: cost.toFixed(5) });
             if (!r.text) {
               send({ t: "error", error: "I couldn't answer that one. Try rewording it, or start a new chat with ✎." });
-              controller.close();
+              finish();
               return;
             }
             const spent = plan.spent + cost;
@@ -562,7 +595,7 @@ Deno.serve(async (req) => {
               effort,
             };
             if (convId) {
-              await supabase.from("messages").insert({ conversation_id: convId, user_id: user.id, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: usedModel, effort } });
+              await supabase.from("messages").insert({ conversation_id: convId, user_id: uid, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: usedModel, effort } });
               await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
             }
             send({ t: "done", reply });
@@ -570,14 +603,13 @@ Deno.serve(async (req) => {
             console.error(e);
             send({ t: "error", error: friendly(e) });
           }
-          controller.close();
+          finish();
           // Learn from what they said, after the answer is already on their screen.
           // deno-lint-ignore no-explicit-any
-          const job = learnFrom(apiKey, supabase, user.id, body.message, [...profile, ...life]).catch((e) => console.error("learn", e));
+          const job = learnFrom(key, supabase, uid, body.message, [...profile, ...life]).catch((e) => console.error("learn", e));
           // deno-lint-ignore no-explicit-any
           (globalThis as any).EdgeRuntime?.waitUntil?.(job);
-        },
-      });
+      }
       return new Response(stream, { headers: { ...CORS, "content-type": "application/x-ndjson", "cache-control": "no-cache" } });
     }
 
@@ -636,7 +668,7 @@ async function displayName(supabase: any, user: { id: string; user_metadata?: Re
 }
 
 function json(payload: unknown, status = 200) {
-  return new Response(JSON.stringify(payload), {
+  return new Response(JSON.stringify(payload) + "\n", {
     status,
     headers: { ...CORS, "content-type": "application/json" },
   });

@@ -53,20 +53,31 @@ export default function Chat() {
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { convRef.current = conversationId; }, [conversationId]);
 
+  // Each send gets a number. Switching chats (new chat, or opening one from history) bumps it,
+  // so an answer still streaming for the old chat can't write into the new one.
+  const session = useRef(0);
+  const wantChat = useRef<string | null>(null);
+
   const newChat = useCallback(() => {
-    if (busy) return;
+    session.current++;
+    wantChat.current = null;
     convRef.current = null;
     setMessages([]);
     setConversationId(null);
-  }, [busy]);
+    setBusy(false);
+  }, []);
 
   // Opened from chat history: load that conversation.
   useEffect(() => {
-    if (!c || c === convRef.current) return;
-    let alive = true;
+    if (!c) return;
+    router.setParams({ c: undefined });
+    if (c === convRef.current) return;
+    wantChat.current = c;
     loadMessages(c).then((rows) => {
-      if (!alive) return;
+      if (wantChat.current !== c) return; // they opened a different chat meanwhile
+      session.current++;
       convRef.current = c;
+      setBusy(false);
       setConversationId(c);
       setMessages(rows.map((r): Message => r.role === 'user'
         ? { id: r.id, role: 'user', content: r.content, files: (r.attachments ?? []).map((a) => ({ name: a.name, type: a.type })) }
@@ -78,16 +89,15 @@ export default function Chat() {
             } : undefined,
           }));
     }).catch(() => {});
-    router.setParams({ c: undefined });
-    return () => { alive = false; };
   }, [c]);
 
-  // "New chat" from the menu.
+  // "New chat" from the menu (each tap sends a new value).
+  const lastFresh = useRef<string | null>(null);
   useEffect(() => {
-    if (!fresh) return;
+    if (!fresh || fresh === lastFresh.current) return;
+    lastFresh.current = fresh;
     router.setParams({ fresh: undefined });
-    const t = setTimeout(newChat, 0);
-    return () => clearTimeout(t);
+    setTimeout(newChat, 0);
   }, [fresh, newChat]);
 
   // Returns the answer text (voice mode reads it out loud), or null if it failed.
@@ -96,6 +106,8 @@ export default function Chat() {
       .filter((m) => !(m.role === 'assistant' && (m.error || m.streaming)) && m.content)
       .map((m) => ({ role: m.role, content: m.content }));
     const aid = newId('a');
+    const mine = ++session.current;
+    const live = () => session.current === mine;
     setMessages((prev) => [
       ...prev,
       { id: newId('u'), role: 'user', content: text, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
@@ -106,32 +118,32 @@ export default function Chat() {
     // Show the answer as it arrives, a few times a second (smooth, not a re-render per word).
     let pending = '';
     const flush = () => {
-      if (!pending) return;
+      if (!pending || !live()) return;
       const add = pending;
       pending = '';
       setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, content: m.content + add } : m)));
     };
     const timer = setInterval(flush, 60);
-    const setStatus = (s: string) => setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, status: s } : m)));
+    const setStatus = (s: string) => live() && setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, status: s } : m)));
 
     try {
       const withPaths = files.length ? await saveToFiles(files).catch(() => files) : files;
       const reply: AuthenticReply = await streamAuthentic(text, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths }, {
         delta: (t) => { pending += t; },
         status: setStatus,
-        conversation: (id) => { convRef.current = id; setConversationId(id); },
+        conversation: (id) => { if (live()) { convRef.current = id; setConversationId(id); } },
       });
       clearInterval(timer);
       pending = '';
-      setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: reply.answer, reply } : m)));
+      if (live()) setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: reply.answer, reply } : m)));
       return reply.answer;
     } catch (e) {
       clearInterval(timer);
       const msg = e instanceof Error ? e.message : String(e);
-      setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true } : m)));
+      if (live()) setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true } : m)));
       return null;
     } finally {
-      setBusy(false);
+      if (live()) setBusy(false);
     }
   };
 

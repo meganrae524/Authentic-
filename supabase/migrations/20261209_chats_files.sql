@@ -23,8 +23,10 @@ create index if not exists messages_conversation_created on public.messages (con
 alter table public.conversations enable row level security;
 alter table public.messages enable row level security;
 
+drop policy if exists "own conversations" on public.conversations;
 create policy "own conversations" on public.conversations
   for all using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "own messages" on public.messages;
 create policy "own messages" on public.messages
   for all using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
@@ -33,9 +35,12 @@ insert into storage.buckets (id, name, public, file_size_limit)
 values ('files', 'files', false, 26214400)
 on conflict (id) do nothing;
 
+drop policy if exists "own files read" on storage.objects;
 create policy "own files read" on storage.objects for select
   using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "own files write" on storage.objects;
 create policy "own files write" on storage.objects for insert
   with check (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "own files delete" on storage.objects;
 create policy "own files delete" on storage.objects for delete
   using (bucket_id = 'files' and (storage.foldername(name))[1] = (select auth.uid())::text);

@@ -8,7 +8,27 @@ import { readAsStringAsync } from 'expo-file-system/legacy';
 import type { Attachment } from './ask';
 import { DEMO, supabase } from './supabase';
 
-const MAX_BYTES = 12 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024; // per file (the AI accepts about 30 MB per message in total)
+export const MAX_TOTAL_BASE64 = 26 * 1024 * 1024; // all attachments together, as sent
+
+// Fast base64 → bytes (a plain loop; no per-character callbacks, so big files don't freeze the app).
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const LOOKUP = new Uint8Array(256);
+for (let i = 0; i < B64.length; i++) LOOKUP[B64.charCodeAt(i)] = i;
+function base64ToBytes(b64: string): Uint8Array {
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
+  const len = Math.floor((clean.length * 3) / 4);
+  const out = new Uint8Array(len);
+  let o = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = LOOKUP[clean.charCodeAt(i)], b = LOOKUP[clean.charCodeAt(i + 1)];
+    const c = LOOKUP[clean.charCodeAt(i + 2)], d = LOOKUP[clean.charCodeAt(i + 3)];
+    if (o < len) out[o++] = (a << 2) | (b >> 4);
+    if (o < len) out[o++] = ((b & 15) << 4) | (c >> 2);
+    if (o < len) out[o++] = ((c & 3) << 6) | d;
+  }
+  return out;
+}
 
 async function imageToAttachment(uri: string, name: string): Promise<Attachment> {
   const img = await ImageManipulator.manipulate(uri).resize({ width: 1600, height: null }).renderAsync();
@@ -35,15 +55,19 @@ export async function pickFiles(): Promise<Attachment[]> {
     type: ['application/pdf', 'text/*', 'image/*', 'application/json'],
     multiple: true,
     copyToCacheDirectory: true,
+    base64: Platform.OS === 'web',
   });
   if (res.canceled) return [];
   const out: Attachment[] = [];
   for (const a of res.assets.slice(0, 4)) {
-    if (a.size && a.size > MAX_BYTES) throw new Error(`${a.name} is too big (max 12 MB).`);
+    if (a.size && a.size > MAX_BYTES) throw new Error(`${a.name} is too big (max 10 MB).`);
     const type = a.mimeType ?? (a.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'text/plain');
     if (type.startsWith('image/')) { out.push(await imageToAttachment(a.uri, a.name)); continue; }
     let data = '';
-    if (Platform.OS === 'web') data = (a.base64 ?? a.uri).replace(/^data:[^,]*,/, '');
+    if (Platform.OS === 'web') {
+      if (!a.base64) throw new Error(`Couldn't read ${a.name}. Try again.`);
+      data = a.base64.replace(/^data:[^,]*,/, '');
+    }
     else data = await readAsStringAsync(a.uri, { encoding: 'base64' });
     out.push({ name: a.name, type, data, uri: a.uri });
   }
@@ -58,7 +82,7 @@ export async function saveToFiles(files: Attachment[]): Promise<Attachment[]> {
   if (!uid) return files;
   return Promise.all(files.map(async (f) => {
     const path = `${uid}/${Date.now()}-${f.name.replace(/[^\w.\- ]+/g, '_')}`;
-    const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
+    const bytes = base64ToBytes(f.data);
     const { error } = await supabase.storage.from('files').upload(path, bytes, { contentType: f.type, upsert: false });
     return error ? f : { ...f, path };
   }));

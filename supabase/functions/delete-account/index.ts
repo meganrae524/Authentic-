@@ -32,6 +32,14 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Their uploaded photos and files live in storage, which doesn't cascade: remove them first.
+  for (let round = 0; round < 50; round++) {
+    const { data: items, error: listErr } = await admin.storage.from("files").list(user.id, { limit: 1000 });
+    if (listErr || !items?.length) break;
+    const { error: rmErr } = await admin.storage.from("files").remove(items.map((f) => `${user.id}/${f.name}`));
+    if (rmErr) return json({ error: "Couldn't delete your files. Please try again." }, 500);
+  }
+
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return json({ error: error.message }, 500);
   return json({ deleted: true });

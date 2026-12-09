@@ -1,10 +1,10 @@
 // Chat box like Claude's: rounded card, attachments on top, text field, then + menu, model picker
 // and send (or Talk when the box is empty).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Attachment, Effort, ModelKey } from '@/lib/ask';
-import { pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
+import { MAX_TOTAL_BASE64, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { ModelPicker } from './ModelPicker';
 
@@ -34,15 +34,35 @@ export function Composer(props: {
     setFiles([]);
   };
 
-  const add = async (how: 'camera' | 'photos' | 'files') => {
-    setMenu(false);
+  type How = 'camera' | 'photos' | 'files';
+  const pending = useRef<How | null>(null);
+  const launch = async (how: How) => {
     setNote('');
     try {
       const got = how === 'camera' ? await takePhoto() : how === 'photos' ? await pickPhotos() : await pickFiles();
-      if (got.length) setFiles((f) => [...f, ...got].slice(0, 6));
+      if (!got.length) return;
+      setFiles((f) => {
+        const next = [...f, ...got].slice(0, 6);
+        let total = 0;
+        const fit = next.filter((a) => (total += a.data.length) <= MAX_TOTAL_BASE64);
+        if (fit.length < next.length) setNote('That\'s too much at once (about 20 MB max per message). Send some, then add the rest.');
+        return fit;
+      });
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not add that file.');
     }
+  };
+  // iOS can't open the camera or a picker while the menu is still closing, so wait until it has closed.
+  const add = (how: How) => {
+    pending.current = how;
+    setMenu(false);
+    // Backup in case the close event doesn't arrive (runs once either way).
+    setTimeout(menuClosed, Platform.OS === 'ios' ? 900 : 300);
+  };
+  const menuClosed = () => {
+    const how = pending.current;
+    pending.current = null;
+    if (how) launch(how);
   };
 
   const options: { key: 'camera' | 'photos' | 'files'; icon: string; label: string }[] = [
@@ -128,7 +148,7 @@ export function Composer(props: {
       </View>
 
       {/* + menu, like Claude's */}
-      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)} onDismiss={menuClosed}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' }} onPress={() => setMenu(false)}>
           <View style={{ margin: 16, marginBottom: 110, alignSelf: 'flex-start', minWidth: 240, backgroundColor: theme.raised, borderRadius: 22, paddingVertical: 8, borderWidth: 1, borderColor: theme.border }}>
             {options.map((o) => (

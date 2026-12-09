@@ -24,7 +24,11 @@ export async function listConversations(search = ''): Promise<Conversation[]> {
 }
 
 export async function loadMessages(conversationId: string): Promise<SavedMessage[]> {
-  if (DEMO) return [];
+  if (DEMO) return [
+    { id: `${conversationId}-u`, role: 'user', content: 'Help me write a hard message that is kind but clear.', attachments: [], meta: null },
+    { id: `${conversationId}-a`, role: 'assistant', content: "Sure. Who's it to, and what's the one thing you need them to understand?", attachments: [],
+      meta: { knowledge: { emotionalProfile: true, yourData: false, realSources: false }, sources: [], model: 'sonnet', effort: 'high' } },
+  ];
   const { data, error } = await supabase.from('messages')
     .select('id, role, content, attachments, meta').eq('conversation_id', conversationId).order('created_at', { ascending: true });
   if (error) throw error;

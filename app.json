@@ -2,7 +2,7 @@
   "expo": {
     "name": "Authentic",
     "slug": "authentic",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -14,7 +14,9 @@
       },
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Authentic uses the microphone so you can talk to it in voice mode.",
-        "NSSpeechRecognitionUsageDescription": "Authentic turns what you say into text so it can answer you in voice mode."
+        "NSSpeechRecognitionUsageDescription": "Authentic turns what you say into text so it can answer you in voice mode.",
+        "NSCameraUsageDescription": "Authentic uses the camera so you can take a photo and ask about it.",
+        "NSPhotoLibraryUsageDescription": "Authentic uses the photos you pick so you can ask about them or get a reply written in your voice."
       }
     },
     "android": {
@@ -107,8 +109,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Authentic reads the screenshot you pick so it can write your reply the way you would.",
-          "cameraPermission": false,
+          "photosPermission": "Authentic uses the photos you pick so you can ask about them or get a reply written in your voice.",
+          "cameraPermission": "Authentic uses the camera so you can take a photo and ask about it.",
           "microphonePermission": "Authentic uses the microphone so you can talk to it in voice mode."
         }
       ],
