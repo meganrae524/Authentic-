@@ -1,98 +1,130 @@
 <div align="center">
 
-# Authentic
+# AUTHENTIC
 
-**A personal AI that actually knows you.**
+### AI that understands *you*, not just your question.
 
-Deep, expert-level answers shaped by your emotional profile and your own life, with facts checked against real sources.
-Native app for iPhone, iPad, Mac and Android.
+Everything you use ChatGPT and Claude for, with something none of them have:<br/>
+**emotional intelligence that learns how your mind works and meets you there.**
 
-<img src="docs/screenshots/home.png" width="230" alt="Home screen" />&nbsp;
-<img src="docs/screenshots/answer.png" width="230" alt="A personalized answer" />&nbsp;
-<img src="docs/screenshots/model-picker.png" width="230" alt="Model picker" />
+Free on iPhone, iPad and the web.
+
+<br/>
+
+<img src="docs/screenshots/home.png" width="200" alt="Authentic home screen" />&nbsp;
+<img src="docs/screenshots/answer.png" width="200" alt="An answer shaped around the person" />&nbsp;
+<img src="docs/screenshots/you.png" width="200" alt="What Authentic knows about you" />
 
 </div>
 
 ---
 
-## Why I built it
+## The problem nobody solved
 
-I run a lot at once: a luxury hair studio, an Airbnb, operations for a car dealership, and the day-to-day of a CEO's life and companies. Every AI I used was brilliant but generic. It didn't know my businesses, my people, or how I take in information, so I kept re-explaining my life.
+AI got brilliant. It never got personal.
 
-Authentic is the assistant I wanted: the depth of a frontier model, the emotional intelligence of someone who knows you, and the honesty to say where a fact came from.
+Ask the smartest assistant in the world a question and you get the same answer as everyone else: the same tone, the same structure, the same polite distance. It doesn't know that you shut down when things are sugar-coated. It doesn't know you learn by seeing, or that you need the numbers before you'll trust the feeling. It doesn't know who in your life you'd drop everything for, and who you've quietly stopped answering.
 
-## What it does
+So you translate yourself, every single time. You re-explain your life, rephrase what you meant, and dig through a generic answer for the part that actually fits you.
+
+People don't learn that way. People don't communicate that way. And the best people in your life never talk to you that way.
+
+## The mission
+
+**Authentic is built to understand people the way the people who love them do.**
+
+Not a chatbot with a friendly voice. An AI that learns how *your* brain works: how you take in information, what matters to you, how you need to hear hard things, what lights you up and what drains you. Then every answer is shaped around that, at the full depth of a frontier AI.
+
+> Ask it anything, and it helps you understand it the way *you* deserve to understand it, just as you are.
+
+That changes more than answers. It changes how people **learn** (explained the way their mind actually works), how they **communicate** (replies that sound like them, to the people they'd actually answer), and how they **decide** (honest input from something that knows what they value).
+
+## Everything you expect. Then the part nobody else has.
+
+**Everything you already use AI for**
+- Ask anything, with answers that appear as they're written
+- Write, edit and brainstorm
+- Code and debug
+- Research the live web, with sources you can tap
+- Snap a photo or add photos and PDFs, and ask about them
+- Talk out loud in voice mode
+- Every chat saved and searchable, and it picks up right where you left off
+
+**The emotional intelligence layer**
 
 | | |
 |---|---|
-| **Deep by default** | Every answer runs on a frontier model with high-effort reasoning. No "lite" mode. |
-| **Emotionally intelligent** | Reads how you feel in a message and uses your personality profile (tests, values, communication style) to decide *how* to say things. |
-| **Knows your life** | Pulls in your own saved context (businesses, people, plans) so you never repeat yourself. |
-| **Real sources** | Facts about the world are checked with live web search and cited. Your personal data is only ever a source for facts about *you*. |
-| **Claude-style model picker** | Choose Sonnet 5.5, Opus 5.5, or Fable 5.2, and how hard it thinks (Deep, Deeper, Max). |
-| **Private per person** | Each user only ever sees their own data, enforced by row-level security in the database. |
-| **Themes** | One interface, three looks. Automatic default per person, switchable in Settings, synced across devices. |
-| **Today board** | Today's iCloud calendar and reminders next to your tasks, Airbnb stays, salon clients and cars. |
-| **Spaces** | Salon, Airbnb, Dealership, CEO, Personal. Pick one and Chat and Today focus on it. |
-| **All your iCloud, merged** | Calendar, Reminders and Contacts from every iPhone, iPad and Mac you sign into, plus iMessages through a read-only Mac helper. Each device adds its own data; duplicates are skipped. |
-| **Invest** | Live prices, charts, watchlist, portfolio value and your long-term plan. Deep long-term analysis of any stock or your whole portfolio, fitted to your goals, with sources. Research only; no trading. |
-| **Face ID lock** | Locks when you open the app or come back after a minute. |
+| **It reads you, not just your words** | Stressed, excited, hurt, rushed, curious. It notices how you're writing right now and responds to *that* first, then helps. |
+| **It says it the way you need to hear it** | Not "kind" by default. Blunt for the person who needs blunt. Gentle for the one who needs gentle. Numbers first, humor, or a challenge, decided by who you are. Always honest: *how* it says something changes; *whether* it tells you the truth never does. |
+| **It learns how your mind works** | A short setup asks how you take hard news, how you learn and what helps when you're stressed. Then it keeps learning from how you talk, quietly saving what matters. |
+| **It knows your world** | Your people, plans, goals and projects, so you never repeat yourself. Everything it knows is visible in the **You** tab, where you can change or delete it. |
+| **It replies like you** | Share a screenshot or paste a message and it writes your reply in your own voice, with your phrasing, warmth and timing. And it knows who you'd answer and who you wouldn't: each person is set to reply on its own, ask you first, or never reply. Anything about money, plans or something personal always waits for you. |
 
 <div align="center">
-<img src="docs/screenshots/themes.png" width="230" alt="Theme settings" />&nbsp;
-<img src="docs/screenshots/amber.png" width="230" alt="Amber theme" />
+<img src="docs/screenshots/attach.png" width="200" alt="Add a photo, photos or files" />&nbsp;
+<img src="docs/screenshots/chats.png" width="200" alt="Saved chats" />
 </div>
+
+## Where it's going: your AI twin
+
+Authentic grows with you in stages:
+
+1. **Knows you.** Your mind, your people, your world. It never asks you the same thing twice.
+2. **Sounds like you.** Every text and email in your exact voice.
+3. **Thinks like you.** It learns the calls you'd make and starts suggesting them.
+4. **Acts for you.** Handles the routine things, with your approval first and on its own once you trust it.
+5. **Has your back.** It protects your energy: it holds the small stuff on hard days and brings you only what matters.
+
+Coming next: personality tests built in (Enneagram, Big Five and more) to deepen what it learns, astrology profiles, bringing over your memories from other AI apps, email, and a twin for everyone you build it for.
+
+## Why I built it
+
+I'm Megan. For years I ran several lives at once: a luxury hair studio, an Airbnb, operations for a car dealership, and the day-to-day of a CEO's life and companies. I'm self-taught in code, and I came to AI the way most people do: amazed at how smart it was, then frustrated by how little it knew me.
+
+My background is behind the chair, and I studied psychology. I've spent a career reading people: what they say, what they mean, how they need to be talked to. Every great stylist knows two clients asking for the same thing need completely different conversations. AI never learned that.
+
+So I built the AI I wanted. Same depth as the best models in the world, plus the one thing that makes a person feel understood. That's what *authentic* means: true to *you*.
+
+## Private by design
+
+What makes Authentic powerful is that it knows you. That's exactly why your data is treated like it matters:
+
+- Every person can see only their own data, enforced by row-level security in the database.
+- AI keys live on the server, never in the app.
+- Its main AI engine doesn't train on what you send. Photos, PDFs and live web questions go to an engine that never receives your synced texts, calendar or contacts.
+- Face ID lock. Delete your account and everything in it, anytime, from Settings.
+- No ads. Your data is never sold.
 
 ## How an answer is built
 
 ```mermaid
 flowchart LR
-    A[Your message] --> B[ask Edge Function]
-    B --> C[(Emotional profile)]
-    B --> D[(Your relevant data)]
-    B --> L[(Today board · iCloud calendar,<br/>reminders, contacts · iMessages)]
-    B --> E[Claude model<br/>adaptive thinking]
-    E <--> F[Live web search]
-    E --> G[Answer + cited sources<br/>+ "Knows you · Real sources" label]
+    A[Your message] --> B[Authentic brain]
+    B --> C[(How your mind works)]
+    B --> D[(What matters in your life)]
+    B --> E[How you're feeling right now]
+    C & D & E --> F[AI engine]
+    F <--> G[Live web search]
+    F --> H[An answer said the way you need it<br/>+ sources you can tap]
+    H -.learns from what you share.-> C
 ```
 
-1. **The person.** The backend loads the user's emotional profile (always) plus memories related to the question and recent context, all scoped to that user by row-level security.
-2. **Depth.** The chosen model runs with adaptive thinking at the selected effort level.
-3. **Real sources.** The model searches the web for anything that changes (prices, laws, events, health, stats) and cites what it used. Long research turns are resumed automatically.
-4. **Transparency.** Every answer shows what shaped it: *Deep · Knows you · Your data · Real sources*, plus tappable source links.
-
-## Tech stack
+## Built with
 
 | Layer | Tech |
 |---|---|
-| App | Expo SDK 58 · React Native 0.88 · Expo Router native tabs · TypeScript (strict) · expo-calendar, expo-contacts, expo-local-authentication |
-| Backend | Supabase (Postgres + Auth + Edge Functions on Deno) |
-| AI | Anthropic Messages API: Sonnet 5.5, Opus 5.5, Fable 5.2 · adaptive thinking · server-side web search with citations |
-| Security | Row-level security on every table · publishable keys only in the app · API key kept server-side · Face ID lock |
-| Ship | Expo Build + Submit to the App Store and Google Play |
+| App | Expo SDK 58 · React Native · Expo Router · TypeScript (strict) · streaming answers · voice · camera, photos and files |
+| Backend | Supabase: Postgres with row-level security, Auth, Storage and Edge Functions (Deno) |
+| AI | A free AI engine that switches models automatically: Groq for fast, private answers; Google Gemini for photos, PDFs and live web search with citations. Claude is supported for future paid plans. |
+| Ship | EAS Build and Submit to the App Store; web on EAS Hosting |
 
-## Project structure
-
-```
-src/
-  app/                 screens (Expo Router)
-    _layout.tsx        sign-in, Face ID lock, theme and Space providers
-    (tabs)/            Today, Chat, Spaces (native iOS tab bar)
-    settings.tsx       iCloud + iMessage connections, Face ID, themes
-  components/          Composer, ModelPicker, MessageView, Markdown, SignIn, LockGate
-  lib/                 supabase client, ask() API, iCloud sync, items, themes
-supabase/
-  functions/ask/       the brain: profile + life context + model + web search
-  migrations/          memories, items, synced calendar/contacts, iMessages (all row-level secured)
-bridge/                Mac helper that syncs iMessages (read-only, standard-library Python)
-```
-
-## Run it
+<details>
+<summary><b>Run it yourself</b></summary>
 
 ```bash
 npm install
-cp .env.example .env        # add your Supabase URL + publishable key
-npx expo start              # scan the QR code with your iPhone
+cp .env.example .env              # your Supabase URL + publishable key
+npx expo start
 ```
 
 Backend:
@@ -100,24 +132,20 @@ Backend:
 ```bash
 supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
-supabase secrets set ANTHROPIC_API_KEY=...
+supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=...
 supabase functions deploy ask
 ```
 
-Demo mode (no backend, sample answers, used for these screenshots):
+Demo mode (no backend, sample answers; used for these screenshots): `EXPO_PUBLIC_DEMO=1 npx expo start`
 
-```bash
-EXPO_PUBLIC_DEMO=1 npx expo start
-```
-
-## Roadmap
-
-- Gmail context, read-only
-- Airbnb guest messaging in the owner's own writing style
-- Event-aware pricing (games, concerts, holidays)
-- Automatic reminders learned from messages and files
-- Team mode that keeps personal data private
+</details>
 
 ---
 
+<div align="center">
+
+**Authentic: AI built around how you think.**
+
 Designed and built by **Megan**. © 2026, all rights reserved.
+
+</div>
