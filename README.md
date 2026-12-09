@@ -4,8 +4,9 @@
 
 ### AI that understands *you*, not just your question.
 
-Everything you use ChatGPT and Claude for, with something none of them have:<br/>
-**emotional intelligence that learns how your mind works and meets you there.**
+Everything you use ChatGPT and Claude for, with two things none of them have:<br/>
+**emotional intelligence that learns how your mind works,**<br/>
+**and your whole life connected in one place so it actually knows you.**
 
 Free on iPhone, iPad and the web.
 
@@ -57,13 +58,44 @@ That changes more than answers. It changes how people **learn** (explained the w
 | **It reads you, not just your words** | Stressed, excited, hurt, rushed, curious. It notices how you're writing right now and responds to *that* first, then helps. |
 | **It says it the way you need to hear it** | Not "kind" by default. Blunt for the person who needs blunt. Gentle for the one who needs gentle. Numbers first, humor, or a challenge, decided by who you are. Always honest: *how* it says something changes; *whether* it tells you the truth never does. |
 | **It learns how your mind works** | A short setup asks how you take hard news, how you learn and what helps when you're stressed. Then it keeps learning from how you talk, quietly saving what matters. |
-| **It knows your world** | Your people, plans, goals and projects, so you never repeat yourself. Everything it knows is visible in the **You** tab, where you can change or delete it. |
+| **It knows your world** | Your people, plans, goals and projects, plus your calendar, reminders, contacts and messages when you connect them, so you never repeat yourself. Everything it knows is visible in the **You** tab, where you can change or delete it. |
 | **It replies like you** | Share a screenshot or paste a message and it writes your reply in your own voice, with your phrasing, warmth and timing. And it knows who you'd answer and who you wouldn't: each person is set to reply on its own, ask you first, or never reply. Anything about money, plans or something personal always waits for you. |
 
 <div align="center">
 <img src="docs/screenshots/attach.png" width="200" alt="Add a photo, photos or files" />&nbsp;
 <img src="docs/screenshots/chats.png" width="200" alt="Saved chats" />
 </div>
+
+## Your whole life. One place. One AI that actually knows it.
+
+Every other assistant starts from zero every time you open it. Your calendar is in one app, your texts in another, your people in a third, your goals in a notes app you forgot about. **Authentic connects them, so the AI answering you already knows.**
+
+| Connect it | What Authentic can then do |
+|---|---|
+| **iCloud Calendar** | Knows your week. Ask "am I free Thursday?" or "what's the heaviest day coming up?" and get a real answer, merged across every calendar on every device you own. |
+| **Reminders** | Sees what you've promised yourself and what's slipping. |
+| **Contacts** | Knows who "Dana" is: her number, her company, her birthday. Mention a name and it already has the context. |
+| **iMessages** | Reads the conversation you're asking about. "What did he mean by that?" works because it can see what he said. Apple only lets a Mac read iMessages, so the Authentic Mac helper syncs them every minute. |
+| **Every device you own** | Sign in on your iPhone, iPad and Mac. Each one adds its own iCloud, and it all merges into a single picture of you. Several iCloud accounts? Same thing. |
+| **Today board** | Calendar, reminders, tasks and goals in one calm list, split into the **Spaces** of your life: Mind, Relationships, Work, Health, Money, Growth, Personal. |
+| **Investing** | Your goals, holdings and watchlist, so money questions are about *your* money. |
+| **Your memory** | Everything it has learned about you, visible in the **You** tab. Edit it or delete it anytime. |
+
+And it uses all of it **intelligently, not blindly.** For each question it pulls only what's relevant: the people you named, the texts about that topic, this week's calendar, the goals that matter here. It never dumps your life into every answer. That's why it's fast, and why the answers feel like they came from someone who's been paying attention.
+
+> *"Should I take the meeting Friday?"* It knows what's on Friday, that you said you're burnt out, that Friday is the day you promised your sister, and how you like hard calls delivered. Then it answers.
+
+### Replies, in your voice, for the right people
+
+Share a screenshot or let your Mac helper watch your messages, and Authentic drafts your reply in **your** voice. Then it applies judgment no other AI has:
+
+- **Per person, you choose:** reply on its own, ask me first, or never reply.
+- **Anything about money, plans or something personal always waits for you.**
+- Approve in a tap. Replies send from your own Mac or iPhone, so they come from you, not from a bot.
+
+### Coming next: more of you
+
+Email and Gmail, Notes, Photos, Health and sleep, files in iCloud Drive, other AI apps' memories (import everything ChatGPT or Claude knows about you), personality tests, and more. The goal is simple: **one account that holds everything about your life, and one AI that knows all of it.**
 
 ## Where it's going: your AI twin
 
@@ -85,11 +117,21 @@ My background is behind the chair, and I studied psychology. I've spent a career
 
 So I built the AI I wanted. Same depth as the best models in the world, plus the one thing that makes a person feel understood. That's what *authentic* means: true to *you*.
 
+## Built to be fast *and* deep
+
+- **Answers start in about two seconds** and stream as they're written.
+- **Depth dial: Deep, Deeper, Max.** You choose how far it goes. Max turns on the longest, most careful reasoning for the questions that deserve it.
+- **Never goes down.** If one AI model is busy, it switches to the next one automatically, without you noticing.
+- **Picks the right brain.** Photos, PDFs and live-fact questions go to a model with vision and web search. Everything else goes to the fastest deep model.
+- **Remembers where you left off.** Every chat is saved, and it reopens your most recent conversation.
+- **Free.** No credits, no paywall in the way of the good stuff.
+
 ## Private by design
 
 What makes Authentic powerful is that it knows you. That's exactly why your data is treated like it matters:
 
 - Every person can see only their own data, enforced by row-level security in the database.
+- **You decide what connects.** Nothing is read until you tap Connect and allow it in iOS, and you can revoke any source in iOS Settings at any time.
 - AI keys live on the server, never in the app.
 - Its main AI engine doesn't train on what you send. Photos, PDFs and live web questions go to an engine that never receives your synced texts, calendar or contacts.
 - Face ID lock. Delete your account and everything in it, anytime, from Settings.
@@ -100,10 +142,17 @@ What makes Authentic powerful is that it knows you. That's exactly why your data
 ```mermaid
 flowchart LR
     A[Your message] --> B[Authentic brain]
-    B --> C[(How your mind works)]
-    B --> D[(What matters in your life)]
-    B --> E[How you're feeling right now]
-    C & D & E --> F[AI engine]
+    subgraph YOU[Your life, connected]
+      C[(How your mind works)]
+      D[(Memory: people, goals, plans)]
+      I[(iCloud calendar + reminders)]
+      J[(Contacts)]
+      K[(iMessages via your Mac)]
+      L[(Today board + Spaces)]
+    end
+    B --> YOU
+    YOU -->|only what's relevant to this question| F[AI engine]
+    E[How you're feeling right now] --> F
     F <--> G[Live web search]
     F --> H[An answer said the way you need it<br/>+ sources you can tap]
     H -.learns from what you share.-> C

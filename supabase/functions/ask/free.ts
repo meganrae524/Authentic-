@@ -12,8 +12,10 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GEMINI_URL = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
 
 // Best first. Each model has its own free daily allowance, so falling through multiplies the free answers.
-const GROQ_MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+// Groq model tried with photos when Gemini isn't set up or is busy (falls through if it can't see them).
+const GROQ_VISION = "qwen/qwen3.8-27b";
 
 type Source = { title: string; url: string; cited: boolean };
 export type FreeResult = { text: string; sources: Source[]; usedWeb: boolean; engine: string };
@@ -56,7 +58,19 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
       temperature: 0.6,
       max_completion_tokens: voice ? 600 : DEPTH[depth].tokens,
       ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: voice ? "low" : DEPTH[depth].reasoning } : {}),
-      messages: [{ role: "system", content: system }, ...messages.map((m) => ({ role: m.role, content: textOf(m.content) }))],
+      // Qwen thinks out loud unless told not to show it.
+      ...(model.startsWith("qwen/") ? { reasoning_format: "hidden" } : {}),
+      messages: [{ role: "system", content: system }, ...messages.map((m, i) => ({
+        role: m.role,
+        // The photo model gets the photos themselves (last message only); others get the text.
+        content: model === GROQ_VISION && i === messages.length - 1 && Array.isArray(m.content)
+          // deno-lint-ignore no-explicit-any
+          ? m.content.flatMap((p: { type: string; text?: string; source?: { media_type: string; data: string } }): any[] =>
+              p.type === "text" ? [{ type: "text", text: p.text }]
+              : p.type === "image" && p.source ? [{ type: "image_url", image_url: { url: `data:${p.source.media_type};base64,${p.source.data}` } }]
+              : [])
+          : textOf(m.content),
+      }))],
     }),
   });
   // Any refusal before the answer starts (limit used up, model retired, bad key): try the next engine.
@@ -134,8 +148,23 @@ async function readSSE(body: ReadableStream<Uint8Array>, onData: (data: string) 
   if (rest.startsWith("data:")) onData(rest.slice(5).trim());
 }
 
+// Keys come from the function's secrets, or from the server-only vault (private.app_secrets,
+// read through get_app_secret, which only the service role can call). Never from the app.
+const KEYS: { groq?: string; gemini?: string; loadedAt?: number } = {};
+// deno-lint-ignore no-explicit-any
+export async function loadFreeKeys(admin: any) {
+  if (KEYS.loadedAt && Date.now() - KEYS.loadedAt < 5 * 60_000) return;
+  const fromVault = async (name: string) => {
+    try { const { data } = await admin.rpc("get_app_secret", { secret_name: name }); return typeof data === "string" && data ? data : undefined; }
+    catch { return undefined; }
+  };
+  KEYS.groq = Deno.env.get("GROQ_API_KEY") || await fromVault("GROQ_API_KEY");
+  KEYS.gemini = Deno.env.get("GEMINI_API_KEY") || await fromVault("GEMINI_API_KEY");
+  KEYS.loadedAt = Date.now();
+}
+
 export function freeAvailable() {
-  return !!(Deno.env.get("GROQ_API_KEY") || Deno.env.get("GEMINI_API_KEY"));
+  return !!(KEYS.groq || KEYS.gemini);
 }
 
 /**
@@ -148,13 +177,14 @@ export async function streamFree(
   messages: AnyMsg[],
   opts: { voice: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void },
 ): Promise<FreeResult> {
-  const groqKey = Deno.env.get("GROQ_API_KEY");
-  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  const groqKey = KEYS.groq;
+  const geminiKey = KEYS.gemini;
   const media = hasMedia(messages);
   const web = !opts.voice && NEEDS_WEB.test(textOf(messages[messages.length - 1]?.content));
 
   // Engines without live web access must not pretend they searched.
   const NO_WEB = "\n\nFOR THIS ANSWER: you do not have live web access. Don't claim you searched or make up links. For facts that change (prices, news, who holds a role), say what you know and that they should double-check it.";
+  const NO_PDF = "\n\nIf they attached a PDF, you can't open PDFs right now: say so in one line and ask them to paste the part they want help with.";
   const depth: Depth = opts.voice ? "high" : opts.depth ?? "high";
   const deep = DEPTH[depth].note;
   let emitted = false;
@@ -173,8 +203,14 @@ export async function streamFree(
     },
   })) : [];
 
+  // Photos: Groq's photo model as a backup to Gemini.
+  const visionSteps: Step[] = groqKey && media ? [{
+    name: `groq:${GROQ_VISION}`,
+    run: async () => ({ text: await groq(groqKey, GROQ_VISION, system + deep + NO_WEB + NO_PDF, messages, opts.voice, emit, depth), sources: [], usedWeb: false }),
+  }] : [];
+
   // Photos/PDFs and live-fact questions: Gemini first. Everything else: Groq first.
-  const order = media || web ? [...geminiSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
+  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...geminiSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   for (const step of order) {
     try {
@@ -192,9 +228,9 @@ export async function streamFree(
 
 /** One short non-streamed answer (used for learning about the person). */
 export async function freeComplete(system: string, user: string): Promise<string> {
-  const groqKey = Deno.env.get("GROQ_API_KEY");
+  const groqKey = KEYS.groq;
   if (!groqKey) return "";
-  for (const model of ["llama-3.1-8b-instant", "openai/gpt-oss-20b"]) {
+  for (const model of ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]) {
     const res = await fetch(GROQ_URL, {
       method: "POST",
       headers: { authorization: `Bearer ${groqKey}`, "content-type": "application/json" },

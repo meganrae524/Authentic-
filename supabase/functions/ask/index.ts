@@ -15,7 +15,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
-import { freeAvailable, freeComplete, streamFree } from "./free.ts";
+import { freeAvailable, freeComplete, loadFreeKeys, streamFree } from "./free.ts";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 // Model picker (like Claude's). The app sends a key; only these are allowed.
@@ -180,7 +180,7 @@ EVERY ANSWER COMBINES THREE THINGS (plus investing rules when relevant):
 - Lead with the answer, then the depth. Match length to the question: a quick question gets a quick but sharp answer; a big one gets everything.
 
 2. ${name.toUpperCase()} — EMOTIONAL INTELLIGENCE + THEIR OWN DATA
-- Read how they feel in this message (stressed, excited, hurt, rushed, curious) and respond to that first if it matters, briefly and genuinely, then help.
+- Read how they feel in this message (stressed, excited, hurt, rushed, curious). If it matters, acknowledge it the way a person who knows them would: woven in naturally, one short sentence at most, then help. Never label it (no "empathy note", "quick note for you", no heading for it), and skip it entirely when they're simply asking something practical.
 - Use their emotional profile below to decide how to say it: what they value, how they take in information, what motivates them, where they're hard on themselves.
 - Use their own data below to make the answer about THEIR situation: their work, people, plans, constraints. Don't make them repeat what they've already told you.
 - Keep what they told you separate from your assumptions. Never invent facts about them or people in their life.
@@ -417,6 +417,9 @@ Deno.serve(async (req) => {
 
   try {
     const apiKey = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+    // Server-side admin client (plans/usage are read-only to the app; free AI keys live in the vault).
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    await loadFreeKeys(admin);
     if (!apiKey && !freeAvailable()) return json({ error: friendly("no engine") }, 200);
 
     // Signed-in user; their token is passed through so RLS limits them to their own rows.
@@ -443,8 +446,7 @@ Deno.serve(async (req) => {
     const name = await displayName(supabase, user);
     const history = (body.history ?? []).slice(-20).map((t) => ({ role: t.role, content: t.content }));
 
-    // Plan check: server-side admin client (plans/usage are read-only to the app).
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // Plan check.
     const plan = await loadPlan(admin, user.id);
     const rules = TIERS[plan.tier];
 
