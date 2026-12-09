@@ -10,8 +10,8 @@
 | SKU | authentic-ios-1 |
 | Primary category | Productivity |
 | Secondary category | Lifestyle |
-| Privacy Policy URL | https://meganrae524.github.io/Authentic-/privacy.html |
-| Support URL | https://meganrae524.github.io/Authentic-/privacy.html (until you have a website) |
+| Privacy Policy URL | https://authentic.expo.app/privacy.html |
+| Support URL | https://authentic.expo.app/privacy.html (until you have a website) |
 
 ## Promotional text (170 max)
 
