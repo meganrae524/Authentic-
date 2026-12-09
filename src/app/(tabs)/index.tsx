@@ -19,6 +19,8 @@ import { VoiceMode } from '@/components/VoiceMode';
 import { MessageView, type Message } from '@/components/MessageView';
 import { Wordmark } from '@/components/Wordmark';
 import { display } from '@/lib/type';
+import { Aura } from '@/components/Aura';
+import { DEPTHS, depthLevel } from '@/components/DepthDial';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
@@ -123,7 +125,7 @@ export default function Chat() {
     setMessages((prev) => [
       ...prev,
       { id: newId('u'), role: 'user', content: text, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
-      { id: aid, role: 'assistant', content: '', streaming: true, status: 'Thinking…' },
+      { id: aid, role: 'assistant', content: '', streaming: true, status: depthLevel(effort) === 2 ? 'Going all the way in…' : depthLevel(effort) === 1 ? 'Thinking deeper…' : 'Thinking…', depth: depthLevel(effort) },
     ]);
     setBusy(true);
 
@@ -192,9 +194,16 @@ export default function Chat() {
         <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
           {messages.length === 0 ? (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 }} keyboardShouldPersistTaps="handled">
-              <Text style={{ color: theme.text, ...display(32), textAlign: 'center' }}>
-                {firstName ? `Hey ${firstName}, what's on your mind?` : "What's on your mind?"}
-              </Text>
+              {/* The aura breathes behind the greeting, brighter the deeper it's set to think */}
+              <View style={{ alignItems: 'center', justifyContent: 'center', minHeight: 150 }}>
+                <Aura size={300} level={depthLevel(effort)} style={{ position: 'absolute' }} />
+                <Text style={{ color: theme.text, ...display(32), textAlign: 'center' }}>
+                  {firstName ? `Hey ${firstName}, what's on your mind?` : "What's on your mind?"}
+                </Text>
+                <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '700', letterSpacing: 1.6, marginTop: 10, textTransform: 'uppercase' }}>
+                  {`${DEPTHS[depthLevel(effort)].name} mode · ${DEPTHS[depthLevel(effort)].hint}`}
+                </Text>
+              </View>
               <Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10, marginBottom: 14 }}>
                 Everything you use an AI assistant for, plus it learns how your brain works and says things the way you need to hear them.
               </Text>

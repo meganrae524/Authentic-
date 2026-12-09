@@ -7,6 +7,7 @@ import type { Attachment, Effort, ModelKey } from '@/lib/ask';
 import { MAX_TOTAL_BASE64, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { ModelPicker } from './ModelPicker';
+import { DepthDial } from './DepthDial';
 
 // The model menu only makes sense when people pick between paid models; the free engine picks for them.
 const SHOW_MODEL_PICKER = process.env.EXPO_PUBLIC_MODEL_PICKER === '1';
@@ -118,17 +119,18 @@ export function Composer(props: {
             style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}>
             <Text style={{ color: theme.text, fontSize: 20, marginTop: -2 }}>+</Text>
           </Pressable>
-          {SHOW_MODEL_PICKER ? <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} /> : null}
+          {SHOW_MODEL_PICKER ? <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} /> : (
+            <View style={{ marginLeft: 6 }}><DepthDial value={props.effort} onChange={(e) => props.onPick(props.model, e)} /></View>
+          )}
         </View>
         {showVoice ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Talk to Authentic"
             onPress={() => { Haptics.selectionAsync().catch(() => {}); props.onVoice?.(); }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentRing }}
+            style={{ alignItems: 'center', justifyContent: 'center', width: 40, height: 36, borderRadius: 18, backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentRing }}
           >
             <Text style={{ color: theme.onAccent, fontSize: 15, fontWeight: '700' }}>{'❘❙❘'}</Text>
-            <Text style={{ color: theme.onAccent, fontSize: 14, fontWeight: '600' }}>Talk</Text>
           </Pressable>
         ) : (
         <Pressable

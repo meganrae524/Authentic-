@@ -5,12 +5,13 @@ import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { knowledgeLabel, type AuthenticReply } from '@/lib/ask';
 import { useTheme } from '@/lib/theme';
 import { Markdown } from './Markdown';
+import { Aura } from './Aura';
 
 export type MessageFile = { name: string; type: string; uri?: string };
 
 export type Message =
   | { id: string; role: 'user'; content: string; files?: MessageFile[] }
-  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string };
+  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number };
 
 export function MessageView({ m }: { m: Message }) {
   const { theme } = useTheme();
@@ -53,7 +54,11 @@ export function MessageView({ m }: { m: Message }) {
       ) : m.content ? (
         <Markdown text={m.content + (m.streaming ? ' ▍' : '')} />
       ) : (
-        <Text style={{ color: theme.muted, fontSize: 15 }}>{m.status || 'Thinking…'}</Text>
+        // While it thinks: a living glow that pulses harder the deeper it's going.
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -10 }}>
+          <Aura size={48} level={m.depth ?? 0} active={!!m.streaming} />
+          <Text style={{ color: theme.soft, fontSize: 15 }}>{m.status || 'Thinking…'}</Text>
+        </View>
       )}
       {m.streaming && m.content && m.status && m.status !== 'Thinking…' ? (
         <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{m.status}</Text>

@@ -471,7 +471,8 @@ Deno.serve(async (req) => {
     const modelKey: ModelKey = body.voice
       ? (rules.models.includes("sonnet") ? "sonnet" : rules.fallback)
       : rules.models.includes(wantModel) ? wantModel : rules.fallback;
-    const effort: Effort = body.voice ? "high" : rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
+    // The free engine offers every depth to everyone; paid Claude depth follows the plan.
+    const effort: Effort = body.voice ? "high" : !useClaude ? wantEffort : rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
 
     const convo = [...history, { role: "user", content: userContent(body.message, body.attachments) }];
     const searches = body.voice ? Math.min(2, rules.searches) : rules.searches;
@@ -507,7 +508,7 @@ Deno.serve(async (req) => {
         }
         if (sent) return { text: sent.trim(), sources: [], usedWeb: false, cost: 0, model: modelKey };
       }
-      const f = await streamFree(system, systemPrivate, convo, { voice: !!body.voice, onText: out, onStatus });
+      const f = await streamFree(system, systemPrivate, convo, { voice: !!body.voice, depth: effort, onText: out, onStatus });
       return { text: f.text, sources: f.sources, usedWeb: f.usedWeb, cost: 0, model: `free:${f.engine}` };
     };
     const learn = () => {

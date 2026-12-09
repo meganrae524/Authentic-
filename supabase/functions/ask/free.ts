@@ -38,7 +38,15 @@ function textOf(content: unknown): string {
 class RateLimited extends Error {}
 
 // ---------- Groq (OpenAI-style streaming) ----------
-async function groq(key: string, model: string, system: string, messages: AnyMsg[], voice: boolean, onText: (t: string) => void) {
+// Depth: Deep, Deeper or Max. Each one reasons harder and is allowed to go longer.
+export type Depth = "high" | "xhigh" | "max";
+const DEPTH = {
+  high: { reasoning: "medium", tokens: 6000, note: "" },
+  xhigh: { reasoning: "high", tokens: 9000, note: "\n\nDEPTH: DEEPER. Go past the obvious answer: look at it from several angles, include what most people miss, the trade-offs and the second-order effects." },
+  max: { reasoning: "high", tokens: 14000, note: "\n\nDEPTH: MAX. Give the most thorough, expert answer you can: every relevant angle, specifics, numbers, examples, risks and a clear recommendation, organized so it's easy to follow." },
+} as const;
+
+async function groq(key: string, model: string, system: string, messages: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
   const res = await fetch(GROQ_URL, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -46,8 +54,8 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
       model,
       stream: true,
       temperature: 0.6,
-      max_completion_tokens: voice ? 600 : 6000,
-      ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: voice ? "low" : "medium" } : {}),
+      max_completion_tokens: voice ? 600 : DEPTH[depth].tokens,
+      ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: voice ? "low" : DEPTH[depth].reasoning } : {}),
       messages: [{ role: "system", content: system }, ...messages.map((m) => ({ role: m.role, content: textOf(m.content) }))],
     }),
   });
@@ -67,7 +75,7 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
 }
 
 // ---------- Gemini (native API: photos, PDFs, Google Search) ----------
-async function gemini(key: string, model: string, system: string, messages: AnyMsg[], web: boolean, voice: boolean, onText: (t: string) => void) {
+async function gemini(key: string, model: string, system: string, messages: AnyMsg[], web: boolean, voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
   const contents = messages.map((m) => {
     // deno-lint-ignore no-explicit-any
     const parts: any[] = [];
@@ -85,7 +93,7 @@ async function gemini(key: string, model: string, system: string, messages: AnyM
       system_instruction: { parts: [{ text: system }] },
       contents,
       ...(web ? { tools: [{ google_search: {} }] } : {}),
-      generationConfig: { maxOutputTokens: voice ? 600 : 6000, temperature: 0.6 },
+      generationConfig: { maxOutputTokens: voice ? 600 : DEPTH[depth].tokens, temperature: 0.6 },
     }),
   });
   if (!res.ok || !res.body) throw new RateLimited(`gemini ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -138,7 +146,7 @@ export async function streamFree(
   system: string,
   systemPrivate: string,
   messages: AnyMsg[],
-  opts: { voice: boolean; onText: (t: string) => void; onStatus: (s: string) => void },
+  opts: { voice: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void },
 ): Promise<FreeResult> {
   const groqKey = Deno.env.get("GROQ_API_KEY");
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
@@ -147,18 +155,20 @@ export async function streamFree(
 
   // Engines without live web access must not pretend they searched.
   const NO_WEB = "\n\nFOR THIS ANSWER: you do not have live web access. Don't claim you searched or make up links. For facts that change (prices, news, who holds a role), say what you know and that they should double-check it.";
+  const depth: Depth = opts.voice ? "high" : opts.depth ?? "high";
+  const deep = DEPTH[depth].note;
   let emitted = false;
   const emit = (t: string) => { emitted = true; opts.onText(t); };
   type Step = { name: string; run: () => Promise<{ text: string; sources: Source[]; usedWeb: boolean }> };
   const groqSteps: Step[] = groqKey ? GROQ_MODELS.map((m) => ({
     name: `groq:${m}`,
-    run: async () => ({ text: await groq(groqKey, m, system + NO_WEB, messages, opts.voice, emit), sources: [], usedWeb: false }),
+    run: async () => ({ text: await groq(groqKey, m, system + deep + NO_WEB, messages, opts.voice, emit, depth), sources: [], usedWeb: false }),
   })) : [];
   const geminiSteps: Step[] = geminiKey ? GEMINI_MODELS.map((m) => ({
     name: `gemini:${m}`,
     run: async () => {
       if (web) opts.onStatus("Searching the web…");
-      const r = await gemini(geminiKey, m, web ? systemPrivate : systemPrivate + NO_WEB, messages, web, opts.voice, emit);
+      const r = await gemini(geminiKey, m, systemPrivate + deep + (web ? "" : NO_WEB), messages, web, opts.voice, emit, depth);
       return { ...r, usedWeb: web && r.sources.length > 0 };
     },
   })) : [];
