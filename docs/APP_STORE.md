@@ -4,8 +4,8 @@
 
 | Field | Paste this |
 |---|---|
-| Name | Authentic: AI True to You |
-| Subtitle (30 max) | Ask, create, code. Your way. |
+| Name | Authentic AI (plain "Authentic" is taken) |
+| Subtitle (30 max) | Built around how you think |
 | Bundle ID | com.meganrae.authentic |
 | SKU | authentic-ios-1 |
 | Primary category | Productivity |
@@ -15,11 +15,22 @@
 
 ## Promotional text (170 max)
 
-Everything a top AI can do: ask, create, code, research. Plus real emotional depth and intelligence that learns how your brain works and how you need to hear things.
+All the AI features you already use: ask, write, code, research the web. Plus emotional intelligence that learns how your brain works and how you need to hear it.
 
 ## Description
 
-Authentic is everything a top AI assistant is, with real emotional depth and intelligence. Ask anything, create, write, code, plan, research: it does it all, and it learns how your brain works and answers the way you need to hear it. An AI that's true to you.
+Authentic AI is a full AI assistant with emotional intelligence built in. Everything you use the big AI chat apps for is here, and it also understands you.
+
+EVERYTHING YOU USE AI FOR
+• Ask anything and chat naturally
+• Write, edit and brainstorm
+• Code and debug
+• Research the live web, with sources you can tap
+• Plan, organize and think through hard decisions
+• Pick the model and how deeply it reasons
+
+PLUS EMOTIONAL INTELLIGENCE
+Authentic learns how your brain works and how you need to hear things, so every answer fits you: blunt when you need blunt, gentle when you need gentle, always honest.
 
 It even replies to your texts and emails the way you would. Share a screenshot or paste a message and Authentic writes your reply in your own voice, ready to send. Set it up with Apple's Shortcuts and it can answer the people you choose on its own, while anything about money, plans or something personal always waits for you.
 
