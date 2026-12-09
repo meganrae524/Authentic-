@@ -108,8 +108,18 @@ export function Composer(props: {
         multiline
         style={{ color: theme.text, fontSize: 16, maxHeight: 160, minHeight: 24, paddingVertical: 4 }}
         selectionColor={theme.accent}
+        // Enter sends (Shift+Enter for a new line on a keyboard). iPhone: the return key says Send.
         onSubmitEditing={send}
         submitBehavior="blurAndSubmit"
+        returnKeyType="send"
+        enterKeyHint="send"
+        onKeyPress={Platform.OS === 'web' ? (e) => {
+          const ev = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+          if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+            (e as unknown as { preventDefault: () => void }).preventDefault();
+            send();
+          }
+        } : undefined}
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: -4 }}>

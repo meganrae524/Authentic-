@@ -1,7 +1,9 @@
 // One message. Yours: accent bubble on the right (with any photos/files you attached).
 // Authentic's: open text on the left (like Claude), streaming in as it's written,
 // with a small label and tappable sources underneath.
+import { useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { knowledgeLabel, type AuthenticReply } from '@/lib/ask';
 import { useTheme } from '@/lib/theme';
 import { Markdown } from './Markdown';
@@ -64,8 +66,11 @@ export function MessageView({ m }: { m: Message }) {
         <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{m.status}</Text>
       ) : null}
       {r && !m.streaming && (
-        <View style={{ marginTop: 10, gap: 6 }}>
-          <Text style={{ color: theme.muted, fontSize: 12 }}>{knowledgeLabel(r)}</Text>
+        <View style={{ marginTop: 12, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <CopyButton text={m.content} />
+            <Text style={{ color: theme.muted, fontSize: 12, flex: 1 }}>{knowledgeLabel(r)}</Text>
+          </View>
           {r.sources.filter((s) => s.cited).slice(0, 4).map((s) => (
             <Pressable key={s.url} onPress={() => Linking.openURL(s.url)}>
               <Text numberOfLines={1} style={{ color: theme.accent, fontSize: 13, textDecorationLine: 'underline' }}>
@@ -76,5 +81,18 @@ export function MessageView({ m }: { m: Message }) {
         </View>
       )}
     </View>
+  );
+}
+
+function CopyButton({ text }: { text: string }) {
+  const { theme } = useTheme();
+  const [done, setDone] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityLabel="Copy answer" hitSlop={8}
+      onPress={() => Clipboard.setStringAsync(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); })}
+      style={({ pressed }) => ({ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: theme.border, opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ color: done ? theme.accent : theme.muted, fontSize: 12, fontWeight: '600' }}>{done ? 'Copied' : 'Copy'}</Text>
+    </Pressable>
   );
 }

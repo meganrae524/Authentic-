@@ -1,61 +1,245 @@
-// Small markdown renderer for answers: headings, bullets, numbered lists, **bold**, `code`, links.
-import { Linking, Text, View } from 'react-native';
+// Answers, beautifully: turns the AI's markdown into calm, readable typography.
+// Paragraphs, editorial headings, accent bullets and numbers, quotes, tables as cards,
+// code in rounded panels. Nothing raw (no **, |, ---, ``` ever shows).
+import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '@/lib/theme';
+import { SANS } from '@/lib/type';
 
-function Inline({ text, color }: { text: string; color: string }) {
+const SERIF = Platform.select({
+  web: 'PlayfairDisplay_700Bold, "Playfair Display", Didot, Georgia, serif',
+  default: 'PlayfairDisplay_700Bold',
+});
+const MONO = Platform.select({ ios: 'Menlo', web: 'ui-monospace, SFMono-Regular, Menlo, monospace', default: 'monospace' });
+
+const BODY = 16.5;
+const LINE = 26;
+
+// ---------- Inline: ***bold italic***, **bold**, *italic*, `code`, [links](url), bare links, ~~strike~~ ----------
+const INLINE = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s)]+|(?<![\w*])\*[^*\s][^*]*\*(?!\w)|(?<![\w_])_[^_\s][^_]*_(?![\w_]))/g;
+
+function Inline({ text, color, size = BODY }: { text: string; color: string; size?: number }) {
   const { theme } = useTheme();
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
+  const parts = text.split(INLINE).filter((p) => p !== undefined && p !== '');
   return (
-    <Text style={{ color }}>
+    <>
       {parts.map((p, i) => {
-        if (p.startsWith('**')) return <Text key={i} style={{ fontWeight: '600' }}>{p.slice(2, -2)}</Text>;
-        if (p.startsWith('`'))
-          return <Text key={i} style={{ fontFamily: 'Menlo', backgroundColor: theme.raised }}>{p.slice(1, -1)}</Text>;
-        const link = p.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-        if (link)
+        if (p.startsWith('***') && p.endsWith('***') && p.length > 6)
+          return <Text key={i} style={{ fontWeight: '700', fontStyle: 'italic', color: theme.text }}>{p.slice(3, -3)}</Text>;
+        if ((p.startsWith('**') && p.endsWith('**')) || (p.startsWith('__') && p.endsWith('__')))
+          return <Text key={i} style={{ fontWeight: '700', color: theme.text }}>{p.slice(2, -2)}</Text>;
+        if (p.startsWith('~~') && p.endsWith('~~')) return <Text key={i} style={{ textDecorationLine: 'line-through' }}>{p.slice(2, -2)}</Text>;
+        if (p.startsWith('`') && p.endsWith('`') && p.length > 2)
           return (
-            <Text key={i} style={{ color: theme.accent, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(link[2])}>
-              {link[1]}
+            <Text key={i} style={{ fontFamily: MONO, fontSize: size - 2, color: theme.text, backgroundColor: theme.raised }}>
+              {` ${p.slice(1, -1)} `}
             </Text>
           );
-        return p;
+        const link = p.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+        if (link || /^https?:\/\//.test(p)) {
+          const url = link ? link[2] : p;
+          const label = link ? link[1] : p.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+          return (
+            <Text key={i} style={{ color: theme.accent, fontWeight: '500' }} onPress={() => Linking.openURL(url)}>
+              {label}
+            </Text>
+          );
+        }
+        if ((p.startsWith('*') && p.endsWith('*') && p.length > 2) || (p.startsWith('_') && p.endsWith('_') && p.length > 2))
+          return <Text key={i} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;
+        return <Text key={i} style={{ color }}>{p}</Text>;
       })}
-    </Text>
+    </>
   );
+}
+
+// ---------- Blocks ----------
+type Block =
+  | { k: 'p'; lines: string[] }
+  | { k: 'h'; level: number; text: string }
+  | { k: 'label'; text: string }
+  | { k: 'li'; ordered: boolean; n: string; depth: number; text: string }
+  | { k: 'quote'; lines: string[] }
+  | { k: 'code'; text: string }
+  | { k: 'table'; head: string[]; rows: string[][] }
+  | { k: 'hr' };
+
+const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+const isTableSep = (l: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+
+function clean(t: string) {
+  return t
+    .replace(/[‐‑‒]/g, '-') // odd hyphens some models use
+    .replace(/[  ]/g, ' ')
+    .replace(/<br\s*\/?>/gi, '\n');
+}
+
+function parse(src: string): Block[] {
+  const lines = clean(src).split('\n');
+  const out: Block[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const raw = lines[i];
+    const line = raw.trimEnd();
+    if (!line.trim()) { i++; continue; }
+
+    // Code fence
+    if (/^\s*```/.test(line)) {
+      const body: string[] = [];
+      i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) body.push(lines[i++]);
+      i++;
+      out.push({ k: 'code', text: body.join('\n') });
+      continue;
+    }
+    // Table (header row + separator row)
+    if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const head = cells(line);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(cells(lines[i++]));
+      out.push({ k: 'table', head, rows });
+      continue;
+    }
+    // Divider
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push({ k: 'hr' }); i++; continue; }
+    // Heading
+    const h = line.match(/^\s*(#{1,6})\s+(.*?)\s*#*\s*$/);
+    if (h) { out.push({ k: 'h', level: h[1].length, text: h[2].replace(/^\*\*(.*)\*\*$/, '$1') }); i++; continue; }
+    // A line that is only bold ("**Quick take:**") reads as a small heading
+    const bold = line.match(/^\s*\*\*([^*]{1,80})\*\*\s*:?\s*$/);
+    if (bold) { out.push({ k: 'label', text: bold[1].replace(/:$/, '') }); i++; continue; }
+    // Quote
+    if (/^\s*>/.test(line)) {
+      const q: string[] = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, ''));
+      out.push({ k: 'quote', lines: q });
+      continue;
+    }
+    // List item
+    const li = line.match(/^(\s*)([-*•+]|\d+[.)])\s+(.*)$/);
+    if (li) {
+      const ordered = /\d/.test(li[2]);
+      out.push({ k: 'li', ordered, n: ordered ? li[2].replace(/[.)]/, '') : '', depth: Math.min(3, Math.floor(li[1].replace(/\t/g, '  ').length / 2)), text: li[3] });
+      i++;
+      continue;
+    }
+    // Paragraph: keep going until a blank line or a new block starts
+    const para: string[] = [line.trim()];
+    i++;
+    while (i < lines.length) {
+      const nx = lines[i].trimEnd();
+      if (!nx.trim() || /^\s*(```|#{1,6}\s|>|([-*•+]|\d+[.)])\s)/.test(nx) || (nx.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1]))) break;
+      para.push(nx.trim());
+      i++;
+    }
+    out.push({ k: 'p', lines: para });
+  }
+  return out;
 }
 
 export function Markdown({ text }: { text: string }) {
   const { theme } = useTheme();
-  const lines = text.split('\n');
+  const blocks = parse(text);
+  const body = { color: theme.soft, fontSize: BODY, lineHeight: LINE, fontFamily: SANS } as const;
+
   return (
-    <View style={{ gap: 6 }}>
-      {lines.map((raw, i) => {
-        const line = raw.trimEnd();
-        if (!line.trim()) return <View key={i} style={{ height: 4 }} />;
-        const h = line.match(/^(#{1,3})\s+(.*)/);
-        if (h)
-          return (
-            <Text key={i} style={{ color: theme.text, fontSize: h[1].length === 1 ? 20 : 17, fontWeight: '600', marginTop: 6 }}>
-              {h[2]}
-            </Text>
-          );
-        const bullet = line.match(/^\s*[-*•]\s+(.*)/);
-        const num = line.match(/^\s*(\d+)[.)]\s+(.*)/);
-        if (bullet || num)
-          return (
-            <View key={i} style={{ flexDirection: 'row', gap: 8, paddingLeft: 4 }}>
-              <Text style={{ color: theme.muted, fontSize: 16, lineHeight: 24 }}>{bullet ? '•' : `${num![1]}.`}</Text>
-              <Text style={{ flex: 1, fontSize: 16, lineHeight: 24 }}>
-                <Inline text={bullet ? bullet[1] : num![2]} color={theme.soft} />
+    <View style={{ gap: 12 }}>
+      {blocks.map((b, i) => {
+        const first = i === 0;
+        switch (b.k) {
+          case 'h':
+            return b.level <= 2 ? (
+              <Text key={i} selectable style={{ color: theme.text, fontFamily: SERIF, fontSize: b.level === 1 ? 23 : 20, lineHeight: b.level === 1 ? 30 : 27, marginTop: first ? 0 : 10 }}>
+                {b.text.replace(/\*\*/g, '')}
               </Text>
-            </View>
-          );
-        return (
-          <Text key={i} style={{ fontSize: 16, lineHeight: 24 }}>
-            <Inline text={line} color={theme.soft} />
-          </Text>
-        );
+            ) : (
+              <Text key={i} selectable style={{ color: theme.accent, fontFamily: SANS, fontSize: 12.5, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase', marginTop: first ? 0 : 10 }}>
+                {b.text.replace(/\*\*/g, '')}
+              </Text>
+            );
+          case 'label':
+            return (
+              <Text key={i} selectable style={{ color: theme.text, fontFamily: SANS, fontSize: 17, fontWeight: '700', marginTop: first ? 0 : 6 }}>
+                {b.text}
+              </Text>
+            );
+          case 'p':
+            return (
+              <Text key={i} selectable style={body}>
+                {b.lines.map((l, j) => (
+                  <Text key={j}>
+                    {j ? '\n' : ''}
+                    <Inline text={l} color={theme.soft} />
+                  </Text>
+                ))}
+              </Text>
+            );
+          case 'li': {
+            const prev = blocks[i - 1];
+            const tight = prev?.k === 'li';
+            return (
+              <View key={i} style={{ flexDirection: 'row', gap: 12, paddingLeft: 2 + b.depth * 20, marginTop: tight ? -4 : 0 }}>
+                {b.ordered ? (
+                  <Text style={{ color: theme.accent, fontFamily: SANS, fontSize: 15, fontWeight: '700', lineHeight: LINE, minWidth: 18, textAlign: 'right' }}>{b.n}</Text>
+                ) : (
+                  <View style={{ width: 18, height: LINE, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: b.depth ? 5 : 6, height: b.depth ? 5 : 6, borderRadius: 3, backgroundColor: b.depth ? theme.muted : theme.accent }} />
+                  </View>
+                )}
+                <Text selectable style={[body, { flex: 1 }]}>
+                  <Inline text={b.text} color={theme.soft} />
+                </Text>
+              </View>
+            );
+          }
+          case 'quote':
+            return (
+              <View key={i} style={{ borderLeftWidth: 3, borderLeftColor: theme.accent, paddingLeft: 14, paddingVertical: 2 }}>
+                <Text selectable style={[body, { fontStyle: 'italic', color: theme.text }]}>
+                  {b.lines.map((l, j) => (
+                    <Text key={j}>{j ? '\n' : ''}<Inline text={l} color={theme.text} /></Text>
+                  ))}
+                </Text>
+              </View>
+            );
+          case 'code':
+            return (
+              <View key={i} style={{ backgroundColor: theme.raised, borderRadius: 14, borderWidth: 1, borderColor: theme.border, overflow: 'hidden' }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 14 }}>
+                  <Text selectable style={{ color: theme.text, fontFamily: MONO, fontSize: 13.5, lineHeight: 20 }}>{b.text}</Text>
+                </ScrollView>
+              </View>
+            );
+          case 'table':
+            return <Table key={i} head={b.head} rows={b.rows} />;
+          case 'hr':
+            return <View key={i} style={{ height: 1, backgroundColor: theme.border, marginVertical: 6 }} />;
+        }
       })}
+    </View>
+  );
+}
+
+// Tables become cards: the first column is the title, the rest are labeled lines.
+// Reads cleanly on a phone instead of a squeezed grid.
+function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+  const { theme } = useTheme();
+  if (!rows.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      {rows.map((r, i) => (
+        <View key={i} style={{ backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, paddingHorizontal: 14, gap: 6 }}>
+          <Text selectable style={{ color: theme.text, fontFamily: SANS, fontSize: 16, fontWeight: '700', lineHeight: 22 }}>
+            <Inline text={r[0] ?? ''} color={theme.text} size={16} />
+          </Text>
+          {r.slice(1).map((c, j) => (c ? (
+            <Text key={j} selectable style={{ color: theme.soft, fontFamily: SANS, fontSize: 15, lineHeight: 22 }}>
+              {head[j + 1] ? <Text style={{ color: theme.muted, fontWeight: '600' }}>{head[j + 1].replace(/\*\*/g, '')}  </Text> : null}
+              <Inline text={c} color={theme.soft} size={15} />
+            </Text>
+          ) : null))}
+        </View>
+      ))}
     </View>
   );
 }
