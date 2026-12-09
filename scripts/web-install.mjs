@@ -3,8 +3,8 @@
 // Also copies index.html to 404.html so links into the app work on GitHub Pages.
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 
-const BASE = '/Authentic-';
-const dist = 'dist';
+const BASE = process.env.WEB_BASE ?? '/Authentic-';
+const dist = process.env.WEB_DIST ?? 'dist';
 copyFileSync('assets/icon.png', `${dist}/apple-touch-icon.png`);
 copyFileSync('assets/icon.png', `${dist}/icon-1024.png`);
 writeFileSync(`${dist}/manifest.json`, JSON.stringify({
