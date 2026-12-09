@@ -40,22 +40,74 @@ async function sha256(s: string) {
 interface Msg { guid: string; chat: string | null; handle: string | null; contact_name: string | null; is_from_me: boolean; body: string; sent_at: string }
 
 // deno-lint-ignore no-explicit-any
-async function claude(apiKey: string, system: string, user: string, image?: string): Promise<{ text: string; cost: number }> {
+// Free brain first (Groq; Gemini if a key exists), paid Claude only as a last resort.
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_TEXT = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+const GROQ_VISION = "qwen/qwen3.8-27b";
+const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+const KEYS: { groq?: string; gemini?: string; anthropic?: string } = {};
+
+// deno-lint-ignore no-explicit-any
+async function loadKeys(admin: any) {
+  // deno-lint-ignore no-explicit-any
+  const vault = async (n: string) => { try { const { data } = await admin.rpc("get_app_secret", { secret_name: n }); return typeof data === "string" && data ? data : undefined; } catch { return undefined; } };
+  KEYS.groq = Deno.env.get("GROQ_API_KEY") || await vault("GROQ_API_KEY");
+  KEYS.gemini = Deno.env.get("GEMINI_API_KEY") || await vault("GEMINI_API_KEY");
+  KEYS.anthropic = Deno.env.get("ANTHROPIC_API_KEY");
+}
+
+async function groq(model: string, system: string, user: string, image?: string): Promise<string | null> {
+  const content = image ? [{ type: "text", text: user }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${image}` } }] : user;
+  // deno-lint-ignore no-explicit-any
+  const body: any = { model, temperature: 0.6, max_completion_tokens: 3000, messages: [{ role: "system", content: system }, { role: "user", content }] };
+  if (model.includes("gpt-oss")) body.reasoning_effort = "medium"; else body.reasoning_format = "hidden";
+  const r = await fetch(GROQ_URL, { method: "POST", headers: { authorization: `Bearer ${KEYS.groq}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { console.error("groq", model, r.status, (await r.text()).slice(0, 200)); return null; }
+  const d = await r.json();
+  return d.choices?.[0]?.message?.content || null;
+}
+
+async function gemini(model: string, system: string, user: string, image?: string): Promise<string | null> {
+  const parts: unknown[] = [{ text: user }];
+  if (image) parts.unshift({ inline_data: { mime_type: "image/jpeg", data: image } });
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": KEYS.gemini! },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }] }),
+  });
+  if (!r.ok) { console.error("gemini", model, r.status); return null; }
+  const d = await r.json();
+  // deno-lint-ignore no-explicit-any
+  return (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("") || null;
+}
+
+async function anthropic(system: string, user: string, image?: string): Promise<{ text: string; cost: number } | null> {
   const content = image
     ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: user }]
     : user;
   const r = await fetch(ANTHROPIC_URL, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+    headers: { "content-type": "application/json", "x-api-key": KEYS.anthropic!, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({ model: MODEL, max_tokens: 4000, system, messages: [{ role: "user", content }] }),
   });
-  if (!r.ok) throw new Error(`Anthropic ${r.status}: ${await r.text()}`);
+  if (!r.ok) { console.error("anthropic", r.status); return null; }
   // deno-lint-ignore no-explicit-any
   const d: any = await r.json();
   // deno-lint-ignore no-explicit-any
   const text = (d.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
-  const cost = ((d.usage?.input_tokens ?? 0) * PRICE.in + (d.usage?.output_tokens ?? 0) * PRICE.out) / 1_000_000;
-  return { text, cost };
+  return { text, cost: ((d.usage?.input_tokens ?? 0) * PRICE.in + (d.usage?.output_tokens ?? 0) * PRICE.out) / 1_000_000 };
+}
+
+async function think(system: string, user: string, image?: string): Promise<{ text: string; cost: number }> {
+  // Photos: Gemini reads screenshots best; Qwen vision is the free backup.
+  if (image) {
+    if (KEYS.gemini) for (const m of GEMINI_MODELS) { const t = await gemini(m, system, user, image).catch(() => null); if (t) return { text: t, cost: 0 }; }
+    if (KEYS.groq) { const t = await groq(GROQ_VISION, system, user, image).catch(() => null); if (t) return { text: t, cost: 0 }; }
+  } else {
+    // Texts and emails can hold private messages: Groq only (doesn't train on them), Gemini never.
+    if (KEYS.groq) for (const m of GROQ_TEXT) { const t = await groq(m, system, user).catch(() => null); if (t) return { text: t, cost: 0 }; }
+  }
+  if (KEYS.anthropic) { const a = await anthropic(system, user, image).catch(() => null); if (a?.text) return a; }
+  throw new Error("Authentic is busy right now. Try again in a minute.");
 }
 
 function parseJson<T>(text: string): T | null {
@@ -98,10 +150,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   try {
-    const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-    if (!apiKey) return json({ error: "ANTHROPIC_API_KEY secret is not set" }, 500);
-
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    await loadKeys(admin);
     // deno-lint-ignore no-explicit-any
     let db: any;
     // deno-lint-ignore no-explicit-any
@@ -167,7 +217,7 @@ Deno.serve(async (req) => {
       const convo = (past ?? []).reverse().map((p: { incoming: string; draft: string | null; status: string }) =>
         `Them: ${p.incoming.slice(0, 300)}${p.draft && p.status === "sent" ? `\n${name}: ${p.draft.slice(0, 300)}` : ""}`).join("\n");
 
-      const out = await claude(apiKey, voiceRules(name),
+      const out = await think(voiceRules(name),
         `${name}'s profile:\n${who}\n\n${name}'s recent texts (their real voice):\n${samples}\n\n` +
         (convo ? `Earlier in this conversation with ${from}:\n${convo}\n\n` : "") +
         `New text from ${from}:\n"""\n${message}\n"""\n\n` +
@@ -219,7 +269,7 @@ Deno.serve(async (req) => {
           .map((t: { is_from_me: boolean; body: string; sent_at: string }) => `[${fmtTime(t.sent_at)}] ${t.is_from_me ? name : (m.contact_name ?? "Them")}: ${t.body.slice(0, 400)}`)
           .join("\n");
 
-        const out = await claude(apiKey, voiceRules(name),
+        const out = await think(voiceRules(name),
           `${name}'s profile:\n${who}\n\n${name}'s recent texts (their real voice):\n${samples}\n\n` +
           `Conversation with ${m.contact_name ?? m.handle} (newest last):\n${convo}\n\n` +
           `Would ${name} actually reply to their last message? Skip spam, verification codes, automated texts, marketing, ` +
@@ -250,7 +300,7 @@ Deno.serve(async (req) => {
       const channel = body.channel === "email" ? "email" : "text";
       const incoming = clip(body.incoming, 6000) || (image ? "(from a screenshot)" : "");
       if (!incoming) return json({ error: "Paste the message you want to reply to." });
-      const out = await claude(apiKey, voiceRules(name),
+      const out = await think(voiceRules(name),
         `${name}'s profile:\n${who}\n\n${name}'s recent texts (their real voice):\n${samples}\n\n` +
         (image
           ? `The image is a screenshot of a ${channel === "email" ? "email" : "conversation"}. In text threads, ${name}'s messages are the ones on the right (usually blue or green); the other person is on the left. ` +
