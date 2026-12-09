@@ -171,7 +171,7 @@ Replies send from your own Mac or iPhone, so they come from your number, in your
 
 - It learns two ways: a short setup that asks how you take hard news, how you learn and what helps when you're stressed, then quiet learning from how you talk to it.
 - Everything is stored as plain sentences you can read, such as "Likes hard news straight and blunt" or "Building an app and wants to launch this month."
-- The **You** tab groups them into sections. Tap one to edit it. Swipe to delete it. Add your own.
+- The **You** tab groups them into sections. Edit any memory, delete it with one tap, or add your own.
 - What's here shapes every answer. If it's wrong, fix it and the next answer changes.
 
 </details>
