@@ -38,6 +38,10 @@ export async function pickScreenshot(): Promise<string | null> {
 export const draftFromScreenshot = (image: string, channel: 'email' | 'text', note?: string) =>
   call({ action: 'draft', image, channel, note }) as Promise<{ reply: Reply }>;
 
+// iPhone auto-reply (no Mac): a personal key for the Shortcuts automation. Shown once; making a new one replaces the old.
+export const newShortcutKey = () => call({ action: 'new_key' }) as Promise<{ key: string }>;
+export const SHORTCUT_URL = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/reply`;
+
 export async function listReplies(): Promise<Reply[]> {
   const { data, error } = await supabase.from('replies').select('*').order('created_at', { ascending: false }).limit(200);
   if (error) throw new Error(error.message);

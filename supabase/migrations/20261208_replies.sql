@@ -39,3 +39,13 @@ drop policy if exists "own rows" on public.replies;
 drop policy if exists "own rows" on public.reply_contacts;
 create policy "own rows" on public.replies        for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "own rows" on public.reply_contacts for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+-- Personal key for the iPhone Shortcut ("When I get a message → ask Authentic → send the reply").
+-- Only a hash is stored; the key itself is shown to you once.
+create table if not exists public.api_keys (
+  user_id     uuid primary key references auth.users(id) on delete cascade,
+  key_hash    text not null unique,
+  created_at  timestamptz not null default now()
+);
+alter table public.api_keys enable row level security;
+-- No policies: only the server reads or writes keys.

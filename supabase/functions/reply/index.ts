@@ -5,8 +5,13 @@
 //     actually reply, and drafts each reply the way YOU text THAT person. People set to
 //     auto-reply get it sent by your Mac; everything else waits for your tap.
 //     Anything about money, plans, commitments or heavy emotions is flagged "needs you".
-//   POST { action: "draft", incoming, channel: "email" | "text", to?, name?, note? }
-//     Paste any text or email; get the reply in your voice (saved to your Replies list).
+//   POST { action: "draft", incoming | image, channel: "email" | "text", to?, name?, note? }
+//     Paste any text or email, or a screenshot; get the reply in your voice (saved to your Replies list).
+//   POST { action: "new_key" }
+//     Makes your personal key for the iPhone Shortcut (shown once).
+//   POST { action: "shortcut", from, message }   header: x-authentic-key
+//     Called by the iPhone Shortcut when a text arrives. Returns { send: true, reply } when it's
+//     safe to send as you; otherwise { send: false } and the draft waits in Replies.
 //
 // Deploy: supabase functions deploy reply --no-verify-jwt   (it checks the user itself)
 
@@ -20,12 +25,17 @@ const MAX_PER_SCAN = 8;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-authentic-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "content-type": "application/json" } });
 const clip = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice(0, n) : "");
+
+async function sha256(s: string) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 interface Msg { guid: string; chat: string | null; handle: string | null; contact_name: string | null; is_from_me: boolean; body: string; sent_at: string }
 
@@ -57,6 +67,23 @@ function parseJson<T>(text: string): T | null {
 
 const fmtTime = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
+// For Shortcut calls (server key): wrap the admin client so every table query is limited to this person.
+// deno-lint-ignore no-explicit-any
+function scoped(admin: any, userId: string) {
+  return {
+    from(table: string) {
+      const t = admin.from(table);
+      return {
+        select: (cols: string) => t.select(cols).eq("user_id", userId),
+        // deno-lint-ignore no-explicit-any
+        insert: (row: any) => t.insert({ ...row, user_id: userId }),
+        // deno-lint-ignore no-explicit-any
+        update: (patch: any) => t.update(patch).eq("user_id", userId),
+      };
+    },
+  };
+}
+
 function voiceRules(name: string) {
   return `You write replies AS ${name}, exactly the way ${name} writes. Nobody should be able to tell it isn't them.
 - Copy THEIR style from their real messages below: length, capitalization, punctuation, emojis, slang, how warm or blunt they are, and how they talk to THIS specific person (people get different versions of them).
@@ -74,12 +101,28 @@ Deno.serve(async (req) => {
     const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
     if (!apiKey) return json({ error: "ANTHROPIC_API_KEY secret is not set" }, 500);
 
-    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-    });
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) return json({ error: "Not signed in" }, 401);
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // deno-lint-ignore no-explicit-any
+    let db: any;
+    // deno-lint-ignore no-explicit-any
+    let user: any;
+    const key = req.headers.get("x-authentic-key");
+    if (key) {
+      // iPhone Shortcut: personal key → that person only. Every query below is scoped to their id.
+      const { data: k } = await admin.from("api_keys").select("user_id").eq("key_hash", await sha256(key.trim())).maybeSingle();
+      if (!k) return json({ error: "That Authentic key isn't valid. Make a new one in Replies." }, 401);
+      const { data: u } = await admin.auth.admin.getUserById(k.user_id);
+      user = u?.user;
+      if (!user) return json({ error: "Account not found" }, 401);
+      db = scoped(admin, user.id);
+    } else {
+      db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+      });
+      const { data } = await db.auth.getUser();
+      user = data.user;
+      if (!user) return json({ error: "Not signed in" }, 401);
+    }
     const log = (cost: number) => cost > 0 &&
       admin.from("usage_log").insert({ user_id: user.id, model: "sonnet", effort: "reply", cost_usd: cost.toFixed(5) });
 
@@ -99,6 +142,48 @@ Deno.serve(async (req) => {
     const who = (profile ?? []).map((m: { content: string }) => `- ${m.content}`).join("\n") || "(no profile yet)";
 
     const body = await req.json();
+    // The Shortcut key can only do one thing: answer an incoming text.
+    if (key && body.action !== "shortcut") return json({ error: "This key only works for the iPhone Shortcut." }, 403);
+
+    // ---------- iPhone Shortcut key ----------
+    if (body.action === "new_key") {
+      const raw = "auth_" + [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { error } = await admin.from("api_keys").upsert({ user_id: user.id, key_hash: await sha256(raw), created_at: new Date().toISOString() });
+      if (error) throw error;
+      return json({ key: raw });
+    }
+
+    // ---------- iPhone Shortcut: a text just arrived ----------
+    if (body.action === "shortcut") {
+      const from = clip(body.from, 200);
+      const message = clip(body.message, 4000);
+      if (!message) return json({ send: false, reason: "empty" });
+      const { data: modeRow } = await db.from("reply_contacts").select("mode").eq("handle", from).maybeSingle();
+      if (modeRow?.mode === "never") return json({ send: false, reason: "never" });
+
+      // What Authentic has seen of this conversation so far (texts it was sent + replies it wrote).
+      const { data: past } = await db.from("replies").select("incoming, draft, status, created_at")
+        .eq("handle", from).order("created_at", { ascending: false }).limit(12);
+      const convo = (past ?? []).reverse().map((p: { incoming: string; draft: string | null; status: string }) =>
+        `Them: ${p.incoming.slice(0, 300)}${p.draft && p.status === "sent" ? `\n${name}: ${p.draft.slice(0, 300)}` : ""}`).join("\n");
+
+      const out = await claude(apiKey, voiceRules(name),
+        `${name}'s profile:\n${who}\n\n${name}'s recent texts (their real voice):\n${samples}\n\n` +
+        (convo ? `Earlier in this conversation with ${from}:\n${convo}\n\n` : "") +
+        `New text from ${from}:\n"""\n${message}\n"""\n\n` +
+        `Would ${name} actually reply? Skip spam, verification codes, automated texts, marketing, and natural conversation-enders.\n` +
+        `Reply with ONLY JSON: {"reply": true|false, "needs_you": true|false, "reason": "(short)", "draft": "(their reply, or empty)"}`);
+      await log(out.cost);
+      const r = parseJson<{ reply: boolean; needs_you: boolean; reason: string; draft: string }>(out.text);
+      if (!r) return json({ send: false, reason: "error" });
+      const send = !!r.reply && !r.needs_you && !!clip(r.draft, 2000);
+      await db.from("replies").insert({
+        user_id: user.id, channel: "text", handle: from || null, incoming: message,
+        incoming_at: new Date().toISOString(), draft: clip(r.draft, 2000) || null, reason: clip(r.reason, 300) || null,
+        status: !r.reply ? "skipped" : send ? "sent" : "needs_you", sent_at: send ? new Date().toISOString() : null,
+      });
+      return json({ send, reply: send ? clip(r.draft, 2000) : "", reason: clip(r.reason, 300) });
+    }
 
     // ---------- Scan new iMessages ----------
     if (body.action === "scan") {

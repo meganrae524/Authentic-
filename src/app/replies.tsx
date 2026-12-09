@@ -4,9 +4,10 @@ import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Tex
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import * as Clipboard from 'expo-clipboard';
 import { useTheme, type Theme } from '@/lib/theme';
 import {
-  draftFor, draftFromScreenshot, listModes, pickScreenshot, listReplies, scanNow, send, sendFromPhone, setMode, updateReply,
+  draftFor, draftFromScreenshot, listModes, newShortcutKey, pickScreenshot, SHORTCUT_URL, listReplies, scanNow, send, sendFromPhone, setMode, updateReply,
   type ContactMode, type Reply,
 } from '@/lib/replies';
 
@@ -30,6 +31,8 @@ export default function Replies() {
   const [paste, setPaste] = useState('');
   const [pasteKind, setPasteKind] = useState<'text' | 'email'>('text');
   const [showSkipped, setShowSkipped] = useState(false);
+  const [showIphone, setShowIphone] = useState(false);
+  const [key, setKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -96,6 +99,37 @@ export default function Replies() {
         <Text style={{ color: theme.soft, fontSize: 14 }}>Your texts and emails, answered the way you would. Your Mac checks every minute.</Text>
 
         <Button theme={theme} label={busy ? 'Working…' : 'Check my messages now'} onPress={check} disabled={busy} />
+
+        {/* iPhone auto-reply (no Mac) */}
+        <Card theme={theme}>
+          <Pressable onPress={() => setShowIphone((v) => !v)}>
+            <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>Auto-reply on iPhone (no Mac needed)</Text>
+            <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>{showIphone ? 'Hide steps' : 'One-time setup in Apple\'s Shortcuts app, about 3 minutes'}</Text>
+          </Pressable>
+          {showIphone && (
+            <View style={{ gap: 10 }}>
+              <Button theme={theme} label={key ? 'Copy my key' : 'Get my key'} disabled={busy}
+                onPress={() => key ? Clipboard.setStringAsync(key).then(() => setMsg('Key copied.')) : run(async () => { const k = await newShortcutKey(); setKey(k.key); await Clipboard.setStringAsync(k.key); return 'Key made and copied. Keep it private: it lets your Shortcut answer texts as you.'; })} />
+              {key ? <Text selectable style={{ color: theme.text, fontSize: 13, backgroundColor: theme.raised, padding: 10, borderRadius: 10 }}>{key}</Text> : null}
+              {[
+                'Open the Shortcuts app → Automation → + (top right) → Message.',
+                'Sender → Choose → pick the people Authentic should answer. Leave Message Contains empty.',
+                'Pick "Run Immediately" (turn off "Notify When Run" if you like) → Next → New Blank Automation.',
+                `Add action "Get Contents of URL". URL: ${SHORTCUT_URL}`,
+                'Tap the arrow on it → Method: POST → Headers: add x-authentic-key = your key → Request Body: JSON → add three Text fields: action = shortcut · from = Shortcut Input › Sender · message = Shortcut Input › Content.',
+                'Add action "Get Dictionary Value" → Key: reply.',
+                'Add action "If" → Dictionary Value → has any value.',
+                'Inside the If, add "Send Message" → Message: Dictionary Value → Recipients: Shortcut Input › Sender. Turn off "Show When Run". Tap Done.',
+              ].map((t, i) => (
+                <Text key={i} style={{ color: theme.soft, fontSize: 14 }}>{`${i + 1}. ${t}`}</Text>
+              ))}
+              <Text style={{ color: theme.muted, fontSize: 13 }}>
+                {"Authentic only sends when it's sure. Money, plans, or anything personal waits here in Needs you, and it skips texts you'd normally leave."}
+              </Text>
+              <Chip theme={theme} label="Copy the URL" onPress={() => Clipboard.setStringAsync(SHORTCUT_URL).then(() => setMsg('URL copied.'))} />
+            </View>
+          )}
+        </Card>
 
         {/* Paste anything */}
         <Card theme={theme}>
