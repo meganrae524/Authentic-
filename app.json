@@ -72,6 +72,22 @@
               "foregroundImage": "./assets/icon-amber-foreground.png",
               "backgroundColor": "#2B3324"
             }
+          },
+          {
+            "name": "Espresso",
+            "ios": "./assets/icon-espresso.png",
+            "android": {
+              "foregroundImage": "./assets/icon-espresso-foreground.png",
+              "backgroundColor": "#2A221D"
+            }
+          },
+          {
+            "name": "Earth",
+            "ios": "./assets/icon-earth.png",
+            "android": {
+              "foregroundImage": "./assets/icon-earth-foreground.png",
+              "backgroundColor": "#2B3324"
+            }
           }
         ]
       ],

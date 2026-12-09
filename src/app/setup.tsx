@@ -2,13 +2,14 @@
 // It teaches the app in plain steps and collects the few things Authentic needs to answer
 // the way this person thinks (saved to their own memories, only they can see them).
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '@/lib/supabase';
 import { prefs } from '@/lib/localPrefs';
 import { buildTheme, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
+import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
 import { display } from '@/lib/type';
 
 const HARD_NEWS = ['Straight and blunt', 'Gentle first, then the truth', 'Numbers and facts first', 'With a little humor'];
@@ -26,6 +27,7 @@ export default function Setup() {
   const [stress, setStress] = useState<string | null>(null);
   const [matters, setMatters] = useState('');
   const [saving, setSaving] = useState(false);
+  const [icon, setIconState] = useState<IconId>(currentIcon());
 
   const finish = () => {
     prefs.setSetupDone(true);
@@ -119,6 +121,24 @@ export default function Setup() {
                   </Pressable>
                 );
               })}
+              {canChangeIcon ? (
+                <>
+                  <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600', marginTop: 14, marginBottom: 10 }}>App icon</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    {ICON_PICKER.map((c) => {
+                      const on = c.id === icon;
+                      return (
+                        <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={c.label}
+                          onPress={async () => { Haptics.selectionAsync().catch(() => {}); prefs.setIconPicked(true); if (await setIcon(c.id)) setIconState(c.id); }}
+                          style={{ alignItems: 'center', gap: 6, flex: 1 }}>
+                          <Image source={c.preview} style={{ width: 60, height: 60, borderRadius: 14, borderWidth: on ? 2 : 0, borderColor: theme.accent }} />
+                          <Text style={{ color: on ? theme.text : theme.muted, fontSize: 11, textAlign: 'center' }}>{c.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
             </Page>
           )}
 
