@@ -88,23 +88,26 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
   return text.trim();
 }
 
-// ---------- Groq Compound: live web search on the same free Groq key ----------
+// ---------- Groq web search (gpt-oss + built-in browser search) on the same free Groq key ----------
 // Used for live-fact questions when Gemini isn't set up (or is busy). Returns the sources it read.
 async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: (t: string) => void, depth: Depth = "high") {
   const res = await fetch(GROQ_URL, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({
-      model: "groq/compound",
+      model: "openai/gpt-oss-120b",
+      tools: [{ type: "browser_search" }],
+      tool_choice: "required",
+      reasoning_effort: "medium",
       max_completion_tokens: DEPTH[depth].tokens,
       messages: [{ role: "system", content: system }, ...messages.slice(-8).map((m) => ({ role: m.role, content: textOf(m.content) }))],
     }),
   });
-  if (!res.ok) throw new RateLimited(`groq compound ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new RateLimited(`groq web ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const d = await res.json();
   const msg = d.choices?.[0]?.message ?? {};
   const text = String(msg.content ?? "").trim();
-  if (!text) console.error("groq compound empty", JSON.stringify(d).slice(0, 600));
+  if (!text) console.error("groq web empty", JSON.stringify(d).slice(0, 600));
   const sources: Source[] = [];
   for (const t of msg.executed_tools ?? []) {
     for (const r of t?.search_results?.results ?? []) {
@@ -210,7 +213,9 @@ export async function streamFree(
   const web = !opts.voice && NEEDS_WEB.test(textOf(messages[messages.length - 1]?.content));
 
   // Engines without live web access must not pretend they searched.
-  const NO_WEB = "\n\nFOR THIS ANSWER: you do not have live web access. Don't claim you searched or make up links. For facts that change (prices, news, who holds a role), say what you know and that they should double-check it.";
+  const NO_WEB = web
+    ? "\n\nFOR THIS ANSWER: you do NOT have live web access, and this question is about something current. Start by saying plainly, in one short line, that you can't check live news or prices right now. NEVER state recent events, scores, records, trades, firings, prices or headlines as fact, and never invent sources or links. You may give background you're sure of (clearly labeled as background, not current) and tell them exactly where to check."
+    : "\n\nFOR THIS ANSWER: you do not have live web access. Don't claim you searched or make up links. For facts that change (prices, news, who holds a role), say what you know and that they should double-check it.";
   const NO_PDF = "\n\nIf they attached a scanned PDF (a picture of pages, no text inside), you can't read that one right now: say so in one line and ask for a photo of the page or the text pasted in.";
   const depth: Depth = opts.voice ? "high" : opts.depth ?? "high";
   const deep = DEPTH[depth].note;
@@ -240,7 +245,7 @@ export async function streamFree(
 
   // Live-fact questions without Gemini (or with Gemini busy): Groq's search model.
   const webSteps: Step[] = groqKey && web ? [{
-    name: "groq:compound",
+    name: "groq:web",
     run: async () => {
       opts.onStatus("Searching the web…");
       const r = await groqWeb(groqKey, systemPrivate + deep + "\n\nSearch the web for anything current, and name the sources you used.", messages, emit, depth);
