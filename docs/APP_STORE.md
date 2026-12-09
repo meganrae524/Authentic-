@@ -21,6 +21,8 @@ Everything a top AI can do: ask, create, code, research. Plus real emotional dep
 
 Authentic is everything a top AI assistant is, with real emotional depth and intelligence. Ask anything, create, write, code, plan, research: it does it all, and it learns how your brain works and answers the way you need to hear it. An AI that's true to you.
 
+It even replies to your texts and emails the way you would. Share a screenshot or paste a message and Authentic writes your reply in your own voice, ready to send. Set it up with Apple's Shortcuts and it can answer the people you choose on its own, while anything about money, plans or something personal always waits for you.
+
 Ask anything and get deep, expert-level answers shaped by your own life and how you like to hear things, with facts checked against real sources and links you can tap.
 
 TODAY
