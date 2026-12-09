@@ -111,7 +111,7 @@ This is the part people ask about most, so here it is in full detail: what conne
    - Your iMessages from the last 60 days that match the people or topics in your question, plus your latest few when your question is about texts or a person.
    - Your investing profile, holdings and watchlist when money is involved.
 4. **It reads how you're feeling right now** from how you're writing, and responds to that first.
-5. **It picks the right engine.** Photos, PDFs and live-fact questions go to a model with vision and live web search. Everything else goes to the fastest deep model. If a model is busy it switches automatically. Your synced texts, calendar and contacts are never sent to the vision and web engine.
+5. **It picks the right engine.** Live-fact questions (news, prices, anything current) go to a model that searches the web and shows its sources. Photos go to a model that can see. PDFs are turned into text on Authentic's own server first. Everything else goes to the fastest deep model. If a model is busy it switches automatically. Your synced texts, calendar and contacts are never sent along with web searches.
 6. **The answer streams in**, usually starting within about two seconds, shaped for you at the depth you chose.
 7. **It learns.** After the answer, it quietly saves anything new and lasting it learned about you. Every memory shows up in the **You** tab, sorted into plain-English sections (About you, How you like to be talked to, What helps you, What matters to you, Your life, Projects), and you can edit or delete any of them.
 
@@ -397,7 +397,7 @@ So I built the AI I wanted. Same depth as the best models in the world, plus the
 - **Answers start in about two seconds** and stream as they're written.
 - **Depth dial: Deep, Deeper, Max.** You choose how far it goes. Max turns on the longest, most careful reasoning for the questions that deserve it.
 - **Never goes down.** If one AI model is busy, it switches to the next one automatically, without you noticing.
-- **Picks the right brain.** Photos, PDFs and live-fact questions go to a model with vision and web search. Everything else goes to the fastest deep model.
+- **Picks the right brain.** Live questions go to web search with sources (about 15 seconds, because it actually reads the pages). Photos go to a model that can see. PDFs are read on Authentic's own server. Everything else goes to the fastest deep model.
 - **Remembers where you left off.** Every chat is saved, and it reopens your most recent conversation.
 - **Free.** No credits, no paywall in the way of the good stuff.
 
@@ -439,7 +439,7 @@ flowchart LR
 |---|---|
 | App | Expo SDK 58 · React Native · Expo Router · TypeScript (strict) · streaming answers · voice · camera, photos and files |
 | Backend | Supabase: Postgres with row-level security, Auth, Storage and Edge Functions (Deno) |
-| AI | A free AI engine that switches models automatically: Groq for fast, private answers; Google Gemini for photos, PDFs and live web search with citations. Claude is supported for future paid plans. |
+| AI | A free AI engine that switches models automatically, all on Groq: gpt-oss-120b for deep answers, built-in browser search for live facts with citations, Qwen for photos; PDF text is extracted server-side (unpdf). Google Gemini and Claude are supported as optional extra engines. |
 | Ship | EAS Build and Submit to the App Store; web on EAS Hosting |
 
 <details>
@@ -456,7 +456,7 @@ Backend:
 ```bash
 supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
-supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=...
+supabase secrets set GROQ_API_KEY=...        # GEMINI_API_KEY is optional
 supabase functions deploy ask
 ```
 
