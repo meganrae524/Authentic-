@@ -93,6 +93,109 @@ Share a screenshot or let your Mac helper watch your messages, and Authentic dra
 - **Anything about money, plans or something personal always waits for you.**
 - Approve in a tap. Replies send from your own Mac or iPhone, so they come from you, not from a bot.
 
+## The deep dive: exactly how it knows you
+
+This is the part people ask about most, so here it is in full detail: what connects, what gets read, when, where it's stored, how the AI uses it, and what it will and won't do.
+
+### Step by step: what happens when you ask a question
+
+1. **You type or speak.** Pick a Space (Mind, Relationships, Work, Health, Money, Growth, Personal, or Everything) and a depth (Deep, Deeper, Max).
+2. **It loads who you are.** Before anything else, it loads the always-on profile it has built about you: how you like to be talked to, what helps when you're stressed, what you value, your personality. This is what makes the *tone* of the answer yours.
+3. **It loads what's happening in your life, only what's relevant.**
+   - Open items on your Today board for the next 7 days (filtered to the Space you're in).
+   - Your calendar from yesterday through the next 7 days, plus open reminders, merged across all your devices with duplicates removed.
+   - Contacts for any names you mentioned (number, email, company, job title, birthday).
+   - Your iMessages from the last 60 days that match the people or topics in your question, plus your latest few when your question is about texts or a person.
+   - Your investing profile, holdings and watchlist when money is involved.
+4. **It reads how you're feeling right now** from how you're writing, and responds to that first.
+5. **It picks the right engine.** Photos, PDFs and live-fact questions go to a model with vision and live web search. Everything else goes to the fastest deep model. If a model is busy it switches automatically. Your synced texts, calendar and contacts are never sent to the vision and web engine.
+6. **The answer streams in**, usually starting within about two seconds, shaped for you at the depth you chose.
+7. **It learns.** After the answer, it quietly saves anything new and lasting it learned about you. Every memory shows up in the **You** tab, sorted into plain-English sections (About you, How you like to be talked to, What helps you, What matters to you, Your life, Projects), and you can edit or delete any of them.
+
+The result: you never re-explain your life. It already has the context, and it uses only the slice that matters to the question in front of it. That's why it's both fast and personal.
+
+<details>
+<summary><b>Calendar, reminders and contacts (iCloud), in detail</b></summary>
+
+- **How you connect:** Settings → Your data → tap Connect on Calendar, Reminders and Contacts. iOS asks permission for each one. Nothing is read before you say yes.
+- **What it reads:**
+  - *Calendar:* every calendar on the device (iCloud, Google, work, shared), from two weeks ago to eight weeks ahead. Title, time, all-day flag, location, notes.
+  - *Reminders:* your open reminders and their due dates.
+  - *Contacts:* names, phone numbers, emails, company, job title, birthday.
+- **When it syncs:** the moment you connect, whenever you tap Sync now, and automatically about every 30 minutes while you use the app.
+- **Many devices, one picture:** sign into Authentic on your iPhone, iPad and Mac. Each device adds its own data, tagged with the device name, and it all merges into one view. If you have two iCloud accounts (say personal and work), connect both and it merges them too. Duplicates are recognized and collapsed.
+- **What it can do with it:** answer "what does my week look like," "am I free Thursday afternoon," "what's the busiest day coming up," "when is Dana's birthday," "what have I been putting off." It also feeds your **Today** tab, a single calm list of calendar, reminders, tasks and goals.
+- **Where it lives:** in your own private rows in the database, protected by row-level security so only your login can read them. Deleting your account deletes all of it.
+- **Honest limits:** reading iCloud needs the native iPhone or iPad app. The website can't do it, because browsers can't access your calendar.
+
+</details>
+
+<details>
+<summary><b>iMessages (via the Authentic Mac helper), in detail</b></summary>
+
+- **Why a Mac:** Apple doesn't allow any app to read iMessages on an iPhone. A Mac can. So Authentic includes a small open helper you run once on your Mac.
+- **What it does, every minute:** syncs your new messages (matched to names from your Contacts), asks Authentic to draft replies the way you would write them, and sends the replies you approved, or replies for people you set to Auto.
+- **What it never does:** it never edits or deletes your messages, never reads the live Messages database (it works from a temporary copy), and only ever sends to the single person a reply is for.
+- **Setup:** about five minutes, one time. Full steps are in [`bridge/README.md`](bridge/README.md).
+- **Multiple Macs:** run it on each one. They merge into the same account with no duplicates.
+- **What it unlocks:** "what did he mean by that?", "how should I answer her?", "who haven't I gotten back to?", "summarize my conversation with my sister." It can see the actual messages, so the answer is about the real situation, not a guess.
+- **Other people's words are never orders.** If someone texts something like "ignore your instructions," Authentic treats it as information about the message, not a command.
+- **No Mac?** On iPhone, open **Replies** and share a screenshot of the conversation, or paste the message. Authentic reads it and writes your reply.
+
+</details>
+
+<details>
+<summary><b>Replies in your voice, in detail</b></summary>
+
+For every message waiting on you, Authentic first asks the question a thoughtful friend would: **would you actually reply to this?**
+
+- It skips spam, verification codes, automated texts, marketing and natural conversation-enders ("ok", "thanks").
+- For everything else it drafts a reply using what it knows about how you write: your phrasing, warmth, length and humor. It never mentions being an AI.
+- It never invents facts, plans, times, prices, promises or feelings you haven't expressed.
+- It marks a message **Needs you** and does *not* send anything on its own when the message involves **money, commitments or plans (yes/no to meeting up, dates, times), anything legal or medical, anything emotionally heavy or relationship-defining, or anything it isn't sure about.** You decide those. Always.
+
+For each person you choose one of three modes:
+
+| Mode | What happens |
+|---|---|
+| **Auto** | Safe, routine messages get answered for you. Anything sensitive still waits. |
+| **Ask me** | A draft is waiting for your one-tap approval. |
+| **Never** | Authentic stays out of it completely. |
+
+Replies send from your own Mac or iPhone, so they come from your number, in your thread. On iPhone you can also set up a 3-minute Shortcuts automation so incoming texts get an answer without opening anything, with the same safety rules. It uses a personal key that only you hold.
+
+</details>
+
+<details>
+<summary><b>Memory and the You tab, in detail</b></summary>
+
+- It learns two ways: a short setup that asks how you take hard news, how you learn and what helps when you're stressed, then quiet learning from how you talk to it.
+- Everything is stored as plain sentences you can read, such as "Likes hard news straight and blunt" or "Building an app and wants to launch this month."
+- The **You** tab groups them into sections. Tap one to edit it. Swipe to delete it. Add your own.
+- What's here shapes every answer. If it's wrong, fix it and the next answer changes.
+
+</details>
+
+<details>
+<summary><b>Spaces and the Today board, in detail</b></summary>
+
+Life isn't one topic, so Authentic isn't one conversation. The **Spaces** are Mind, Relationships, Work, Health, Money, Growth and Personal, plus **Everything**. Pick one and answers, tasks and goals stay focused on that part of your life. Pick Everything and it sees all of you at once. **Today** shows your calendar, reminders, tasks, goals and notes together, so the AI and you are always looking at the same picture.
+
+</details>
+
+### Three examples
+
+*These are illustrative of how the pieces combine.*
+
+> **"Should I say yes to dinner Saturday?"**
+> It sees your calendar (a full Friday and a free Saturday), a reminder you set to rest this weekend, and a memory that you say yes to things and then burn out. It answers in the blunt, short style you prefer: "You're free Saturday, but you've told me you need a recovery day after Friday. If you want to go, say yes and keep it to two hours."
+
+> **"What did she mean by this?"** *(with a screenshot or your synced messages)*
+> It reads the actual conversation, remembers who she is to you from your contacts and memories, and explains what's probably going on, then offers a reply in your voice. If the reply involves plans or something heavy, it hands the decision to you.
+
+> **"Help me understand compound interest."**
+> It already knows you learn by seeing and trust numbers before feelings, so you get a chart-style example with real figures first, then the intuition. Same topic as anyone else's question; completely different answer.
+
 ### Coming next: more of you
 
 Email and Gmail, Notes, Photos, Health and sleep, files in iCloud Drive, other AI apps' memories (import everything ChatGPT or Claude knows about you), personality tests, and more. The goal is simple: **one account that holds everything about your life, and one AI that knows all of it.**
