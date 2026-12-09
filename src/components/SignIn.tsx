@@ -45,7 +45,7 @@ export default function SignIn() {
             Ask anything, write, code, research the web, talk out loud, share photos and files. Authentic learns how your brain works and answers the way you need to hear it.
           </Text>
           <TextInput style={field} placeholder="you@email.com" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <TextInput style={field} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry value={password} onChangeText={setPassword} />
+          <TextInput style={field} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={go} />
           {msg && <Text style={{ color: theme.soft, fontSize: 14 }}>{msg}</Text>}
           <Pressable
             onPress={go}
