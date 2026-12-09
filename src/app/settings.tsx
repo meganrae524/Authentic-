@@ -150,7 +150,7 @@ export default function Settings() {
               <Text style={{ color: theme.text, fontSize: 16 }}>Face ID lock</Text>
               <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>Asks when you open the app or come back after a minute</Text>
             </View>
-            <Switch value={lock} onValueChange={(v) => { setLock(v); prefs.setFaceIdLock(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} />
+            <Switch value={lock} onValueChange={(v) => { setLock(v); prefs.setFaceIdLock(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
           </View>
         </Card>
 

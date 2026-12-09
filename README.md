@@ -80,6 +80,7 @@ Every other assistant starts from zero every time you open it. Your calendar is 
 | **Every device you own** | Sign in on your iPhone, iPad and Mac. Each one adds its own iCloud, and it all merges into a single picture of you. Several iCloud accounts? Same thing. |
 | **Today board** | Calendar, reminders, tasks and goals in one calm list, split into the **Spaces** of your life: Mind, Relationships, Work, Health, Money, Growth, Personal. |
 | **Investing** | Your goals, holdings and watchlist, so money questions are about *your* money. |
+| **Investigate (OSINT)** | Scam, catfish and link checks today; public-source research, footprint audits and a case board next. |
 | **Personality & astrology** | Your Enneagram, Myers-Briggs, Big Five, HIGH5, love language, attachment style, Co-Star or birth chart. Add them once and every answer is shaped by them. |
 | **Your memory** | Everything it has learned about you, visible in the **You** tab. Edit it or delete it anytime. |
 
@@ -319,6 +320,50 @@ This is the destination: an AI that is so fully *you* that it can stand in for y
 | **7. Everywhere you are** | A face and a voice you can video-call, on your phone, your watch, your car and in mixed reality: a presence that's with you, not an app you open. | 🔭 Vision |
 
 **A twin for everyone you build it for.** Authentic already runs separate, private accounts for different people (a partner, a friend, a tester). Each one learns its own person, and nobody's information crosses over.
+
+---
+
+## Investigate: OSINT built in
+
+Authentic is built by someone trained in reading people and studying open-source intelligence (OSINT), so it thinks like an analyst when you need one: what's verifiable, what's a red flag, where the information came from and how much to trust it.
+
+**✅ Live now**
+
+- **Scam and catfish check:** share a screenshot of a text, a DM, a dating profile or an email, and it walks through the red flags: pressure tactics, mismatched details, payment requests, lookalike links, scripts scammers reuse.
+- **Link and sender check:** paste a link or an email's sender details and it explains what's off (lookalike domains, mismatched reply-to addresses, URL shorteners hiding the real destination) and what to verify before you click or pay.
+- **Analyst coaching:** it teaches OSINT methodology the way your brain learns: how to verify a claim, pivot from one clue to the next, grade a source, and document what you found.
+
+**🔜 Building next**
+
+- **Live public-source research with sources you can tap:** company registrations, licenses, reviews, news, domain records and public filings, so *"is this business legit?"* gets a real, cited answer.
+- **"Are they who they say they are?"** A safety check before a first date, a deal or a big purchase: does the name, photo, job and story hold up in public sources? This includes reverse-image checks for stolen photos.
+- **Your own footprint audit:** what someone can find about *you* online, which data breaches your email appears in, and how to lock it down.
+- **Case board:** an investigation workspace with people, companies, links, a timeline and every source graded for reliability (A to F), the way professional analysts do it.
+
+**The line it never crosses:** public sources only, for safety and due diligence. No tracking where a private person is, no digging up home addresses, no getting into anyone's accounts. It helps you protect yourself, not watch someone.
+
+---
+
+## Make it yours: three themes
+
+<div align="center">
+<img src="docs/screenshots/theme-olive.png" width="220" alt="Olive + champagne theme" />&nbsp;
+<img src="docs/screenshots/theme-espresso.png" width="220" alt="Espresso + champagne gold theme" />&nbsp;
+<img src="docs/screenshots/theme-classic.png" width="220" alt="Olive + baby pink theme" />
+<br/><sub>Olive + champagne · Espresso + champagne gold · Olive + baby pink</sub>
+</div>
+
+Every theme is dark, warm and calm on purpose: earthy colors that feel like a quiet room, not a tech dashboard, and easy on your eyes at night. Each theme changes everything together: the background, cards, buttons, the glow behind the question, the Deep / Deeper / Max dial and the line under the Authentic wordmark.
+
+| Theme | Background | Accent | The feel | Who it's for |
+|---|---|---|---|---|
+| **Olive + champagne** | Olive `#2B3324` | Champagne `#D6BE8A` | Grounded and natural. Like a garden at dusk with warm light coming through. | The default for everyone. It works for anyone. |
+| **Espresso + champagne gold** | Espresso `#2A221D` | Champagne gold `#D6BE8A` | Rich and cozy. Coffee-house warmth with a touch of luxury. | Anyone who wants it deeper and warmer. |
+| **Olive + baby pink** | Olive `#2B3324` | Baby pink `#F4B6C2` | Soft but confident. Feminine without being loud. | Megan's own look, and anyone who loves pink. |
+
+Change it anytime: **Settings → Theme**. It switches instantly, with no restart.
+
+**Matching app icons:** the Authentic wordmark in pink capitals on olive with a nude underline (the main icon), the same with a cocoa underline, or espresso with gold. Pick one in Settings and your home screen matches.
 
 ---
 

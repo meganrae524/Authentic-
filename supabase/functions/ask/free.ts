@@ -88,6 +88,32 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
   return text.trim();
 }
 
+// ---------- Groq Compound: live web search on the same free Groq key ----------
+// Used for live-fact questions when Gemini isn't set up (or is busy). Returns the sources it read.
+async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: (t: string) => void, depth: Depth = "high") {
+  const res = await fetch(GROQ_URL, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "groq/compound",
+      max_completion_tokens: DEPTH[depth].tokens,
+      messages: [{ role: "system", content: system }, ...messages.slice(-8).map((m) => ({ role: m.role, content: textOf(m.content) }))],
+    }),
+  });
+  if (!res.ok) throw new RateLimited(`groq compound ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const d = await res.json();
+  const msg = d.choices?.[0]?.message ?? {};
+  const text = String(msg.content ?? "").trim();
+  const sources: Source[] = [];
+  for (const t of msg.executed_tools ?? []) {
+    for (const r of t?.search_results?.results ?? []) {
+      if (r?.url && !sources.some((s) => s.url === r.url)) sources.push({ title: r.title ?? r.url, url: r.url, cited: true });
+    }
+  }
+  if (text) onText(text);
+  return { text, sources: sources.slice(0, 10) };
+}
+
 // ---------- Gemini (native API: photos, PDFs, Google Search) ----------
 async function gemini(key: string, model: string, system: string, messages: AnyMsg[], web: boolean, voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
   const contents = messages.map((m) => {
@@ -211,8 +237,18 @@ export async function streamFree(
     run: async () => ({ text: await groq(groqKey, GROQ_VISION, system + deep + NO_WEB + NO_PDF, messages, opts.voice, emit, depth), sources: [], usedWeb: false }),
   }] : [];
 
+  // Live-fact questions without Gemini (or with Gemini busy): Groq's search model.
+  const webSteps: Step[] = groqKey && web ? [{
+    name: "groq:compound",
+    run: async () => {
+      opts.onStatus("Searching the web…");
+      const r = await groqWeb(groqKey, systemPrivate + deep + "\n\nSearch the web for anything current, and name the sources you used.", messages, emit, depth);
+      return { ...r, usedWeb: r.sources.length > 0 };
+    },
+  }] : [];
+
   // Photos/PDFs and live-fact questions: Gemini first. Everything else: Groq first.
-  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...geminiSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
+  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...geminiSteps, ...webSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   for (const step of order) {
     try {
