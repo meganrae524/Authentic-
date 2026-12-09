@@ -190,9 +190,11 @@ export async function streamFree(
   let emitted = false;
   const emit = (t: string) => { emitted = true; opts.onText(t); };
   type Step = { name: string; run: () => Promise<{ text: string; sources: Source[]; usedWeb: boolean }> };
+  // Text-only models reached with a photo attached means photo reading is busy: be honest about it.
+  const NO_EYES = media ? "\n\nThey attached a photo or file, but photo and file reading is busy for a moment. Say that in one short line and ask them to send it again in a minute. Don't guess what it shows and don't say you can never see images." : "";
   const groqSteps: Step[] = groqKey ? GROQ_MODELS.map((m) => ({
     name: `groq:${m}`,
-    run: async () => ({ text: await groq(groqKey, m, system + deep + NO_WEB, messages, opts.voice, emit, depth), sources: [], usedWeb: false }),
+    run: async () => ({ text: await groq(groqKey, m, system + deep + NO_WEB + NO_EYES, messages, opts.voice, emit, depth), sources: [], usedWeb: false }),
   })) : [];
   const geminiSteps: Step[] = geminiKey ? GEMINI_MODELS.map((m) => ({
     name: `gemini:${m}`,

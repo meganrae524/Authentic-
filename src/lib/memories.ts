@@ -6,6 +6,7 @@ export type MemoryRow = { id: string; content: string; category: string | null; 
 // Shown as section names in the You tab, in this order.
 export const CATEGORY_NAMES: Record<string, string> = {
   personality: 'About you',
+  astrology: 'Your chart',
   communication: 'How you like to be talked to',
   emotional: 'What helps you',
   values: 'What matters to you',
