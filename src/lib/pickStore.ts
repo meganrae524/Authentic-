@@ -6,6 +6,12 @@ const KEY = 'authentic.modelPick';
 
 export function loadPick(): { model: ModelKey; effort: Effort } {
   try {
+    // One-time switch: everyone starts on Sonnet (fast, smart and far cheaper than Opus).
+    // After this, whatever the person picks is remembered as usual.
+    if (localStorage.getItem('authentic.pickV2') !== '1') {
+      localStorage.setItem('authentic.pickV2', '1');
+      localStorage.setItem(KEY, JSON.stringify({ model: 'sonnet', effort: 'high' }));
+    }
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const p = JSON.parse(raw);
@@ -14,7 +20,7 @@ export function loadPick(): { model: ModelKey; effort: Effort } {
   } catch {
     // fall through to defaults
   }
-  return { model: 'opus', effort: 'high' };
+  return { model: 'sonnet', effort: 'high' };
 }
 
 export function savePick(model: ModelKey, effort: Effort) {
