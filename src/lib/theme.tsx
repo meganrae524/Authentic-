@@ -1,5 +1,5 @@
 // Authentic themes: same app for everyone, 3 choices.
-//   earth    = olive green + warm brown (the automatic look for everyone)
+//   earth    = dark espresso brown + olive green (the automatic look for everyone)
 //   classic  = olive + baby pink (Megan's)
 //   espresso = espresso brown + champagne gold
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
@@ -33,6 +33,7 @@ export const ACCENTS = {
   sage:          { c: '#A9B79A', on: '#1E2618' },
   eucalyptus:    { c: '#8FA89B', on: '#15231C' },
   latteBrown:    { c: '#B8916B', on: '#21170E' },
+  oliveGreen:    { c: '#9CA66B', on: '#1C2010' },
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
   blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
@@ -42,7 +43,7 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
-  { id: 'earth', label: 'Olive green + brown', base: 'olive' as BaseKey, accent: 'latteBrown' as AccentKey },
+  { id: 'earth', label: 'Dark brown + olive green', base: 'espresso' as BaseKey, accent: 'oliveGreen' as AccentKey },
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
 ] as const;
@@ -64,7 +65,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', earth: '#8C6A4A' };
+const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];

@@ -90,7 +90,7 @@
             "ios": "./assets/icon-earth.png",
             "android": {
               "foregroundImage": "./assets/icon-earth-foreground.png",
-              "backgroundColor": "#2B3324"
+              "backgroundColor": "#2A221D"
             }
           }
         ]

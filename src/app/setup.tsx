@@ -13,8 +13,9 @@ import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@
 import { display } from '@/lib/type';
 
 const HARD_NEWS = ['Straight and blunt', 'Gentle first, then the truth', 'Numbers and facts first', 'With a little humor'];
-const TAKE_IN = ['Show me (visuals, examples)', 'Step by step', 'Big picture first', 'Short and to the point'];
-const WHEN_STRESSED = ['Help me fix it fast', 'Help me calm down first', 'Talk it through with me', 'Give me space, then a plan'];
+const TAKE_IN = ['Show me (visuals, examples)', 'Step by step', 'Big picture first', 'Short and to the point', 'Examples from my own life'];
+const WHEN_STRESSED = ['Help me fix it fast', 'Help me calm down first', 'Talk it through with me', 'Give me space, then a plan', 'Remind me of the bigger picture'];
+const HELP_WITH = ['Work', 'Running a business', 'Relationships', 'Money', 'Health', 'Creating and coding', 'Personal growth', 'Getting organized'];
 
 const STEPS = 9;
 
@@ -22,9 +23,10 @@ export default function Setup() {
   const { theme, setTheme } = useTheme();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
-  const [news, setNews] = useState<string | null>(null);
-  const [takeIn, setTakeIn] = useState<string | null>(null);
-  const [stress, setStress] = useState<string | null>(null);
+  const [news, setNews] = useState<string[]>([]);
+  const [takeIn, setTakeIn] = useState<string[]>([]);
+  const [stress, setStress] = useState<string[]>([]);
+  const [helpWith, setHelpWith] = useState<string[]>([]);
   const [matters, setMatters] = useState('');
   const [saving, setSaving] = useState(false);
   const [icon, setIconState] = useState<IconId>(currentIcon());
@@ -41,9 +43,10 @@ export default function Setup() {
 
   const saveProfile = async () => {
     const rows = [
-      news && { category: 'communication', content: `How they want hard news delivered: ${news}.` },
-      takeIn && { category: 'communication', content: `How they take in information best: ${takeIn}.` },
-      stress && { category: 'emotional', content: `When stressed, what helps them most: ${stress}.` },
+      news.length && { category: 'communication', content: `How they want hard news delivered: ${news.join('; ')}.` },
+      takeIn.length && { category: 'communication', content: `How they take in information best: ${takeIn.join('; ')}.` },
+      stress.length && { category: 'emotional', content: `When stressed, what helps them most: ${stress.join('; ')}.` },
+      helpWith.length && { category: 'values', content: `What they want Authentic's help with most: ${helpWith.join(', ')}.` },
       matters.trim() && { category: 'values', content: `What matters most to them right now: ${matters.trim()}` },
     ].filter(Boolean) as { category: string; content: string }[];
     if (!rows.length) return;
@@ -94,10 +97,11 @@ export default function Setup() {
           )}
 
           {step === 2 && (
-            <Page theme={theme} title="How does your brain work?" body="This is what makes Authentic yours. Tap what fits best; skip anything.">
+            <Page theme={theme} title="How does your brain work?" body="This is what makes Authentic yours. Tap everything that fits (pick as many as you want), or skip any.">
               <Question theme={theme} q="When it's hard news, tell me…" options={HARD_NEWS} value={news} onPick={setNews} />
               <Question theme={theme} q="I take things in best when it's…" options={TAKE_IN} value={takeIn} onPick={setTakeIn} />
               <Question theme={theme} q="When I'm stressed, I need you to…" options={WHEN_STRESSED} value={stress} onPick={setStress} />
+              <Question theme={theme} q="I want help most with…" options={HELP_WITH} value={helpWith} onPick={setHelpWith} />
               <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600', marginTop: 18, marginBottom: 8 }}>What matters most to you right now?</Text>
               <TextInput value={matters} onChangeText={setMatters} placeholder="Work, family, a goal, healing, money…" placeholderTextColor={theme.muted} multiline
                 style={{ color: theme.text, fontSize: 16, minHeight: 70, backgroundColor: theme.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.border, padding: 14 }} />
@@ -230,18 +234,19 @@ function Action({ theme, label, onPress }: { theme: Theme; label: string; onPres
   );
 }
 
-function Question({ theme, q, options, value, onPick }: { theme: Theme; q: string; options: string[]; value: string | null; onPick: (v: string) => void }) {
+function Question({ theme, q, options, value, onPick }: { theme: Theme; q: string; options: string[]; value: string[]; onPick: (v: string[]) => void }) {
   return (
     <View style={{ marginBottom: 14 }}>
-      <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600', marginBottom: 8 }}>{q}</Text>
+      <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600', marginBottom: 2 }}>{q}</Text>
+      <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 8 }}>Pick all that apply</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {options.map((o) => {
-          const on = o === value;
+          const on = value.includes(o);
           return (
-            <Pressable key={o} onPress={() => { Haptics.selectionAsync().catch(() => {}); onPick(o); }}
-              accessibilityRole="radio" accessibilityState={{ checked: on }}
+            <Pressable key={o} onPress={() => { Haptics.selectionAsync().catch(() => {}); onPick(on ? value.filter((x) => x !== o) : [...value, o]); }}
+              accessibilityRole="checkbox" accessibilityState={{ checked: on }}
               style={{ paddingVertical: 9, paddingHorizontal: 13, borderRadius: 20, backgroundColor: on ? theme.accent : theme.surface, borderWidth: 1, borderColor: on ? theme.accentRing : theme.border }}>
-              <Text style={{ color: on ? theme.onAccent : theme.text, fontSize: 14, fontWeight: on ? '600' : '400' }}>{o}</Text>
+              <Text style={{ color: on ? theme.onAccent : theme.text, fontSize: 14, fontWeight: on ? '600' : '400' }}>{on ? `✓ ${o}` : o}</Text>
             </Pressable>
           );
         })}
