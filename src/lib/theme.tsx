@@ -1,8 +1,8 @@
 // Authentic themes: same app for everyone, 3 choices.
-//   earth    = dark espresso brown + olive green (the automatic look for everyone)
+//   earth    = dark espresso brown + olive green
 //   forest   = darker olive green + cocoa brown
 //   classic  = olive + baby pink (Megan's)
-//   espresso = espresso brown + champagne gold
+//   espresso = espresso brown + champagne gold (the automatic look for everyone)
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -35,7 +35,7 @@ export const ACCENTS = {
   sage:          { c: '#A9B79A', on: '#1E2618' },
   eucalyptus:    { c: '#8FA89B', on: '#15231C' },
   latteBrown:    { c: '#B8916B', on: '#21170E' },
-  oliveGreen:    { c: '#9CA66B', on: '#1C2010' },
+  oliveGreen:    { c: '#8E9566', on: '#1A1D10' },
   cocoaBrown:    { c: '#9C6A44', on: '#FFF4EA' },
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
@@ -46,15 +46,15 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
-  { id: 'earth', label: 'Dark brown + olive green', base: 'espresso' as BaseKey, accent: 'oliveGreen' as AccentKey },
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
-  { id: 'forest', label: 'Dark olive + brown', base: 'deepOlive' as BaseKey, accent: 'cocoaBrown' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
+  { id: 'earth', label: 'Dark brown + olive green', base: 'espresso' as BaseKey, accent: 'oliveGreen' as AccentKey },
+  { id: 'forest', label: 'Dark olive + brown', base: 'deepOlive' as BaseKey, accent: 'cocoaBrown' as AccentKey },
 ] as const;
 
-export const DEFAULT_THEME = 'earth';
+export const DEFAULT_THEME = 'espresso';
 // Older saved choices that no longer exist land on today's equivalents.
-const RENAMED: Record<string, string> = { pick: 'earth', amber: 'earth' };
+const RENAMED: Record<string, string> = { pick: 'espresso', amber: 'espresso' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 
@@ -109,7 +109,12 @@ export function ThemeProvider({ user, children }: { user: User | null; children:
     setForUser(user?.id);
     setChosen(null);
   }
-  const id = chosen ?? autoTheme(user);
+  const [fresh, setFresh] = useState<User | null>(null);
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase.auth.getUser().then(({ data }) => { if (data.user?.id === user.id) setFresh(data.user); }).catch(() => {});
+  }, [user?.id]);
+  const id = chosen ?? autoTheme(fresh?.id === user?.id ? fresh : user);
 
   // The orange icon is retired: anyone still on it goes back to the standard icon,
   // unless they picked an icon themselves.
