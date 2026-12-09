@@ -6,7 +6,8 @@
 
 Everything you use ChatGPT and Claude for, with two things none of them have:<br/>
 **emotional intelligence that learns how your mind works,**<br/>
-**and your whole life connected in one place so it actually knows you.**
+**and your whole life connected in one place so it actually knows you.**<br/>
+**Then it becomes your twin.**
 
 Free on iPhone, iPad and the web.
 
@@ -217,21 +218,125 @@ You've probably already spent hours learning who you are: Enneagram, Myers-Brigg
 > **"Help me understand compound interest."**
 > It already knows you learn by seeing and trust numbers before feelings, so you get a chart-style example with real figures first, then the intuition. Same topic as anyone else's question; completely different answer.
 
-### Coming next: more of you
+> **How to read this page:** ✅ means it's live in the app today. 🔜 means it's being built next. 🔭 means it's where Authentic is going. Nothing here is marked live unless it actually works right now.
 
-Email and Gmail, Notes, Photos, Health and sleep, files in iCloud Drive, other AI apps' memories (import everything ChatGPT or Claude knows about you), built-in personality tests and daily astrology, and more. The goal is simple: **one account that holds everything about your life, and one AI that knows all of it.**
+---
 
-## Where it's going: your AI twin
+## It knows who you'd answer, and how you'd say it
 
-Authentic grows with you in stages:
+Most people's inbox and messages are a second job. Authentic treats them the way a great chief of staff would: it knows who matters to you, what you always answer, what you let slide, and exactly how you sound.
 
-1. **Knows you.** Your mind, your people, your world. It never asks you the same thing twice.
-2. **Sounds like you.** Every text and email in your exact voice.
-3. **Thinks like you.** It learns the calls you'd make and starts suggesting them.
-4. **Acts for you.** Handles the routine things, with your approval first and on its own once you trust it.
-5. **Has your back.** It protects your energy: it holds the small stuff on hard days and brings you only what matters.
+**✅ Live now: texts and iMessages**
 
-Coming next: personality tests and astrology built right into the app (you can already add your results today), bringing over your memories from other AI apps, email, and a twin for everyone you build it for.
+- **It learns your real voice** from your own sent messages: your length, your punctuation, your emojis, your slang, how warm or blunt you are.
+- **It learns how you talk to *each person*.** Before drafting, it reads your last 30 messages with that specific person. You don't text your mom the way you text your best friend or your boss, and neither does it.
+- **It decides whether you'd even reply.** Spam, verification codes, marketing and natural conversation-enders ("ok", "lol", a thumbs up) are skipped. A friend asking how your day went gets an answer.
+- **It knows what isn't its call.** Money, plans and commitments (yes or no to meeting up, times, dates), anything legal or medical, and anything emotionally heavy or relationship-defining get marked **Needs you**. It never sends those on its own.
+- **You set the rules per person:** Auto, Ask me, or Never.
+- **It never invents anything:** no made-up plans, times, prices, promises or feelings.
+- **Three ways to use it:** the Mac helper (fully automatic), an iPhone Shortcut (auto-answers as texts arrive, no Mac needed), or a screenshot of any conversation.
+
+**✅ Live now: emails**
+
+Paste an email or share a screenshot of one, and Authentic writes the reply in your voice. Email replies come a little more complete than a text, still unmistakably you, with a subject line. It opens straight into your Mail app.
+
+**🔜 Building next: your whole inbox**
+
+Connect Gmail, Outlook or iCloud Mail and Authentic triages everything:
+
+- **Needs you today:** the handful of emails that actually matter, ranked.
+- **Handled:** routine replies drafted and waiting for one tap.
+- **Noise:** newsletters, promos and receipts filed out of your way.
+- **Your patterns, learned:** who you answer within minutes, who you leave for days, who you never answer, how long your replies run, what time of day you reply, and which subjects make you go formal. Your drafts start matching all of it.
+
+---
+
+## Your whole life in one app: health, records, documents, files
+
+Your life is scattered across a patient portal, a camera roll of screenshots, a folder of PDFs, three email accounts and a drawer. Authentic is built to be the one place that holds it, and the one AI that understands it.
+
+**✅ Live now**
+
+- **Add anything:** photos, PDFs and documents, right in chat. Take a photo with the camera, pick from your library, or attach a file (up to 10 MB each).
+- **Kept for you:** every file is saved to your private **Files** in the You tab, in your own locked folder only your account can open.
+- **Understood, not just stored:** ask about any of it in plain language. *"Explain my X-ray report like I'm not a doctor."* *"What does this lease say about breaking it early?"* *"Summarize this contract and tell me what I should push back on."*
+- **Health, explained, never diagnosed:** for medical records and symptoms, Authentic explains what the words mean, what's common and what's worth asking about, and gives you the questions to bring to your doctor. It never pretends to be one.
+
+**🔜 Building next**
+
+- **Apple Health and Health Records:** labs, medications, conditions, immunizations and visit notes from your providers, plus sleep and activity, so *"why am I so tired this week?"* is answered with your actual data.
+- **Important documents vault:** insurance cards, leases, car titles, warranties and passports, behind Face ID, searchable by asking: *"When does my car insurance renew?"*
+- **iCloud Drive, Notes and Photos:** everything you already saved, searchable and understood.
+- **Memories from other AIs:** bring over everything ChatGPT or Claude already knows about you, so you never start from zero.
+
+---
+
+## Friends: like Co-Star, except it actually knows you both
+
+**🔜 Building next**
+
+- **Add friends** by username or by scanning their code in person.
+- **See each other's chart, type and strengths:** sun, moon and rising, Enneagram, Myers-Briggs, Big Five, love language, whatever each person chooses to share.
+- **Real compatibility:** not just star signs, but the whole picture, so it can tell you why you two click and exactly where you'll clash.
+- **"How do I bring this up with her?"** Authentic uses both profiles (only what she has chosen to share) to tell you how *she* needs to hear it.
+- **A daily read for your circle**, tied to your real week, not generic horoscope filler.
+- **You control every inch.** Friends see only what you choose to share. Never your messages, your health, your files or your memories.
+
+---
+
+## Someone to talk it through with
+
+The hardest things in life aren't research questions. They're *"why do I keep doing this,"* *"am I overreacting,"* *"how do I tell him."* Authentic was built for those moments first.
+
+**✅ Live now**
+
+- **It reads how you're doing** from how you're writing, and meets you there before it helps.
+- **It knows your history** (your people, your patterns, what helps you when you're stressed), so you don't start every hard conversation from zero.
+- **It's honest with you.** It won't just agree with you. How it says the hard thing changes for each person; whether it says it doesn't.
+- **It knows its limits.** Authentic is not a licensed therapist and never claims to be. If you ever say you want to die, want to hurt yourself or someone else, or are in danger, it drops everything else, stays with you, and points you to **988** (call or text, Suicide & Crisis Lifeline, US) or **911**.
+
+**🔜 Building next**
+
+- **Talk face to face:** voice mode is live today; next is a video conversation with your Authentic, with a face, not just a text box.
+- **Check-ins and a private journal** that it learns from, with your permission.
+- **A bridge to real humans:** when you want a licensed therapist, Authentic helps you find and book one, and with your OK hands them a summary so you don't have to retell your whole story.
+
+---
+
+## Your twin
+
+This is the destination: an AI that is so fully *you* that it can stand in for you, with your permission.
+
+| Stage | What it means | Status |
+|---|---|---|
+| **1. Knows you** | Your mind, your tests and chart, your people, your calendar, your messages, your files. It never asks you the same thing twice. | ✅ Live |
+| **2. Sounds like you** | Texts and emails in your exact voice, adjusted for each person. | ✅ Live |
+| **3. Thinks like you** | Learns the calls you'd make (who you'd say yes to, what you'd prioritize, what you'd never tolerate) and suggests them before you ask. | 🔜 Next |
+| **4. Acts for you** | Handles the routine with your approval first, then on its own once you trust it: reschedules, follow-ups, reminders, replies. | 🔜 Next |
+| **5. Has your back** | Protects your energy. On hard days it holds the small stuff and brings you only what matters. | 🔜 Next |
+| **6. Meets other twins** | Your twin and your friend's twin find a time, plan the trip and sort the details, then bring you both the answer. | 🔭 Vision |
+| **7. Everywhere you are** | A face and a voice you can video-call, on your phone, your watch, your car and in mixed reality: a presence that's with you, not an app you open. | 🔭 Vision |
+
+**A twin for everyone you build it for.** Authentic already runs separate, private accounts for different people (a partner, a friend, a tester). Each one learns its own person, and nobody's information crosses over.
+
+---
+
+## Endless ways to use it
+
+Every Space in Authentic is a different part of your life, and every answer is shaped by who you are.
+
+| Space | Ask it things like |
+|---|---|
+| **Mind** | "Why am I so drained this week?" · "Help me stop spiraling about this." · "What's actually bothering me here?" |
+| **Relationships** | "What did he mean by this?" · "How do I tell my mom no without a fight?" · "Write back to her the way I would." |
+| **Work** | "Prep me for tomorrow's meeting." · "Rewrite this so it sounds confident, not arrogant." · "Build me this app." · "Debug this." |
+| **Health** | "Explain my lab results simply." · "What should I ask my doctor about this X-ray?" · "Build me a routine I'll actually keep." |
+| **Money** | "Can I afford this?" · "Explain this investment like I've never invested." · "What's in my watchlist doing today?" |
+| **Growth** | "Teach me this the way my brain learns." · "Quiz me." · "What do my test results say I'm built for?" |
+| **Personal** | "Plan my week around my energy." · "What have I been putting off?" · "Help me write my memoir." |
+| **Everything** | Anything at all. It sees your whole life at once and pulls in only what this question needs. |
+
+And everything ChatGPT, Claude and Gemini do is here too: writing, research with live sources, coding, brainstorming, analyzing photos and PDFs, voice. The difference is that here, the answer is *yours*.
 
 ## Why I built it
 
