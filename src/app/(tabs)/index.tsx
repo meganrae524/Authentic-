@@ -1,16 +1,19 @@
-// Main chat screen.
-import { useEffect, useRef, useState } from 'react';
+// Main chat screen: answers stream in word by word, every chat is saved to history,
+// photos/files can be attached, and Talk opens voice mode.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useLocalSearchParams } from 'expo-router';
-import { askAuthentic, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
+import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
+import { saveToFiles } from '@/lib/attach';
+import { loadMessages } from '@/lib/chats';
 import { loadPick } from '@/lib/pickStore';
 import { prefs } from '@/lib/localPrefs';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { useSpace } from '@/lib/spaceContext';
-import { SPACES } from '@/lib/spaces';
+import { TAGLINE } from '@/lib/brand';
 import { Composer } from '@/components/Composer';
 import { VoiceMode } from '@/components/VoiceMode';
 import { MessageView, type Message } from '@/components/MessageView';
@@ -18,49 +21,114 @@ import { Wordmark } from '@/components/Wordmark';
 import { display } from '@/lib/type';
 
 let idCounter = 0;
-const newId = (kind: string) => `${kind}${++idCounter}`;
+const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
+
+const WHAT_IT_DOES = ['Ask anything', 'Talk out loud', 'Photos & files', 'Learns you', 'Replies in your voice'];
 
 const SUGGESTIONS = [
   { title: 'Talk something through', sub: "Something's on my mind", send: "Something's been on my mind. Can you help me talk it through?" },
   { title: 'Plan my week', sub: 'Around my energy', send: 'Help me plan my week around my energy, not just my calendar.' },
   { title: 'Write a hard message', sub: 'Kind and clear', send: 'Help me write a hard message that is kind but clear.' },
-  { title: 'Invest for the long term', sub: 'Fitted to my goals', send: 'What should I invest in for the long term? Fit it to my goals and what I already own.' },
+  { title: 'Build or code something', sub: 'Step by step', send: 'I want to build something. Help me plan it and write the code step by step.' },
 ];
 
 export default function Chat() {
   const { theme } = useTheme();
-  const { space, setSpace } = useSpace();
-  const spaceInfo = SPACES.find((s) => s.key === space)!;
+  const { space } = useSpace();
   const initial = loadPick();
   const [model, setModel] = useState<ModelKey>(initial.model);
   const [effort, setEffort] = useState<Effort>(initial.effort);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
   const firstName = useFirstName();
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, c, fresh } = useLocalSearchParams<{ q?: string; c?: string; fresh?: string }>();
   const lastAsked = useRef<string | null>(null);
 
   const [voiceOn, setVoiceOn] = useState(false);
-  // Always the latest messages, so voice mode's back-and-forth keeps the whole conversation.
+  // Always the latest messages and chat id, so voice mode's back-and-forth keeps the whole conversation.
   const messagesRef = useRef<Message[]>([]);
+  const convRef = useRef<string | null>(null);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => { convRef.current = conversationId; }, [conversationId]);
+
+  const newChat = useCallback(() => {
+    if (busy) return;
+    convRef.current = null;
+    setMessages([]);
+    setConversationId(null);
+  }, [busy]);
+
+  // Opened from chat history: load that conversation.
+  useEffect(() => {
+    if (!c || c === convRef.current) return;
+    let alive = true;
+    loadMessages(c).then((rows) => {
+      if (!alive) return;
+      convRef.current = c;
+      setConversationId(c);
+      setMessages(rows.map((r): Message => r.role === 'user'
+        ? { id: r.id, role: 'user', content: r.content, files: (r.attachments ?? []).map((a) => ({ name: a.name, type: a.type })) }
+        : {
+            id: r.id, role: 'assistant', content: r.content,
+            reply: r.meta?.knowledge ? {
+              answer: r.content, knowledge: r.meta.knowledge, sources: r.meta.sources ?? [],
+              model: r.meta.model ?? 'sonnet', effort: r.meta.effort ?? 'high',
+            } : undefined,
+          }));
+    }).catch(() => {});
+    router.setParams({ c: undefined });
+    return () => { alive = false; };
+  }, [c]);
+
+  // "New chat" from the menu.
+  useEffect(() => {
+    if (!fresh) return;
+    router.setParams({ fresh: undefined });
+    const t = setTimeout(newChat, 0);
+    return () => clearTimeout(t);
+  }, [fresh, newChat]);
 
   // Returns the answer text (voice mode reads it out loud), or null if it failed.
-  const send = async (text: string, voice = false): Promise<string | null> => {
+  const send = async (text: string, files: Attachment[] = [], voice = false): Promise<string | null> => {
     const history: ChatTurn[] = messagesRef.current
-      .filter((m) => !(m.role === 'assistant' && m.error))
+      .filter((m) => !(m.role === 'assistant' && (m.error || m.streaming)) && m.content)
       .map((m) => ({ role: m.role, content: m.content }));
-    const userMsg: Message = { id: newId('u'), role: 'user', content: text };
-    setMessages((prev) => [...prev, userMsg]);
+    const aid = newId('a');
+    setMessages((prev) => [
+      ...prev,
+      { id: newId('u'), role: 'user', content: text, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
+      { id: aid, role: 'assistant', content: '', streaming: true, status: 'Thinking…' },
+    ]);
     setBusy(true);
+
+    // Show the answer as it arrives, a few times a second (smooth, not a re-render per word).
+    let pending = '';
+    const flush = () => {
+      if (!pending) return;
+      const add = pending;
+      pending = '';
+      setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, content: m.content + add } : m)));
+    };
+    const timer = setInterval(flush, 60);
+    const setStatus = (s: string) => setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, status: s } : m)));
+
     try {
-      const reply = await askAuthentic(text, history, { model, effort, space, voice });
-      setMessages((prev) => [...prev, { id: newId('a'), role: 'assistant', content: reply.answer, reply }]);
+      const withPaths = files.length ? await saveToFiles(files).catch(() => files) : files;
+      const reply: AuthenticReply = await streamAuthentic(text, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths }, {
+        delta: (t) => { pending += t; },
+        status: setStatus,
+        conversation: (id) => { convRef.current = id; setConversationId(id); },
+      });
+      clearInterval(timer);
+      pending = '';
+      setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: reply.answer, reply } : m)));
       return reply.answer;
     } catch (e) {
+      clearInterval(timer);
       const msg = e instanceof Error ? e.message : String(e);
-      setMessages((prev) => [...prev, { id: newId('e'), role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true }]);
+      setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true } : m)));
       return null;
     } finally {
       setBusy(false);
@@ -86,28 +154,36 @@ export default function Chat() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top', 'bottom']}>
-      {/* Top bar */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10 }}>
-        <IconButton glyph="✎" label="New chat" onPress={() => setMessages([])} />
-        <Pressable onPress={() => setSpace('all')} disabled={space === 'all'} accessibilityLabel={space === 'all' ? 'Authentic' : `In ${spaceInfo.name}. Tap to see everything`} style={{ alignItems: 'center' }}>
-          <Wordmark size={28} center />
-          {space !== 'all' ? (
-            <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '600', marginTop: 1 }}>{spaceInfo.icon} {spaceInfo.name} ✕</Text>
-          ) : null}
-        </Pressable>
-        <IconButton glyph="☰" label="Settings" onPress={() => router.push('/settings')} />
+      {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
+        <IconButton glyph="✎" label="New chat" onPress={newChat} />
+        <View style={{ alignItems: 'center' }}>
+          <Wordmark size={26} center />
+          <Text style={{ color: theme.muted, fontSize: 11, marginTop: 4, letterSpacing: 0.3 }}>{TAGLINE}</Text>
+        </View>
+        <IconButton glyph="☰" label="Chats and settings" onPress={() => router.push('/menu')} />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
           {messages.length === 0 ? (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 }} keyboardShouldPersistTaps="handled">
-              <Text style={{ color: theme.text, ...display(34), textAlign: 'center', marginBottom: 28 }}>
+              <Text style={{ color: theme.text, ...display(32), textAlign: 'center' }}>
                 {firstName ? `Hey ${firstName}, what's on your mind?` : "What's on your mind?"}
               </Text>
+              <Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10, marginBottom: 14 }}>
+                Everything you use an AI assistant for, plus it learns how your brain works and says things the way you need to hear them.
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginBottom: 22 }}>
+                {WHAT_IT_DOES.map((w) => (
+                  <View key={w} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: theme.border }}>
+                    <Text style={{ color: theme.muted, fontSize: 12 }}>{w}</Text>
+                  </View>
+                ))}
+              </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
                 {SUGGESTIONS.map((s) => (
-                  <Pressable key={s.title} onPress={() => { send(s.send); }}
+                  <Pressable key={s.title} onPress={() => { send(s.send); }} disabled={busy}
                     style={({ pressed }) => ({
                       flexBasis: '47%', flexGrow: 1, maxWidth: 340,
                       borderWidth: 1, borderColor: theme.border, backgroundColor: pressed ? theme.raised : theme.surface,
@@ -126,8 +202,7 @@ export default function Chat() {
               keyExtractor={(m) => m.id}
               renderItem={({ item }) => <MessageView m={item} />}
               contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 12 }}
-              onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
-              ListFooterComponent={busy ? <Text style={{ color: theme.muted, fontSize: 14, marginTop: 8 }}>Thinking…</Text> : undefined}
+              onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
               keyboardDismissMode="interactive"
             />
           )}
@@ -138,13 +213,13 @@ export default function Chat() {
               model={model}
               effort={effort}
               onPick={(m, e) => { setModel(m); setEffort(e); }}
-              onSend={(t) => { send(t); }}
+              onSend={(t, f) => { send(t, f); }}
               onVoice={() => setVoiceOn(true)}
             />
           </View>
         </View>
       </KeyboardAvoidingView>
-      <VoiceMode visible={voiceOn} onClose={() => setVoiceOn(false)} onAsk={(t) => send(t, true)} />
+      <VoiceMode visible={voiceOn} onClose={() => setVoiceOn(false)} onAsk={(t) => send(t, [], true)} />
     </SafeAreaView>
   );
 }

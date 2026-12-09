@@ -1,6 +1,7 @@
-// Authentic themes: 2 choices.
+// Authentic themes: 3 choices.
+//   olive    = olive green + champagne (the automatic look for everyone: works for anyone)
 //   classic  = olive + baby pink (Megan's)
-//   espresso = espresso brown + champagne gold (the automatic look for everyone)
+//   espresso = espresso brown + champagne gold
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -44,13 +45,14 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
+  { id: 'olive', label: 'Olive + champagne', base: 'olive' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
 ] as const;
 
-export const DEFAULT_THEME = 'espresso';
+export const DEFAULT_THEME = 'olive';
 // Older saved choices that no longer exist land on today's equivalents.
-const RENAMED: Record<string, string> = { pick: 'espresso', amber: 'espresso', earth: 'espresso', forest: 'espresso' };
+const RENAMED: Record<string, string> = { pick: 'olive', amber: 'olive', earth: 'olive', forest: 'olive' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 
@@ -65,7 +67,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
+const LOGO_LINE: Record<string, string> = { olive: '#A8865F', classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];

@@ -40,7 +40,10 @@ export default function SignIn() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
         <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center', gap: 12 }}>
           <Wordmark size={52} />
-          <Text style={{ color: theme.muted, fontSize: 18, marginBottom: 20 }}>Built around how you think.</Text>
+          <Text style={{ color: theme.text, fontSize: 19, fontWeight: '600' }}>AI built around how you think.</Text>
+          <Text style={{ color: theme.muted, fontSize: 15, lineHeight: 21, marginBottom: 16 }}>
+            Ask anything, write, code, research the web, talk out loud, share photos and files. Authentic learns how your brain works and answers the way you need to hear it.
+          </Text>
           <TextInput style={field} placeholder="you@email.com" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
           <TextInput style={field} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry value={password} onChangeText={setPassword} />
           {msg && <Text style={{ color: theme.soft, fontSize: 14 }}>{msg}</Text>}

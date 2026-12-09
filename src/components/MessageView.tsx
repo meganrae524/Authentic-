@@ -1,29 +1,46 @@
-// One message. Yours: accent bubble on the right. Authentic's: open text on the left (like Claude),
+// One message. Yours: accent bubble on the right (with any photos/files you attached).
+// Authentic's: open text on the left (like Claude), streaming in as it's written,
 // with a small label and tappable sources underneath.
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Pressable, Text, View } from 'react-native';
 import { knowledgeLabel, type AuthenticReply } from '@/lib/ask';
 import { useTheme } from '@/lib/theme';
 import { Markdown } from './Markdown';
 
+export type MessageFile = { name: string; type: string; uri?: string };
+
 export type Message =
-  | { id: string; role: 'user'; content: string }
-  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean };
+  | { id: string; role: 'user'; content: string; files?: MessageFile[] }
+  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string };
 
 export function MessageView({ m }: { m: Message }) {
   const { theme } = useTheme();
 
   if (m.role === 'user') {
     return (
-      <View style={{ alignItems: 'flex-end', marginVertical: 8 }}>
-        <View
-          style={{
-            backgroundColor: theme.accent, borderRadius: 20, borderBottomRightRadius: 6,
-            paddingHorizontal: 14, paddingVertical: 10, maxWidth: '85%',
-            borderWidth: 1, borderColor: theme.accentRing,
-          }}
-        >
-          <Text style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22 }}>{m.content}</Text>
-        </View>
+      <View style={{ alignItems: 'flex-end', marginVertical: 8, gap: 6 }}>
+        {m.files?.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', maxWidth: '85%' }}>
+            {m.files.map((f, i) => f.type.startsWith('image/') && f.uri ? (
+              <Image key={i} source={{ uri: f.uri }} style={{ width: 120, height: 120, borderRadius: 14 }} />
+            ) : (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.surface, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: theme.border }}>
+                <Text style={{ fontSize: 16 }}>📄</Text>
+                <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, maxWidth: 160 }}>{f.name}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {m.content ? (
+          <View
+            style={{
+              backgroundColor: theme.accent, borderRadius: 20, borderBottomRightRadius: 6,
+              paddingHorizontal: 14, paddingVertical: 10, maxWidth: '85%',
+              borderWidth: 1, borderColor: theme.accentRing,
+            }}
+          >
+            <Text selectable style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22 }}>{m.content}</Text>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -33,10 +50,15 @@ export function MessageView({ m }: { m: Message }) {
     <View style={{ marginVertical: 10, paddingRight: 8 }}>
       {m.error ? (
         <Text style={{ color: '#F0A3A3', fontSize: 15 }}>{m.content}</Text>
+      ) : m.content ? (
+        <Markdown text={m.content + (m.streaming ? ' ▍' : '')} />
       ) : (
-        <Markdown text={m.content} />
+        <Text style={{ color: theme.muted, fontSize: 15 }}>{m.status || 'Thinking…'}</Text>
       )}
-      {r && (
+      {m.streaming && m.content && m.status && m.status !== 'Thinking…' ? (
+        <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{m.status}</Text>
+      ) : null}
+      {r && !m.streaming && (
         <View style={{ marginTop: 10, gap: 6 }}>
           <Text style={{ color: theme.muted, fontSize: 12 }}>{knowledgeLabel(r)}</Text>
           {r.sources.filter((s) => s.cited).slice(0, 4).map((s) => (

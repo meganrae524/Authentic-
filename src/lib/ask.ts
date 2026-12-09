@@ -1,9 +1,11 @@
 // Talks to the Supabase "ask" brain (supabase/functions/ask).
-import { DEMO, supabase } from './supabase';
+import { fetch as streamFetch } from 'expo/fetch';
+import { DEMO, supabase, supabaseUrl, supabasePublishableKey } from './supabase';
 
 export type ModelKey = 'haiku' | 'sonnet' | 'opus' | 'fable';
 export type Effort = 'high' | 'xhigh' | 'max';
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
+export type Attachment = { name: string; type: string; data: string; uri?: string; path?: string };
 
 export const MODEL_OPTIONS: { key: ModelKey; name: string; desc: string; badge?: string }[] = [
   { key: 'haiku', name: 'Haiku 5.5', desc: 'Quick answers, the most of them on Free' },
@@ -50,6 +52,68 @@ export async function askAuthentic(
   }
   if (data?.error) throw new Error(data.error);
   return data as AuthenticReply;
+}
+
+// Newer path: the answer arrives word by word (like ChatGPT), and the chat is saved to history.
+export async function streamAuthentic(
+  message: string,
+  history: ChatTurn[],
+  opts: { model: ModelKey; effort: Effort; space?: string; voice?: boolean; conversationId?: string | null; attachments?: Attachment[] },
+  on: { delta: (t: string) => void; status?: (s: string) => void; conversation?: (id: string) => void },
+): Promise<AuthenticReply> {
+  if (DEMO) {
+    const r = await demoReply(opts);
+    for (const w of r.answer.split(/(\s+)/)) { on.delta(w); await new Promise((x) => setTimeout(x, 12)); }
+    return r;
+  }
+  const { data: s } = await supabase.auth.getSession();
+  const token = s.session?.access_token;
+  if (!token) throw new Error('Please sign in again.');
+  const body = JSON.stringify({
+    message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice,
+    conversationId: opts.conversationId ?? null, stream: true,
+    attachments: (opts.attachments ?? []).map((a) => ({ name: a.name, type: a.type, data: a.data, path: a.path })),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  const call = () => streamFetch(`${supabaseUrl}/functions/v1/ask`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, apikey: supabasePublishableKey, 'content-type': 'application/json', accept: 'application/x-ndjson' },
+    body,
+  });
+  let res;
+  try { res = await call(); } catch {
+    await new Promise((r) => setTimeout(r, 1200));
+    try { res = await call(); } catch { throw new Error("Couldn't reach Authentic. Check your connection and try again."); }
+  }
+  if (!res.ok || !res.body) throw new Error(res.status === 401 ? 'Please sign in again.' : `Authentic had a problem (${res.status}). Try again.`);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  let done: AuthenticReply | null = null;
+  let failure: string | null = null;
+  while (true) {
+    const { done: end, value } = await reader.read();
+    if (end) break;
+    buf += dec.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      let ev: { t: string; text?: string; conversationId?: string; reply?: AuthenticReply; error?: string };
+      try { ev = JSON.parse(line); } catch { continue; }
+      if (ev.t === 'delta' && ev.text) on.delta(ev.text);
+      else if (ev.t === 'status' && ev.text) on.status?.(ev.text);
+      else if (ev.t === 'meta' && ev.conversationId) on.conversation?.(ev.conversationId);
+      else if (ev.t === 'done' && ev.reply) done = ev.reply;
+      else if (ev.t === 'error') failure = ev.error ?? 'Something went wrong.';
+      // A plan limit or other plain error comes back as a single JSON object.
+      else if ((ev as { error?: string }).error && !ev.t) failure = (ev as { error: string }).error;
+    }
+  }
+  if (failure) throw new Error(failure);
+  if (!done) throw new Error('The answer got cut off. Try again.');
+  return done;
 }
 
 export function knowledgeLabel(r: AuthenticReply): string {

@@ -151,7 +151,8 @@ export default function Setup() {
               <Bullet theme={theme} text="Type in the box at the bottom and tap ↑ to send." />
               <Bullet theme={theme} text="Tap Talk (next to the box when it's empty) to have a spoken conversation, like a phone call. Tap the circle to interrupt, ✕ to end." />
               <Bullet theme={theme} text="Under the box, pick how it thinks: faster answers or its deepest thinking." />
-              <Bullet theme={theme} text="✎ at the top starts a new chat." />
+              <Bullet theme={theme} text="Tap + to add a photo, take one with the camera, or attach a file like a PDF." />
+              <Bullet theme={theme} text="✎ at the top starts a new chat. ☰ shows all your past chats, saved automatically." />
             </Page>
           )}
 
@@ -173,10 +174,10 @@ export default function Setup() {
           )}
 
           {step === 7 && (
-            <Page theme={theme} title="Spaces keep life organized" body="Spaces tab: Mind, Relationships, Work, Health, Money, Growth, Personal.">
-              <Bullet theme={theme} text="Pick one and Chat and Today focus on that part of your life." />
-              <Bullet theme={theme} text="Tap the space name under the logo to go back to everything." />
-              <Bullet theme={theme} text="Invest tab: your goals and stocks, with research fitted to you." />
+            <Page theme={theme} title="It gets to know you" body="The You tab shows everything Authentic knows about you.">
+              <Bullet theme={theme} text="As you talk, it remembers the important things you tell it, so you never have to repeat yourself." />
+              <Bullet theme={theme} text="See, edit or delete any memory there, or type something you want it to know." />
+              <Bullet theme={theme} text="Your photos and files live there too. Everything is private to you." />
             </Page>
           )}
 

@@ -1,0 +1,123 @@
+// Menu (☰ on Chat): new chat, search, every saved conversation, and links to You, Replies and Settings.
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { deleteConversation, listConversations, renameConversation, when, type Conversation } from '@/lib/chats';
+import { useTheme, type Theme } from '@/lib/theme';
+import { display } from '@/lib/type';
+
+function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? theme.raised : 'transparent' })}>
+      <Text style={{ fontSize: 18, width: 24, textAlign: 'center', color: theme.text }}>{icon}</Text>
+      <Text style={{ color: theme.text, fontSize: 16 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export default function Menu() {
+  const { theme } = useTheme();
+  const [chats, setChats] = useState<Conversation[] | null>(null);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+
+  const load = useCallback((s: string) => {
+    listConversations(s).then((c) => { setChats(c); setError(''); }).catch(() => setError("Couldn't load your chats. Pull down or reopen to try again."));
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(search); }, [load, search]));
+  useEffect(() => {
+    const t = setTimeout(() => load(search), 250);
+    return () => clearTimeout(t);
+  }, [search, load]);
+
+  const open = (id: string) => {
+    Haptics.selectionAsync().catch(() => {});
+    router.dismissTo({ pathname: '/', params: { c: id } });
+  };
+
+  const remove = (c: Conversation) => {
+    const go = async () => {
+      try { await deleteConversation(c.id); setChats((all) => (all ?? []).filter((x) => x.id !== c.id)); } catch { setError("Couldn't delete that chat."); }
+    };
+    if (Platform.OS === 'web') { if (globalThis.confirm?.(`Delete "${c.title}"?`)) go(); return; }
+    Alert.alert('Delete this chat?', c.title, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]);
+  };
+
+  const actions = (c: Conversation) => {
+    if (Platform.OS === 'web') { remove(c); return; }
+    Alert.alert(c.title, undefined, [
+      { text: 'Rename', onPress: () => setRenaming({ id: c.id, title: c.title }) },
+      { text: 'Delete', style: 'destructive', onPress: () => remove(c) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const saveRename = async () => {
+    if (!renaming) return;
+    const r = renaming;
+    setRenaming(null);
+    try { await renameConversation(r.id, r.title); setChats((all) => (all ?? []).map((x) => (x.id === r.id ? { ...x, title: r.title.trim() || 'Chat' } : x))); } catch { setError("Couldn't rename that chat."); }
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 8, paddingBottom: 4 }}>
+        <Text style={{ color: theme.text, ...display(28) }}>Chats</Text>
+        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close"
+          style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+          <Text style={{ color: theme.text, fontSize: 16 }}>✕</Text>
+        </Pressable>
+      </View>
+
+      <View style={{ paddingHorizontal: 10, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
+        <Row theme={theme} icon="✎" label="New chat" onPress={() => router.dismissTo({ pathname: '/', params: { fresh: String(Date.now()) } })} />
+        <Row theme={theme} icon="◎" label="You: memories & files" onPress={() => { router.back(); router.navigate('/you'); }} />
+        <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
+        <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
+        <TextInput value={search} onChangeText={setSearch} placeholder="Search chats" placeholderTextColor={theme.muted}
+          style={{ marginTop: 8, marginHorizontal: 4, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10 }} />
+        {error ? <Text style={{ color: '#F0A3A3', fontSize: 14, marginTop: 8, marginHorizontal: 6 }}>{error}</Text> : null}
+        {renaming ? (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginHorizontal: 4 }}>
+            <TextInput value={renaming.title} onChangeText={(t) => setRenaming({ ...renaming, title: t })} autoFocus onSubmitEditing={saveRename}
+              style={{ flex: 1, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.accent, paddingHorizontal: 14, paddingVertical: 10 }} />
+            <Pressable onPress={saveRename} accessibilityRole="button" style={{ justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, backgroundColor: theme.accent }}>
+              <Text style={{ color: theme.onAccent, fontWeight: '600' }}>Save</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      {chats === null ? (
+        <ActivityIndicator color={theme.accent} style={{ marginTop: 30 }} />
+      ) : (
+        <FlatList
+          data={chats}
+          keyExtractor={(c) => c.id}
+          style={{ marginTop: 8 }}
+          contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 40, maxWidth: 760, width: '100%', alignSelf: 'center' }}
+          ListEmptyComponent={
+            <Text style={{ color: theme.muted, fontSize: 15, textAlign: 'center', marginTop: 30, paddingHorizontal: 30 }}>
+              {search ? 'No chats match that.' : 'Your chats will show up here. Every conversation is saved automatically.'}
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <Pressable onPress={() => open(item.id)} onLongPress={() => actions(item)} accessibilityRole="button" accessibilityHint="Long-press to rename or delete"
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? theme.raised : 'transparent' })}>
+              <Text numberOfLines={1} style={{ flex: 1, color: theme.text, fontSize: 16 }}>{item.title}</Text>
+              <Text style={{ color: theme.muted, fontSize: 12 }}>{when(item.updated_at)}</Text>
+              <Pressable onPress={() => actions(item)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Options for ${item.title}`}>
+                <Text style={{ color: theme.muted, fontSize: 18, paddingHorizontal: 4 }}>⋯</Text>
+              </Pressable>
+            </Pressable>
+          )}
+        />
+      )}
+    </SafeAreaView>
+  );
+}

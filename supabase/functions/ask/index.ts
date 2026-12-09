@@ -99,6 +99,9 @@ interface AskBody {
   space?: string;     // "all" | "mind" | "relationships" | "work" | "health" | "money" | "growth" | "personal"
   timeZone?: string;  // e.g. "America/New_York"
   voice?: boolean;    // voice mode: the answer is spoken out loud
+  stream?: boolean;   // newer apps: send the answer word by word (NDJSON lines)
+  conversationId?: string | null; // newer apps: save this exchange in chat history
+  attachments?: { name: string; type: string; data?: string; path?: string }[]; // photos / PDFs / text files (base64)
 }
 interface Memory { content: string; category: string | null }
 
@@ -280,6 +283,160 @@ async function callClaude(
   return { text, sources, usedWeb, usage: data.usage, cost, stop: data.stop_reason as string, kinds: blocks.map((b) => b.type).join(",") };
 }
 
+// Same as callClaude, but streams: onText gets each new piece of the answer as it's written,
+// onStatus gets short progress notes ("Searching the web…").
+async function streamClaude(
+  apiKey: string,
+  system: string,
+  messages: unknown[],
+  modelKey: ModelKey,
+  effort: Effort,
+  maxSearches: number,
+  onText: (t: string) => void,
+  onStatus: (s: string) => void,
+) {
+  const m = MODELS[modelKey];
+  let convo = [...messages];
+  // deno-lint-ignore no-explicit-any
+  let blocks: any[] = [];
+  let stop = "";
+  let cost = 0;
+  // deno-lint-ignore no-explicit-any
+  let usage: any = {};
+
+  for (let i = 0; i <= MAX_PAUSE_LOOPS; i++) {
+    const res = await fetch(ANTHROPIC_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model: m.id,
+        max_tokens: 32000,
+        system,
+        messages: convo,
+        stream: true,
+        ...(m.lite || m.adaptiveAlwaysOn ? {} : { thinking: { type: "adaptive" } }),
+        ...(m.lite ? {} : { output_config: { effort } }),
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: Math.min(maxSearches, MAX_SEARCHES) }],
+      }),
+    });
+    if (!res.ok || !res.body) throw new Error(`Anthropic ${res.status}: ${await res.text()}`);
+
+    // Rebuild the content blocks from the stream (needed to continue a paused turn and to read sources).
+    // deno-lint-ignore no-explicit-any
+    const turn: any[] = [];
+    const partialJson: Record<number, string> = {};
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    let turnUsage: Record<string, unknown> = {};
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line.startsWith("data:")) continue;
+        // deno-lint-ignore no-explicit-any
+        let ev: any;
+        try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+        if (ev.type === "message_start") turnUsage = { ...(ev.message?.usage ?? {}) };
+        else if (ev.type === "content_block_start") {
+          turn[ev.index] = structuredClone(ev.content_block);
+          const t = ev.content_block?.type;
+          if (t === "thinking" || t === "redacted_thinking") onStatus("Thinking…");
+          else if (t === "server_tool_use") onStatus("Searching the web…");
+          else if (t === "web_search_tool_result") onStatus("Reading sources…");
+        } else if (ev.type === "content_block_delta") {
+          const b = turn[ev.index];
+          const d = ev.delta;
+          if (!b) continue;
+          if (d.type === "text_delta") { b.text = (b.text ?? "") + d.text; onText(d.text); }
+          else if (d.type === "thinking_delta") b.thinking = (b.thinking ?? "") + d.thinking;
+          else if (d.type === "signature_delta") b.signature = d.signature;
+          else if (d.type === "input_json_delta") partialJson[ev.index] = (partialJson[ev.index] ?? "") + d.partial_json;
+          else if (d.type === "citations_delta") (b.citations ??= []).push(d.citation);
+        } else if (ev.type === "content_block_stop") {
+          if (partialJson[ev.index] !== undefined && turn[ev.index]) {
+            try { turn[ev.index].input = JSON.parse(partialJson[ev.index] || "{}"); } catch { turn[ev.index].input = {}; }
+          }
+        } else if (ev.type === "message_delta") {
+          stop = ev.delta?.stop_reason ?? stop;
+          turnUsage = { ...turnUsage, ...(ev.usage ?? {}) };
+        } else if (ev.type === "error") {
+          throw new Error(`Anthropic stream: ${JSON.stringify(ev.error)}`);
+        }
+      }
+    }
+    cost += costOf(modelKey, turnUsage);
+    usage = turnUsage;
+    blocks = [...blocks, ...turn.filter(Boolean)];
+    if (stop === "pause_turn") {
+      convo = [...convo, { role: "assistant", content: turn.filter(Boolean) }];
+      continue;
+    }
+    break;
+  }
+
+  const text = blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
+  const cited = blocks.filter((b) => b.type === "text" && Array.isArray(b.citations)).flatMap((b) => b.citations)
+    .filter((c) => c?.url).map((c) => ({ title: c.title ?? c.url, url: c.url, cited: true }));
+  const read = blocks.filter((b) => b.type === "web_search_tool_result" && Array.isArray(b.content)).flatMap((b) => b.content)
+    .filter((r) => r?.url).map((r) => ({ title: r.title ?? r.url, url: r.url, cited: false }));
+  const seen = new Set<string>();
+  const sources = [...cited, ...read].filter((x) => (seen.has(x.url) ? false : (seen.add(x.url), true))).slice(0, 10);
+  const usedWeb = blocks.some((b) => b.type === "server_tool_use" && b.name === "web_search");
+  return { text, sources, usedWeb, usage, cost, stop, kinds: blocks.map((b) => b.type).join(",") };
+}
+
+// The person's message, with any attached photos / PDFs / text files, as model content.
+function userContent(message: string, attachments: AskBody["attachments"]) {
+  const files = (attachments ?? []).filter((a) => a && typeof a.data === "string" && a.data.length < 15_000_000).slice(0, 6);
+  if (!files.length) return message;
+  // deno-lint-ignore no-explicit-any
+  const parts: any[] = [];
+  let extra = "";
+  for (const f of files) {
+    const type = (f.type || "").toLowerCase();
+    if (/^image\/(jpeg|png|gif|webp)$/.test(type)) parts.push({ type: "image", source: { type: "base64", media_type: type, data: f.data } });
+    else if (type === "application/pdf") parts.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name });
+    else if (type.startsWith("text/") || /\.(txt|md|csv|json)$/i.test(f.name)) {
+      try { extra += `\n\n--- ${f.name} ---\n` + new TextDecoder().decode(Uint8Array.from(atob(f.data!), (c) => c.charCodeAt(0))).slice(0, 60000); } catch { /* skip */ }
+    }
+  }
+  parts.push({ type: "text", text: (message || "Look at what I attached.") + extra });
+  return parts;
+}
+
+// Learning: after a reply, save durable things the person said about themselves (so it gets to know them).
+// Runs after the answer is sent; uses the small fast model. Their own data, their own rows.
+// deno-lint-ignore no-explicit-any
+async function learnFrom(apiKey: string, db: any, userId: string, message: string, known: Memory[]) {
+  if (message.trim().length < 25) return;
+  const res = await fetch(ANTHROPIC_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: MODELS.haiku.id,
+      max_tokens: 600,
+      system: `You maintain a person's memory for their personal AI. From the person's message, pull out only DURABLE facts they stated about themselves: who they are, people in their life, goals, projects, preferences, how they like to be talked to, what matters to them. Not passing moods, not questions, not facts about the world, not guesses. Never save passwords, card/bank/ID numbers, or anything about self-harm. Skip anything already known. Write each fact in third person, short. Reply with ONLY JSON: {"facts":[{"category":"personal|communication|emotional|values|build","content":"..."}]} (empty list if none, at most 3).`,
+      messages: [{ role: "user", content: `ALREADY KNOWN:\n${known.map((k) => "- " + k.content).join("\n").slice(0, 6000)}\n\nTHEIR MESSAGE:\n${message.slice(0, 4000)}` }],
+    }),
+  });
+  if (!res.ok) return;
+  const data = await res.json();
+  const text = (data.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return;
+  let facts: { category: string; content: string }[] = [];
+  try { facts = JSON.parse(m[0]).facts ?? []; } catch { return; }
+  const ok = ["personal", "communication", "emotional", "values", "build"];
+  const rows = facts.filter((f) => f?.content && f.content.length < 400).slice(0, 3)
+    .map((f) => ({ user_id: userId, category: ok.includes(f.category) ? f.category : "personal", content: f.content.trim() }));
+  if (rows.length) await db.from("memories").insert(rows);
+}
+
 // Voice mode: the answer is read aloud, so it has to sound like talking, not like a document.
 const VOICE_RULES = `
 
@@ -317,7 +474,8 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "Not signed in" }, 401);
 
     const body = (await req.json()) as AskBody;
-    if (!body.message?.trim()) return json({ error: "message is required" }, 400);
+    body.message = typeof body.message === "string" ? body.message : "";
+    if (!body.message.trim() && !body.attachments?.length) return json({ error: "message is required" }, 400);
 
     const space = typeof body.space === "string" ? body.space : "all";
     const tz = typeof body.timeZone === "string" && body.timeZone.length < 64 ? body.timeZone : "America/New_York";
@@ -353,10 +511,78 @@ Deno.serve(async (req) => {
       : rules.models.includes(wantModel) ? wantModel : rules.fallback;
     const effort: Effort = body.voice ? "high" : rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
 
-    const convo = [...history, { role: "user", content: body.message }];
+    const convo = [...history, { role: "user", content: userContent(body.message, body.attachments) }];
     const searches = body.voice ? Math.min(2, rules.searches) : rules.searches;
+    const system = systemPrompt(name, profile, life, live.text, space, nowText) + (body.voice ? VOICE_RULES : "");
+
+    // ---------- Newer apps: stream the answer, save chat history, learn ----------
+    if (body.stream) {
+      const enc = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+          try {
+            // Chat history: make the conversation if this is its first message, save their message.
+            let convId = typeof body.conversationId === "string" ? body.conversationId : null;
+            if (!convId) {
+              const title = body.message.trim().replace(/\s+/g, " ").slice(0, 60) || body.attachments?.[0]?.name || "New chat";
+              const { data: c } = await supabase.from("conversations").insert({ user_id: user.id, title }).select("id").single();
+              convId = c?.id ?? null;
+            }
+            send({ t: "meta", conversationId: convId });
+            const atts = (body.attachments ?? []).map((a) => ({ name: a.name, type: a.type, path: a.path ?? null }));
+            if (convId) await supabase.from("messages").insert({ conversation_id: convId, user_id: user.id, role: "user", content: body.message, attachments: atts });
+
+            let usedModel: ModelKey = modelKey;
+            let sent = "";
+            let r = await streamClaude(apiKey, system, convo, modelKey, effort, searches,
+              (t) => { sent += t; send({ t: "delta", text: t }); }, (st) => send({ t: "status", text: st }));
+            let cost = r.cost;
+            if (!r.text && !sent) {
+              console.error("empty answer (stream)", modelKey, r.stop, r.kinds, "→ retrying");
+              usedModel = rules.models.includes("sonnet") ? "sonnet" : rules.fallback;
+              send({ t: "status", text: "Thinking…" });
+              r = await streamClaude(apiKey, systemPrompt(name, profile, life, "", space, nowText) + (body.voice ? VOICE_RULES : ""), convo, usedModel, "high", searches,
+                (t) => { sent += t; send({ t: "delta", text: t }); }, (st) => send({ t: "status", text: st }));
+              cost += r.cost;
+            }
+            await admin.from("usage_log").insert({ user_id: user.id, model: usedModel, effort, cost_usd: cost.toFixed(5) });
+            if (!r.text) {
+              send({ t: "error", error: "I couldn't answer that one. Try rewording it, or start a new chat with ✎." });
+              controller.close();
+              return;
+            }
+            const spent = plan.spent + cost;
+            const reply = {
+              plan: { tier: plan.tier, usedPct: Number.isFinite(rules.monthlyUsd) ? Math.min(100, Math.round((spent / rules.monthlyUsd) * 100)) : 0 },
+              answer: r.text,
+              knowledge: { emotionalProfile: profile.length > 0, yourData: relatedCount > 0 || live.used, realSources: r.usedWeb },
+              sources: r.sources,
+              model: usedModel,
+              effort,
+            };
+            if (convId) {
+              await supabase.from("messages").insert({ conversation_id: convId, user_id: user.id, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: usedModel, effort } });
+              await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+            }
+            send({ t: "done", reply });
+          } catch (e) {
+            console.error(e);
+            send({ t: "error", error: friendly(e) });
+          }
+          controller.close();
+          // Learn from what they said, after the answer is already on their screen.
+          // deno-lint-ignore no-explicit-any
+          const job = learnFrom(apiKey, supabase, user.id, body.message, [...profile, ...life]).catch((e) => console.error("learn", e));
+          // deno-lint-ignore no-explicit-any
+          (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+        },
+      });
+      return new Response(stream, { headers: { ...CORS, "content-type": "application/x-ndjson", "cache-control": "no-cache" } });
+    }
+
     let usedModel: ModelKey = modelKey;
-    let result = await callClaude(apiKey, systemPrompt(name, profile, life, live.text, space, nowText) + (body.voice ? VOICE_RULES : ""), convo, modelKey, effort, searches);
+    let result = await callClaude(apiKey, system, convo, modelKey, effort, searches);
     let cost = result.cost;
     // If the model's safety filter stops an ordinary answer (often set off by private background data),
     // answer again without the synced texts/calendar, using Sonnet.

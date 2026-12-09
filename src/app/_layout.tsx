@@ -53,6 +53,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="menu" options={{ presentation: 'modal' }} />
               <Stack.Screen name="stock/[symbol]" />
               <Stack.Screen name="leads" />
               <Stack.Screen name="replies" />
