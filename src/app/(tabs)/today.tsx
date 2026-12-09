@@ -1,17 +1,19 @@
 import { DEMO } from '@/lib/supabase';
-// Today board: your iCloud calendar + reminders for today, and your own tasks, goals and notes.
+// Today: your calendar, reminders, tasks, goals and notes in one calm list.
+// One small Space button (not a row of chips) narrows it to a part of your life.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { addItem, listToday, setDone, type Item } from '@/lib/items';
 import { autoSync, todayFromDevice } from '@/lib/icloudSync';
-import { ITEM_KINDS, SPACES, spaceName } from '@/lib/spaces';
+import { ITEM_KINDS, SPACES } from '@/lib/spaces';
 import { useSpace } from '@/lib/spaceContext';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
+import { AddLine, Label } from '@/components/Calm';
 
 type DeviceEntry = Awaited<ReturnType<typeof todayFromDevice>>[number];
 const KINDS = Object.keys(ITEM_KINDS) as Item['kind'][];
@@ -35,8 +37,10 @@ export default function Today() {
   const [device, setDevice] = useState<DeviceEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const [kind, setKind] = useState<Item['kind']>('task');
+  const [picking, setPicking] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -51,12 +55,7 @@ export default function Today() {
     }
   }, [space]);
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-      autoSync();
-    }, [load]),
-  );
+  useFocusEffect(useCallback(() => { load(); autoSync(); }, [load]));
 
   const toggle = async (it: Item) => {
     Haptics.selectionAsync().catch(() => {});
@@ -66,120 +65,133 @@ export default function Today() {
 
   const add = async () => {
     const title = draft.trim();
-    if (!title) return;
+    if (!title) { setAdding(false); return; }
     setDraft('');
     await addItem({ space: space === 'all' ? 'personal' : space, kind, title, detail: null, starts_at: null }).catch((e) => setError(String(e)));
     load();
   };
 
   const date = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  const sorted = [...items].sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0));
   const open = items.filter((i) => i.status === 'open').length;
+  const current = SPACES.find((s) => s.key === space) ?? SPACES[0];
+  const summary = [device.length ? `${device.length} on your calendar` : null, `${open} to do`].filter(Boolean).join(' · ');
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ padding: 18, paddingBottom: 140, maxWidth: 760, width: '100%', alignSelf: 'center', gap: 18 }}
+        contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 18, paddingBottom: 140, maxWidth: 760, width: '100%', alignSelf: 'center', gap: 30 }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={theme.accent} />}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View>
+        {/* Header */}
+        <View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ color: theme.muted, fontSize: 14 }}>{date}</Text>
-            <Text style={{ color: theme.text, ...display(34) }}>Today</Text>
+            <Pressable onPress={() => router.push('/settings')} hitSlop={10} accessibilityLabel="Settings">
+              <Text style={{ color: theme.accent, fontSize: 22 }}>☰</Text>
+            </Pressable>
           </View>
-          <Pressable onPress={() => router.push('/settings')} hitSlop={10} accessibilityLabel="Settings" style={{ paddingTop: 8 }}>
-            <Text style={{ color: theme.accent, fontSize: 22 }}>☰</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
+            <Text style={{ color: theme.text, ...display(34) }}>Today</Text>
+            <Pressable onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={`Showing ${current.name}. Change`}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: theme.border, opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ color: theme.accent, fontSize: 13 }}>{current.icon}</Text>
+              <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>{current.name}</Text>
+              <Text style={{ color: theme.muted, fontSize: 11 }}>▾</Text>
+            </Pressable>
+          </View>
+          <Text style={{ color: theme.soft, fontSize: 15, marginTop: 6 }}>{summary}</Text>
         </View>
-
-        {/* Space filter */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {SPACES.map((s) => {
-            const on = s.key === space;
-            return (
-              <Pressable key={s.key} onPress={() => setSpace(s.key)}
-                style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? theme.accent : theme.surface, borderWidth: 1, borderColor: on ? theme.accentRing : theme.border }}>
-                <Text style={{ color: on ? theme.onAccent : theme.soft, fontSize: 14, fontWeight: on ? '600' : '400' }}>{s.name}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
 
         {loading ? <ActivityIndicator color={theme.accent} /> : null}
         {error ? <Text style={{ color: '#F0A3A3' }}>{error}</Text> : null}
 
-        {/* Calendar + reminders from iCloud */}
-        <Section title="Calendar and reminders" theme={theme}>
+        {/* Schedule */}
+        <View>
+          <Label>Schedule</Label>
           {device.length === 0 ? (
-            <Pressable onPress={() => router.push('/settings')}>
-              <Text style={{ color: theme.muted, fontSize: 14 }}>{"Nothing today, or iCloud isn't connected yet. Tap to connect."}</Text>
+            <Pressable onPress={() => router.push('/settings')} style={{ paddingVertical: 10 }}>
+              <Text style={{ color: theme.muted, fontSize: 15 }}>Nothing on your calendar today. <Text style={{ color: theme.accent }}>Connect iCloud</Text></Text>
             </Pressable>
           ) : device.map((d) => (
-            <Row key={d.id} theme={theme} left={timeOf(d.at) || '—'} title={d.title} sub={d.calendar} icon={d.kind === 'event' ? '◷' : '○'} />
+            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 10 }}>
+              <Text style={{ color: theme.muted, fontSize: 14, width: 66, paddingTop: 2 }}>{timeOf(d.at) || 'All day'}</Text>
+              <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 8, backgroundColor: d.kind === 'event' ? theme.accent : 'transparent', borderWidth: 1.5, borderColor: theme.accent }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: theme.text, fontSize: 16 }}>{d.title}</Text>
+                {d.calendar ? <Text style={{ color: theme.muted, fontSize: 13, marginTop: 1 }}>{d.calendar}</Text> : null}
+              </View>
+            </View>
           ))}
-        </Section>
+        </View>
 
-        {/* Items */}
-        <Section title={`To do · ${open} open`} theme={theme}>
-          {items.length === 0 && !loading ? <Text style={{ color: theme.muted, fontSize: 14 }}>All clear.</Text> : null}
-          {items.map((it) => {
+        {/* To do */}
+        <View>
+          <Label right={open ? `${open} open` : undefined}>To do</Label>
+          {items.length === 0 && !loading ? <Text style={{ color: theme.muted, fontSize: 15, paddingVertical: 10 }}>All clear.</Text> : null}
+          {sorted.map((it) => {
             const done = it.status === 'done';
+            const meta = [it.kind !== 'task' ? ITEM_KINDS[it.kind]?.label : null, timeOf(it.starts_at), it.detail].filter(Boolean).join(' · ');
             return (
               <Pressable key={it.id} onPress={() => toggle(it)} accessibilityRole="checkbox" accessibilityState={{ checked: done }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
-                <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: done ? theme.accent : theme.muted, backgroundColor: done ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                  {done ? <Text style={{ color: theme.onAccent, fontSize: 13, fontWeight: '700' }}>✓</Text> : null}
+                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 10, opacity: done ? 0.55 : 1 }}>
+                <View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 1, borderWidth: 1.5, borderColor: done ? theme.accent : theme.muted, backgroundColor: done ? theme.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  {done ? <Text style={{ color: theme.onAccent, fontSize: 12, fontWeight: '800' }}>✓</Text> : null}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: done ? theme.muted : theme.text, fontSize: 16, textDecorationLine: done ? 'line-through' : 'none' }}>{it.title}</Text>
-                  <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>
-                    {[ITEM_KINDS[it.kind]?.label, space === 'all' ? spaceName(it.space) : null, timeOf(it.starts_at), it.detail].filter(Boolean).join(' · ')}
-                  </Text>
+                  <Text style={{ color: theme.text, fontSize: 16, textDecorationLine: done ? 'line-through' : 'none' }}>{it.title}</Text>
+                  {meta ? <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>{meta}</Text> : null}
                 </View>
               </Pressable>
             );
           })}
 
-          {/* Quick add */}
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            {KINDS.map((k) => (
-              <Pressable key={k} onPress={() => setKind(k)}
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: k === kind ? theme.accentSoft : 'transparent', borderWidth: 1, borderColor: k === kind ? theme.accent : theme.border }}>
-                <Text style={{ color: k === kind ? theme.text : theme.muted, fontSize: 13 }}>{ITEM_KINDS[k].label}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={add} placeholder={`Add a ${ITEM_KINDS[kind].label.toLowerCase()}`} placeholderTextColor={theme.muted}
-              style={{ flex: 1, color: theme.text, backgroundColor: theme.bg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, borderWidth: 1, borderColor: theme.border }} selectionColor={theme.accent} returnKeyType="done" />
-            <Pressable onPress={add} accessibilityLabel="Add" style={{ width: 44, borderRadius: 12, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.accentRing }}>
-              <Text style={{ color: theme.onAccent, fontSize: 22, fontWeight: '600' }}>+</Text>
-            </Pressable>
-          </View>
-        </Section>
+          {adding ? (
+            <View style={{ marginTop: 6, gap: 10 }}>
+              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={add} autoFocus placeholder={`New ${ITEM_KINDS[kind].label.toLowerCase()}`}
+                placeholderTextColor={theme.muted} selectionColor={theme.accent} returnKeyType="done" submitBehavior="blurAndSubmit" onBlur={() => { if (!draft.trim()) setAdding(false); }}
+                style={{ color: theme.text, fontSize: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.accent }} />
+              <View style={{ flexDirection: 'row', gap: 18, alignItems: 'center' }}>
+                {KINDS.map((k) => (
+                  <Pressable key={k} onPress={() => setKind(k)} hitSlop={8} accessibilityRole="radio" accessibilityState={{ checked: k === kind }}>
+                    <Text style={{ color: k === kind ? theme.accent : theme.muted, fontSize: 14, fontWeight: k === kind ? '700' : '400' }}>{ITEM_KINDS[k].label}</Text>
+                  </Pressable>
+                ))}
+                <View style={{ flex: 1 }} />
+                <Pressable onPress={add} hitSlop={8}><Text style={{ color: theme.accent, fontSize: 15, fontWeight: '700' }}>Add</Text></Pressable>
+              </View>
+            </View>
+          ) : (
+            <AddLine label="Add a task, goal or note" onPress={() => setAdding(true)} />
+          )}
+        </View>
       </ScrollView>
+
+      {/* Space picker */}
+      <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
+        <Pressable onPress={() => setPicking(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => {}} style={{ backgroundColor: theme.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 34, borderWidth: 1, borderColor: theme.border, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
+            <View style={{ alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: theme.border, marginBottom: 14 }} />
+            <Label>Show me</Label>
+            {SPACES.map((s) => {
+              const on = s.key === space;
+              return (
+                <Pressable key={s.key} onPress={() => { Haptics.selectionAsync().catch(() => {}); setSpace(s.key); setPicking(false); }}
+                  accessibilityRole="radio" accessibilityState={{ checked: on }}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11, opacity: pressed ? 0.6 : 1 })}>
+                  <Text style={{ color: theme.accent, fontSize: 16, width: 20, textAlign: 'center' }}>{s.icon}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: theme.text, fontSize: 16, fontWeight: on ? '700' : '400' }}>{s.name}</Text>
+                    <Text style={{ color: theme.muted, fontSize: 13 }}>{s.blurb}</Text>
+                  </View>
+                  {on ? <Text style={{ color: theme.accent, fontSize: 16 }}>✓</Text> : null}
+                </Pressable>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
-  );
-}
-
-function Section({ title, children, theme }: { title: string; children: React.ReactNode; theme: ReturnType<typeof useTheme>['theme'] }) {
-  return (
-    <View style={{ backgroundColor: theme.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: theme.border }}>
-      <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 6 }}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-function Row({ left, title, sub, icon, theme }: { left: string; title: string; sub?: string; icon: string; theme: ReturnType<typeof useTheme>['theme'] }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 }}>
-      <Text style={{ color: theme.accent, fontSize: 15, width: 18, textAlign: 'center' }}>{icon}</Text>
-      <Text style={{ color: theme.soft, fontSize: 14, width: 70 }}>{left}</Text>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontSize: 16 }}>{title}</Text>
-        {sub ? <Text style={{ color: theme.muted, fontSize: 12, marginTop: 1 }}>{sub}</Text> : null}
-      </View>
-    </View>
   );
 }
