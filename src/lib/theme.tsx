@@ -1,6 +1,4 @@
-// Authentic themes: same app for everyone, 3 choices.
-//   earth    = dark espresso brown + olive green
-//   forest   = darker olive green + cocoa brown
+// Authentic themes: 2 choices.
 //   classic  = olive + baby pink (Megan's)
 //   espresso = espresso brown + champagne gold (the automatic look for everyone)
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
@@ -48,13 +46,11 @@ type AccentKey = keyof typeof ACCENTS;
 export const THEME_CHOICES = [
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
-  { id: 'earth', label: 'Dark brown + olive green', base: 'espresso' as BaseKey, accent: 'oliveGreen' as AccentKey },
-  { id: 'forest', label: 'Dark olive + brown', base: 'deepOlive' as BaseKey, accent: 'cocoaBrown' as AccentKey },
 ] as const;
 
 export const DEFAULT_THEME = 'espresso';
 // Older saved choices that no longer exist land on today's equivalents.
-const RENAMED: Record<string, string> = { pick: 'espresso', amber: 'espresso' };
+const RENAMED: Record<string, string> = { pick: 'espresso', amber: 'espresso', earth: 'espresso', forest: 'espresso' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 

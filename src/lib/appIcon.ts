@@ -12,7 +12,7 @@ export const ICON_CHOICES = [
 ] as const;
 
 // Icons shown in Settings (the orange one is retired from the picker).
-export const ICON_PICKER = ICON_CHOICES.filter((c) => c.id !== 'amber');
+export const ICON_PICKER = ICON_CHOICES.filter((c) => c.id === 'default' || c.id === 'cocoa' || c.id === 'espresso');
 
 export type IconId = (typeof ICON_CHOICES)[number]['id'];
 
