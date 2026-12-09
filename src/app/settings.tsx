@@ -1,6 +1,6 @@
 // Settings: your data (iCloud + iMessages), Face ID lock, theme, sign out.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -27,8 +27,16 @@ export default function Settings() {
   const [lock, setLock] = useState(prefs.faceIdLock());
   const [icon, setIconState] = useState<IconId>(currentIcon());
   const [imsg, setImsg] = useState<string | null>(null);
+  const [callMe, setCallMe] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [nameMsg, setNameMsg] = useState('');
 
   useFocusEffect(useCallback(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const md = data.user?.user_metadata ?? {};
+      setCallMe(typeof md.first_name === 'string' ? md.first_name : '');
+      setFullName(typeof md.full_name === 'string' ? md.full_name : '');
+    });
     permissionStatus().then(setPerms);
     supabase.from('imessages').select('sent_at').order('sent_at', { ascending: false }).limit(1)
       .then(({ data }) => setImsg(data?.[0]?.sent_at ? new Date(data[0].sent_at).toLocaleString() : null));
@@ -56,6 +64,15 @@ export default function Settings() {
   };
 
   const last = prefs.lastSync();
+
+  // Authentic uses exactly these names and never guesses a last name.
+  const saveName = async () => {
+    const first = callMe.trim().slice(0, 40);
+    const full = fullName.trim().replace(/\s+/g, ' ').slice(0, 80);
+    const { error } = await supabase.auth.updateUser({ data: { first_name: first || null, full_name: full || null } });
+    setNameMsg(error ? "Couldn't save. Check your connection and try again." : 'Saved');
+    if (!error) setTimeout(() => setNameMsg(''), 1500);
+  };
 
   const confirmDelete = () => {
     const run = async () => {
@@ -100,6 +117,21 @@ export default function Settings() {
           <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>Setup guide</Text>
           <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>Step by step: how Authentic works and how to set it up</Text>
         </Pressable>
+
+        <Label theme={theme}>Your name</Label>
+        <Card theme={theme}>
+          <Text style={{ color: theme.muted, fontSize: 13 }}>What Authentic calls you</Text>
+          <TextInput value={callMe} onChangeText={setCallMe} onEndEditing={saveName} onBlur={saveName} placeholder="First name or nickname"
+            placeholderTextColor={theme.muted} autoCapitalize="words" returnKeyType="done"
+            style={{ color: theme.text, fontSize: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }} />
+          <Text style={{ color: theme.muted, fontSize: 13, marginTop: 12 }}>Your full name</Text>
+          <TextInput value={fullName} onChangeText={setFullName} onEndEditing={saveName} onBlur={saveName} placeholder="First and last name"
+            placeholderTextColor={theme.muted} autoCapitalize="words" autoComplete="name" textContentType="name" returnKeyType="done"
+            style={{ color: theme.text, fontSize: 16, paddingVertical: 8 }} />
+          <Text style={{ color: nameMsg === 'Saved' ? theme.accent : theme.muted, fontSize: 12, marginTop: 6 }}>
+            {nameMsg || 'Authentic only ever uses this name for you, never one from your calendar or contacts.'}
+          </Text>
+        </Card>
 
         <Label theme={theme}>Your plan</Label>
         <PlanCard theme={theme} />

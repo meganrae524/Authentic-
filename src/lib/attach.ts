@@ -1,9 +1,11 @@
-// Attachments for chat: take a photo, pick photos, or pick files (PDF, text, images).
+// Attachments for chat: take a photo, pick photos, pick files (PDF, Word, Excel, PowerPoint, CSV,
+// text, images), paste from the clipboard, or (web) paste / drag and drop straight into the chat.
 // Everything is turned into base64 for the AI, and also saved to the person's private Files.
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as Clipboard from 'expo-clipboard';
 import { readAsStringAsync } from 'expo-file-system/legacy';
 import type { Attachment } from './ask';
 import { DEMO, supabase } from './supabase';
@@ -36,6 +38,59 @@ async function imageToAttachment(uri: string, name: string): Promise<Attachment>
   return { name: name.replace(/\.(heic|png|webp|gif)$/i, '.jpg'), type: 'image/jpeg', data: out.base64 ?? '', uri: out.uri };
 }
 
+// Everything the AI can read: photos, PDFs, Word, Excel, PowerPoint, CSV and plain text.
+const OFFICE_TYPES: Record<string, string> = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+const FILE_TYPES = ['application/pdf', 'image/*', 'text/*', 'application/json', 'text/csv', 'public.comma-separated-values-text', ...Object.values(OFFICE_TYPES)];
+
+function typeFor(name: string, given?: string | null): string {
+  const ext = name.toLowerCase().split('.').pop() ?? '';
+  if (OFFICE_TYPES[ext]) return OFFICE_TYPES[ext];
+  if (given && given !== 'application/octet-stream') return given;
+  if (ext === 'pdf') return 'application/pdf';
+  if (ext === 'csv') return 'text/csv';
+  if (/^(png|jpe?g|gif|webp|heic)$/.test(ext)) return `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+  return 'text/plain';
+}
+
+const readable = (type: string, name: string) =>
+  type.startsWith('image/') || type === 'application/pdf' || type.startsWith('text/') || type === 'application/json' ||
+  Object.values(OFFICE_TYPES).includes(type) || /\.(txt|md|csv|tsv|json|html?|xml|rtf)$/i.test(name);
+
+/** Paste from the clipboard: an image becomes an attachment; text comes back to drop into the box. */
+export async function pasteFromClipboard(): Promise<{ files: Attachment[]; text: string }> {
+  if (await Clipboard.hasImageAsync().catch(() => false)) {
+    const img = await Clipboard.getImageAsync({ format: 'jpeg', jpegQuality: 0.8 });
+    if (img?.data) {
+      const data = img.data.replace(/^data:[^,]*,/, '');
+      if (data.length * 0.75 > MAX_BYTES) throw new Error('That image is too big to paste (max 10 MB).');
+      return { files: [{ name: 'Pasted image.jpg', type: 'image/jpeg', data, uri: img.data }], text: '' };
+    }
+  }
+  const text = await Clipboard.getStringAsync().catch(() => '');
+  if (!text) throw new Error('Nothing to paste. Copy a photo or some text first.');
+  return { files: [], text };
+}
+
+/** Web: a pasted or dropped file → attachment. */
+export async function fromWebFile(file: File): Promise<Attachment | null> {
+  const type = typeFor(file.name || 'Pasted image.png', file.type);
+  const name = file.name || (type.startsWith('image/') ? 'Pasted image.png' : 'Pasted file');
+  if (!readable(type, name)) throw new Error(`Authentic can't read ${name} yet. Try a photo, PDF, Word, Excel, PowerPoint or text file.`);
+  if (file.size > MAX_BYTES) throw new Error(`${name} is too big (max 10 MB).`);
+  const dataUrl: string = await new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result));
+    fr.onerror = () => rej(new Error(`Couldn't read ${name}.`));
+    fr.readAsDataURL(file);
+  });
+  if (type.startsWith('image/')) return imageToAttachment(dataUrl, name);
+  return { name, type, data: dataUrl.replace(/^data:[^,]*,/, ''), uri: dataUrl };
+}
+
 export async function takePhoto(): Promise<Attachment[]> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();
   if (!perm.granted) throw new Error('Allow the camera for Authentic in Settings to take a photo.');
@@ -45,14 +100,14 @@ export async function takePhoto(): Promise<Attachment[]> {
 }
 
 export async function pickPhotos(): Promise<Attachment[]> {
-  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: true, selectionLimit: 4 });
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: true, selectionLimit: 6 });
   if (res.canceled) return [];
-  return Promise.all(res.assets.slice(0, 4).map((a, i) => imageToAttachment(a.uri, a.fileName ?? `Photo ${i + 1}.jpg`)));
+  return Promise.all(res.assets.slice(0, 6).map((a, i) => imageToAttachment(a.uri, a.fileName ?? `Photo ${i + 1}.jpg`)));
 }
 
 export async function pickFiles(): Promise<Attachment[]> {
   const res = await DocumentPicker.getDocumentAsync({
-    type: ['application/pdf', 'text/*', 'image/*', 'application/json'],
+    type: FILE_TYPES,
     multiple: true,
     copyToCacheDirectory: true,
     base64: Platform.OS === 'web',
@@ -61,7 +116,8 @@ export async function pickFiles(): Promise<Attachment[]> {
   const out: Attachment[] = [];
   for (const a of res.assets.slice(0, 4)) {
     if (a.size && a.size > MAX_BYTES) throw new Error(`${a.name} is too big (max 10 MB).`);
-    const type = a.mimeType ?? (a.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'text/plain');
+    if (!readable(typeFor(a.name, a.mimeType), a.name)) throw new Error(`Authentic can't read ${a.name} yet. Try a photo, PDF, Word, Excel, PowerPoint or text file.`);
+    const type = typeFor(a.name, a.mimeType);
     if (type.startsWith('image/')) { out.push(await imageToAttachment(a.uri, a.name)); continue; }
     let data = '';
     if (Platform.OS === 'web') {

@@ -11,6 +11,10 @@ const SERIF = Platform.select({
 });
 const MONO = Platform.select({ ios: 'Menlo', web: 'ui-monospace, SFMono-Regular, Menlo, monospace', default: 'monospace' });
 
+// Drag-to-select on the web. On iPhone/iPad, press and hold the answer for Copy / Select text
+// (the system's per-paragraph text menu would block that menu).
+const SELECTABLE = Platform.OS === 'web';
+
 const BODY = 16.5;
 const LINE = 26;
 
@@ -152,23 +156,23 @@ export function Markdown({ text }: { text: string }) {
         switch (b.k) {
           case 'h':
             return b.level <= 2 ? (
-              <Text key={i} selectable style={{ color: theme.text, fontFamily: SERIF, fontSize: b.level === 1 ? 23 : 20, lineHeight: b.level === 1 ? 30 : 27, marginTop: first ? 0 : 10 }}>
+              <Text key={i} selectable={SELECTABLE} style={{ color: theme.text, fontFamily: SERIF, fontSize: b.level === 1 ? 23 : 20, lineHeight: b.level === 1 ? 30 : 27, marginTop: first ? 0 : 10 }}>
                 {b.text.replace(/\*\*/g, '')}
               </Text>
             ) : (
-              <Text key={i} selectable style={{ color: theme.accent, fontFamily: SANS, fontSize: 12.5, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase', marginTop: first ? 0 : 10 }}>
+              <Text key={i} selectable={SELECTABLE} style={{ color: theme.accent, fontFamily: SANS, fontSize: 12.5, fontWeight: '700', letterSpacing: 1.4, textTransform: 'uppercase', marginTop: first ? 0 : 10 }}>
                 {b.text.replace(/\*\*/g, '')}
               </Text>
             );
           case 'label':
             return (
-              <Text key={i} selectable style={{ color: theme.text, fontFamily: SANS, fontSize: 17, fontWeight: '700', marginTop: first ? 0 : 6 }}>
+              <Text key={i} selectable={SELECTABLE} style={{ color: theme.text, fontFamily: SANS, fontSize: 17, fontWeight: '700', marginTop: first ? 0 : 6 }}>
                 {b.text}
               </Text>
             );
           case 'p':
             return (
-              <Text key={i} selectable style={body}>
+              <Text key={i} selectable={SELECTABLE} style={body}>
                 {b.lines.map((l, j) => (
                   <Text key={j}>
                     {j ? '\n' : ''}
@@ -189,7 +193,7 @@ export function Markdown({ text }: { text: string }) {
                     <View style={{ width: b.depth ? 5 : 6, height: b.depth ? 5 : 6, borderRadius: 3, backgroundColor: b.depth ? theme.muted : theme.accent }} />
                   </View>
                 )}
-                <Text selectable style={[body, { flex: 1 }]}>
+                <Text selectable={SELECTABLE} style={[body, { flex: 1 }]}>
                   <Inline text={b.text} color={theme.soft} />
                 </Text>
               </View>
@@ -198,7 +202,7 @@ export function Markdown({ text }: { text: string }) {
           case 'quote':
             return (
               <View key={i} style={{ borderLeftWidth: 3, borderLeftColor: theme.accent, paddingLeft: 14, paddingVertical: 2 }}>
-                <Text selectable style={[body, { fontStyle: 'italic', color: theme.text }]}>
+                <Text selectable={SELECTABLE} style={[body, { fontStyle: 'italic', color: theme.text }]}>
                   {b.lines.map((l, j) => (
                     <Text key={j}>{j ? '\n' : ''}<Inline text={l} color={theme.text} /></Text>
                   ))}
@@ -209,7 +213,7 @@ export function Markdown({ text }: { text: string }) {
             return (
               <View key={i} style={{ backgroundColor: theme.raised, borderRadius: 14, borderWidth: 1, borderColor: theme.border, overflow: 'hidden' }}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 14 }}>
-                  <Text selectable style={{ color: theme.text, fontFamily: MONO, fontSize: 13.5, lineHeight: 20 }}>{b.text}</Text>
+                  <Text selectable={SELECTABLE} style={{ color: theme.text, fontFamily: MONO, fontSize: 13.5, lineHeight: 20 }}>{b.text}</Text>
                 </ScrollView>
               </View>
             );
@@ -232,11 +236,11 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
     <View style={{ gap: 10 }}>
       {rows.map((r, i) => (
         <View key={i} style={{ backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, paddingHorizontal: 14, gap: 6 }}>
-          <Text selectable style={{ color: theme.text, fontFamily: SANS, fontSize: 16, fontWeight: '700', lineHeight: 22 }}>
+          <Text selectable={SELECTABLE} style={{ color: theme.text, fontFamily: SANS, fontSize: 16, fontWeight: '700', lineHeight: 22 }}>
             <Inline text={r[0] ?? ''} color={theme.text} size={16} />
           </Text>
           {r.slice(1).map((c, j) => (c ? (
-            <Text key={j} selectable style={{ color: theme.soft, fontFamily: SANS, fontSize: 15, lineHeight: 22 }}>
+            <Text key={j} selectable={SELECTABLE} style={{ color: theme.soft, fontFamily: SANS, fontSize: 15, lineHeight: 22 }}>
               {head[j + 1] ? <Text style={{ color: theme.muted, fontWeight: '600' }}>{head[j + 1].replace(/\*\*/g, '')}  </Text> : null}
               <Inline text={c} color={theme.soft} size={15} />
             </Text>

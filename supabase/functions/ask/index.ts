@@ -17,6 +17,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
 import { freeAvailable, freeComplete, loadFreeKeys, streamFree } from "./free.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@3";
+import { strFromU8, unzipSync } from "npm:fflate@0.8";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 // Model picker (like Claude's). The app sends a key; only these are allowed.
@@ -172,8 +173,14 @@ function bullets(list: Memory[], empty: string) {
     : empty;
 }
 
-function systemPrompt(name: string, profile: Memory[], life: Memory[], live: string, space: string, nowText: string) {
+function systemPrompt(who: Who, profile: Memory[], life: Memory[], live: string, space: string, nowText: string) {
+  const name = who.first;
   return `You are Authentic, ${name}'s personal AI. You have the full depth and capability of a frontier AI: expert-level in psychology, relationships, medicine, law, money, code, business, science, writing, and anything else. Never give a watered-down answer.
+
+WHO YOU'RE TALKING TO: ${who.full ? `their full name is ${who.full}` : `their name is ${name} (you don't know their last name)`}${who.full && who.full.split(/\s+/)[0] !== name ? `, and they like to be called ${name}` : ""}.
+- That is exactly their name. Never add, change or guess a last name, middle name or nickname, and never say they are "sometimes listed as" anything else.
+- Names in their calendar, reminders, contacts, texts and Today board belong to OTHER people (clients, friends, family, coworkers), never to them, even when a first name matches theirs.
+- If you don't know something about them, say so or ask. Never fill a gap with a guess, and never invent where a fact came from (their code, a listing, a document) when you haven't seen it.
 
 EVERY ANSWER COMBINES THREE THINGS (plus investing rules when relevant):
 
@@ -359,6 +366,43 @@ async function pdfText(b64: string): Promise<string> {
   }
 }
 
+// Word, Excel and PowerPoint files are zip files of XML: pull out the readable text.
+const OFFICE = /\.(docx|xlsx|pptx)$/i;
+const xmlText = (x: string) => x
+  .replace(/<[^>]+>/g, "")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&amp;/g, "&");
+function officeText(b64: string, name: string): string {
+  try {
+    const zip = unzipSync(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    const file = (p: string) => (zip[p] ? strFromU8(zip[p]) : "");
+    const ext = name.toLowerCase().split(".").pop();
+    if (ext === "docx") {
+      return xmlText(file("word/document.xml").replace(/<w:tab\/>/g, "\t").replace(/<\/w:p>/g, "\n").replace(/<w:br\/>/g, "\n")).replace(/\n{3,}/g, "\n\n").trim();
+    }
+    if (ext === "pptx") {
+      const slides = Object.keys(zip).filter((p) => /^ppt\/slides\/slide\d+\.xml$/.test(p))
+        .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+      return slides.map((p, i) => `Slide ${i + 1}:\n` + [...file(p).matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => xmlText(m[1])).join(" ")).join("\n\n").trim();
+    }
+    // xlsx: shared strings + each sheet as tab-separated rows
+    const shared = [...file("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xmlText(m[1]));
+    const names = [...file("xl/workbook.xml").matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => xmlText(m[1]));
+    const sheets = Object.keys(zip).filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/.test(p))
+      .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+    return sheets.map((p, i) => {
+      const rows = [...file(p).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((r) =>
+        [...r[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map((c) => {
+          const v = c[2]?.match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? c[2]?.match(/<t[^>]*>([\s\S]*?)<\/t>/)?.[1] ?? "";
+          return / t="s"/.test(c[1]) ? shared[Number(v)] ?? "" : xmlText(v);
+        }).join("\t"));
+      return `Sheet "${names[i] ?? i + 1}":\n` + rows.join("\n");
+    }).join("\n\n").trim();
+  } catch (e) {
+    console.error("office text", e instanceof Error ? e.message : e);
+    return "";
+  }
+}
+
 async function userContent(message: string, attachments: AskBody["attachments"]) {
   const files = (attachments ?? []).filter((a) => a && typeof a.data === "string" && a.data.length > 0).slice(0, 6);
   if (!files.length) return message;
@@ -373,7 +417,10 @@ async function userContent(message: string, attachments: AskBody["attachments"])
       // Readable text → send the text (any engine can use it). Scanned/image-only PDF → send the file itself.
       if (text.length > 40) extra += `\n\n--- ${f.name} (PDF) ---\n` + text.slice(0, 80000);
       else parts.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name });
-    } else if (type.startsWith("text/") || /\.(txt|md|csv|json)$/i.test(f.name)) {
+    } else if (OFFICE.test(f.name) || type.includes("officedocument")) {
+      const text = officeText(f.data!, f.name);
+      extra += `\n\n--- ${f.name} ---\n` + (text ? text.slice(0, 80000) : "(Couldn't read this file. It may be password-protected or empty.)");
+    } else if (type.startsWith("text/") || /\.(txt|md|csv|tsv|json|html?|xml|rtf)$/i.test(f.name)) {
       try { extra += `\n\n--- ${f.name} ---\n` + new TextDecoder().decode(Uint8Array.from(atob(f.data!), (c) => c.charCodeAt(0))).slice(0, 60000); } catch { /* skip */ }
     }
   }
@@ -475,7 +522,7 @@ Deno.serve(async (req) => {
       loadLifeContext(supabase, body.message, space, tz),
     ]);
     const nowText = new Date().toLocaleString("en-US", { timeZone: tz, weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-    const name = await displayName(supabase, user);
+    const name = await whoIs(supabase, user);
     const history = (body.history ?? []).slice(-20).map((t) => ({ role: t.role, content: t.content }));
 
     // Plan check.
@@ -637,14 +684,23 @@ Deno.serve(async (req) => {
   }
 });
 
-// First name from their account, or from their profile in the earlier web version of Authentic.
+// Their name: what they like to be called (first_name) and their real full name (full_name),
+// from their account, or from their profile in the earlier web version of Authentic.
+type Who = { first: string; full: string };
 // deno-lint-ignore no-explicit-any
-async function displayName(supabase: any, user: { id: string; user_metadata?: Record<string, unknown> }) {
-  const meta = user.user_metadata?.first_name ?? user.user_metadata?.name;
-  if (typeof meta === "string" && meta.trim()) return meta.trim().split(/\s+/)[0];
-  const { data } = await supabase.from("docs").select("data").eq("path", `data/users/${user.id}/profile`).maybeSingle();
-  const n = data?.data?.name;
-  return typeof n === "string" && n.trim() ? n.trim().split(/\s+/)[0] : "the user";
+async function whoIs(supabase: any, user: { id: string; user_metadata?: Record<string, unknown> }): Promise<Who> {
+  const md = user.user_metadata ?? {};
+  const clean = (v: unknown) => (typeof v === "string" ? v.trim().replace(/[.\s]+$/, "").replace(/\s+/g, " ").slice(0, 80) : "");
+  let full = clean(md.full_name) || clean(md.name);
+  let first = clean(md.first_name).split(" ")[0];
+  if (!full || !first) {
+    const { data } = await supabase.from("docs").select("data").eq("path", `data/users/${user.id}/profile`).maybeSingle();
+    const n = clean(data?.data?.name);
+    if (!full && n.includes(" ")) full = n;
+    if (!first) first = n.split(" ")[0];
+  }
+  if (!first) first = full.split(" ")[0] || "the user";
+  return { first, full: full.includes(" ") ? full : "" };
 }
 
 function json(payload: unknown, status = 200) {

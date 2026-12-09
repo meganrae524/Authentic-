@@ -1,13 +1,17 @@
 // One message. Yours: accent bubble on the right (with any photos/files you attached).
 // Authentic's: open text on the left (like Claude), streaming in as it's written,
-// with a small label and tappable sources underneath.
+// with Copy / Select text, a small label and tappable sources underneath.
+// Press and hold any message (yours or Authentic's) to copy it or select part of it.
 import { useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import { Image, Linking, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { knowledgeLabel, type AuthenticReply } from '@/lib/ask';
+import { copyText, plainText } from '@/lib/copy';
 import { useTheme } from '@/lib/theme';
 import { Markdown } from './Markdown';
 import { Aura } from './Aura';
+import { CheckIcon, CopyIcon, SelectIcon } from './Icons';
 
 export type MessageFile = { name: string; type: string; uri?: string };
 
@@ -17,6 +21,32 @@ export type Message =
 
 export function MessageView({ m }: { m: Message }) {
   const { theme } = useTheme();
+  const [sheet, setSheet] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const text = m.role === 'assistant' ? plainText(m.content) : m.content;
+
+  const doCopy = async () => {
+    const ok = await copyText(text);
+    if (!ok) { setSelecting(true); return; } // clipboard blocked → let them select and copy by hand
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+  const hold = () => {
+    if (!m.content || (m.role === 'assistant' && m.streaming)) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setSheet(true);
+  };
+
+  const menus = (
+    <>
+      <HoldMenu visible={sheet} onClose={() => setSheet(false)}
+        onCopy={() => { setSheet(false); doCopy(); }}
+        onSelect={() => { setSheet(false); setSelecting(true); }} />
+      <SelectText visible={selecting} text={text} onClose={() => setSelecting(false)} />
+    </>
+  );
 
   if (m.role === 'user') {
     return (
@@ -34,27 +64,33 @@ export function MessageView({ m }: { m: Message }) {
           </View>
         ) : null}
         {m.content ? (
-          <View
+          <Pressable onLongPress={hold} delayLongPress={350} accessibilityHint="Press and hold to copy"
             style={{
               backgroundColor: theme.accent, borderRadius: 20, borderBottomRightRadius: 6,
               paddingHorizontal: 14, paddingVertical: 10, maxWidth: '85%',
               borderWidth: 1, borderColor: theme.accentRing,
             }}
           >
-            <Text selectable style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22 }}>{m.content}</Text>
-          </View>
+            <Text selectable={Platform.OS === 'web'} style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22 }}>{m.content}</Text>
+          </Pressable>
         ) : null}
+        {copied ? <Text style={{ color: theme.muted, fontSize: 12 }}>Copied</Text> : null}
+        {menus}
       </View>
     );
   }
 
   const r = m.reply;
+  const done = !m.streaming && !m.error && !!m.content;
   return (
     <View style={{ marginVertical: 10, paddingRight: 8 }}>
       {m.error ? (
         <Text style={{ color: '#F0A3A3', fontSize: 15 }}>{m.content}</Text>
       ) : m.content ? (
-        <Markdown text={m.content + (m.streaming ? ' ▍' : '')} />
+        // On the web you can drag to select like any page; on iPhone, press and hold for Copy / Select text.
+        <Pressable onLongPress={hold} delayLongPress={400} disabled={!done || Platform.OS === 'web'}>
+          <Markdown text={m.content + (m.streaming ? ' ▍' : '')} />
+        </Pressable>
       ) : (
         // While it thinks: a living glow that pulses harder the deeper it's going.
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -10 }}>
@@ -65,13 +101,15 @@ export function MessageView({ m }: { m: Message }) {
       {m.streaming && m.content && m.status && m.status !== 'Thinking…' ? (
         <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{m.status}</Text>
       ) : null}
-      {r && !m.streaming && (
+      {done && (
         <View style={{ marginTop: 12, gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <CopyButton text={m.content} />
-            <Text style={{ color: theme.muted, fontSize: 12, flex: 1 }}>{knowledgeLabel(r)}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <ActionChip label={copied ? 'Copied' : 'Copy'} onPress={doCopy}
+              icon={copied ? <CheckIcon color={theme.accent} /> : <CopyIcon color={theme.soft} />} active={copied} />
+            <ActionChip label="Select text" onPress={() => setSelecting(true)} icon={<SelectIcon color={theme.soft} />} />
+            {r ? <Text style={{ color: theme.muted, fontSize: 12, flexShrink: 1 }}>{knowledgeLabel(r)}</Text> : null}
           </View>
-          {r.sources.filter((s) => s.cited).slice(0, 4).map((s) => (
+          {r?.sources.filter((s) => s.cited).slice(0, 4).map((s) => (
             <Pressable key={s.url} onPress={() => Linking.openURL(s.url)}>
               <Text numberOfLines={1} style={{ color: theme.accent, fontSize: 13, textDecorationLine: 'underline' }}>
                 {s.title}
@@ -80,19 +118,84 @@ export function MessageView({ m }: { m: Message }) {
           ))}
         </View>
       )}
+      {menus}
     </View>
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+function ActionChip({ label, icon, onPress, active }: { label: string; icon: React.ReactNode; onPress: () => void; active?: boolean }) {
   const { theme } = useTheme();
-  const [done, setDone] = useState(false);
   return (
-    <Pressable
-      accessibilityRole="button" accessibilityLabel="Copy answer" hitSlop={8}
-      onPress={() => Clipboard.setStringAsync(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); })}
-      style={({ pressed }) => ({ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: theme.border, opacity: pressed ? 0.6 : 1 })}>
-      <Text style={{ color: done ? theme.accent : theme.muted, fontSize: 12, fontWeight: '600' }}>{done ? 'Copied' : 'Copy'}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 11, borderRadius: 999,
+        backgroundColor: pressed ? theme.raised : theme.surface, borderWidth: 1, borderColor: active ? theme.accent : theme.border,
+      })}>
+      {icon}
+      <Text style={{ color: active ? theme.accent : theme.soft, fontSize: 13, fontWeight: '600' }}>{label}</Text>
     </Pressable>
+  );
+}
+
+function MenuRow({ label, icon, onPress }: { label: string; icon: React.ReactNode; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 20, backgroundColor: pressed ? theme.surface : 'transparent' })}>
+      {icon}
+      <Text style={{ color: theme.text, fontSize: 17 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// Press-and-hold menu (iPhone/iPad).
+function HoldMenu({ visible, onClose, onCopy, onSelect }: { visible: boolean; onClose: () => void; onCopy: () => void; onSelect: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable style={{ margin: 12, marginBottom: 34, backgroundColor: theme.raised, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: theme.border }}>
+          <MenuRow label="Copy" icon={<CopyIcon size={20} color={theme.text} />} onPress={onCopy} />
+          <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
+          <MenuRow label="Select text" icon={<SelectIcon size={20} color={theme.text} />} onPress={onSelect} />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// Full-screen view of the message where any part can be selected and copied.
+function SelectText({ visible, text, onClose }: { visible: boolean; text: string; onClose: () => void }) {
+  const { theme } = useTheme();
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 14 }}>
+          <Pressable hitSlop={10} onPress={async () => {
+            if (await copyText(text)) { setCopied(true); setTimeout(() => setCopied(false), 1500); }
+          }}>
+            <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>{copied ? 'Copied' : 'Copy all'}</Text>
+          </Pressable>
+          <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>Select text</Text>
+          <Pressable hitSlop={10} onPress={onClose}>
+            <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>Done</Text>
+          </Pressable>
+        </View>
+        <Text style={{ color: theme.muted, fontSize: 13, paddingHorizontal: 18, marginBottom: 6 }}>
+          Press and hold a word, drag the handles, then tap Copy.
+        </Text>
+        <TextInput
+          value={text}
+          editable={false}
+          multiline
+          scrollEnabled
+          contextMenuHidden={false}
+          style={[{ flex: 1, color: theme.text, fontSize: 17, lineHeight: 25, paddingHorizontal: 18, paddingTop: 6, textAlignVertical: 'top' },
+            Platform.OS === 'web' ? ({ outlineStyle: 'none', userSelect: 'text' } as object) : null]}
+          selectionColor={theme.accent}
+        />
+      </SafeAreaView>
+    </Modal>
   );
 }
