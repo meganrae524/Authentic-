@@ -7,7 +7,7 @@ import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useLocalSearchParams } from 'expo-router';
 import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { saveToFiles } from '@/lib/attach';
-import { loadMessages } from '@/lib/chats';
+import { listConversations, loadMessages } from '@/lib/chats';
 import { loadPick } from '@/lib/pickStore';
 import { prefs } from '@/lib/localPrefs';
 import { supabase } from '@/lib/supabase';
@@ -90,6 +90,18 @@ export default function Chat() {
           }));
     }).catch(() => {});
   }, [c]);
+
+  // Pick up where you left off: reopen the last chat if it was used in the last 12 hours.
+  useEffect(() => {
+    if (c || fresh || q) return;
+    listConversations().then((list) => {
+      const last = list[0];
+      if (!last || Date.now() - new Date(last.updated_at).getTime() > 12 * 3600_000) return;
+      if (convRef.current || messagesRef.current.length || wantChat.current) return; // they already started something
+      router.setParams({ c: last.id });
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // "New chat" from the menu (each tap sends a new value).
   const lastFresh = useRef<string | null>(null);

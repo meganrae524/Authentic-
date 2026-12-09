@@ -8,6 +8,9 @@ import { MAX_TOTAL_BASE64, pickFiles, pickPhotos, takePhoto } from '@/lib/attach
 import { useTheme } from '@/lib/theme';
 import { ModelPicker } from './ModelPicker';
 
+// The model menu only makes sense when people pick between paid models; the free engine picks for them.
+const SHOW_MODEL_PICKER = process.env.EXPO_PUBLIC_MODEL_PICKER === '1';
+
 export function Composer(props: {
   busy: boolean;
   model: ModelKey;
@@ -115,7 +118,7 @@ export function Composer(props: {
             style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}>
             <Text style={{ color: theme.text, fontSize: 20, marginTop: -2 }}>+</Text>
           </Pressable>
-          <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} />
+          {SHOW_MODEL_PICKER ? <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} /> : null}
         </View>
         {showVoice ? (
           <Pressable

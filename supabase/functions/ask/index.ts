@@ -15,6 +15,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
+import { freeAvailable, freeComplete, streamFree } from "./free.ts";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 // Model picker (like Claude's). The app sends a key; only these are allowed.
@@ -58,6 +59,8 @@ const PRICES: Record<ModelKey, { in: number; out: number }> = {
   fable:  { in: 8, out: 40 },
 };
 const SEARCH_USD = 0.01;
+// Free engine: answers per person per day (shared free AI allowance, so everyone gets a fair share).
+const FREE_DAILY = env("AUTHENTIC_FREE_DAILY", "60");
 
 // deno-lint-ignore no-explicit-any
 function costOf(modelKey: ModelKey, u: any): number {
@@ -212,78 +215,7 @@ The calendar, reminders, contacts and messages above are their real data. Use th
 
 // ---------- Call the model (deep thinking + web, pause_turn handling) ----------
 
-async function callClaude(
-  apiKey: string,
-  system: string,
-  messages: unknown[],
-  modelKey: ModelKey,
-  effort: Effort,
-  maxSearches: number,
-) {
-  const m = MODELS[modelKey];
-  let convo = [...messages];
-  // deno-lint-ignore no-explicit-any
-  let data: any;
-  let cost = 0; // summed across every round trip, including paused web research
-
-  for (let i = 0; i <= MAX_PAUSE_LOOPS; i++) {
-    const res = await fetch(ANTHROPIC_URL, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: m.id,
-        max_tokens: 32000,
-        system,
-        messages: convo,
-        // Fable has adaptive thinking always on; Sonnet/Opus turn it on here; Haiku answers directly.
-        ...(m.lite || m.adaptiveAlwaysOn ? {} : { thinking: { type: "adaptive" } }),
-        ...(m.lite ? {} : { output_config: { effort } }),
-        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: Math.min(maxSearches, MAX_SEARCHES) }],
-      }),
-    });
-
-    if (!res.ok) throw new Error(`Anthropic ${res.status}: ${await res.text()}`);
-    data = await res.json();
-    if (data.usage) cost += costOf(modelKey, data.usage);
-
-    // Long web research can pause; send the paused turn back unchanged to continue.
-    if (data.stop_reason === "pause_turn") {
-      convo = [...convo, { role: "assistant", content: data.content }];
-      continue;
-    }
-    break;
-  }
-
-  // deno-lint-ignore no-explicit-any
-  const blocks: any[] = data.content ?? [];
-  const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
-
-  // Sources: the ones the answer actually cited first, then other results it read.
-  const cited = blocks
-    .filter((b) => b.type === "text" && Array.isArray(b.citations))
-    .flatMap((b) => b.citations)
-    .filter((c) => c?.url)
-    .map((c) => ({ title: c.title ?? c.url, url: c.url, cited: true }));
-  const read = blocks
-    .filter((b) => b.type === "web_search_tool_result" && Array.isArray(b.content))
-    .flatMap((b) => b.content)
-    .filter((r) => r?.url)
-    .map((r) => ({ title: r.title ?? r.url, url: r.url, cited: false }));
-
-  const seen = new Set<string>();
-  const sources = [...cited, ...read]
-    .filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)))
-    .slice(0, 10);
-
-  const usedWeb = blocks.some((b) => b.type === "server_tool_use" && b.name === "web_search");
-  return { text, sources, usedWeb, usage: data.usage, cost, stop: data.stop_reason as string, kinds: blocks.map((b) => b.type).join(",") };
-}
-
-// Same as callClaude, but streams: onText gets each new piece of the answer as it's written,
+// Calls Claude (paid) and streams: onText gets each new piece of the answer as it's written,
 // onStatus gets short progress notes ("Searching the web…").
 async function streamClaude(
   apiKey: string,
@@ -423,19 +355,32 @@ function userContent(message: string, attachments: AskBody["attachments"]) {
 // deno-lint-ignore no-explicit-any
 async function learnFrom(apiKey: string, db: any, userId: string, message: string, known: Memory[]) {
   if (message.trim().length < 25) return;
+  const LEARN_SYSTEM = `You maintain a person's memory for their personal AI. From the person's message, pull out only DURABLE facts they stated about themselves: who they are, people in their life, goals, projects, preferences, how they like to be talked to, what matters to them. Not passing moods, not questions, not facts about the world, not guesses. Never save passwords, card/bank/ID numbers, or anything about self-harm. Skip anything already known. Write each fact in third person, short. Reply with ONLY JSON: {"facts":[{"category":"personal|communication|emotional|values|build","content":"..."}]} (empty list if none, at most 3).`;
+  const LEARN_USER = `ALREADY KNOWN:\n${known.map((k) => "- " + k.content).join("\n").slice(0, 6000)}\n\nTHEIR MESSAGE:\n${message.slice(0, 4000)}`;
+  let text = "";
+  if (freeAvailable()) text = await freeComplete(LEARN_SYSTEM, LEARN_USER);
+  else if (apiKey) text = await learnWithClaude(apiKey, LEARN_SYSTEM, LEARN_USER);
+  await saveFacts(db, userId, text);
+}
+
+async function learnWithClaude(apiKey: string, system: string, user: string) {
   const res = await fetch(ANTHROPIC_URL, {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
       model: MODELS.haiku.id,
       max_tokens: 600,
-      system: `You maintain a person's memory for their personal AI. From the person's message, pull out only DURABLE facts they stated about themselves: who they are, people in their life, goals, projects, preferences, how they like to be talked to, what matters to them. Not passing moods, not questions, not facts about the world, not guesses. Never save passwords, card/bank/ID numbers, or anything about self-harm. Skip anything already known. Write each fact in third person, short. Reply with ONLY JSON: {"facts":[{"category":"personal|communication|emotional|values|build","content":"..."}]} (empty list if none, at most 3).`,
-      messages: [{ role: "user", content: `ALREADY KNOWN:\n${known.map((k) => "- " + k.content).join("\n").slice(0, 6000)}\n\nTHEIR MESSAGE:\n${message.slice(0, 4000)}` }],
+      system,
+      messages: [{ role: "user", content: user }],
     }),
   });
-  if (!res.ok) return;
+  if (!res.ok) return "";
   const data = await res.json();
-  const text = (data.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
+  return (data.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
+}
+
+// deno-lint-ignore no-explicit-any
+async function saveFacts(db: any, userId: string, text: string) {
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) return;
   let facts: { category: string; content: string }[] = [];
@@ -458,6 +403,7 @@ VOICE MODE: This answer will be spoken out loud, in a live back-and-forth conver
 function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/Anthropic 401|invalid x-api-key|authentication_error/i.test(m)) return "Authentic's AI connection is down right now. It's being fixed, please try again soon.";
+  if (/^free-limit|no engine|No free AI engine/i.test(m)) return "Authentic is very busy right now. Try again in a few minutes.";
   if (/credit balance|billing/i.test(m)) return "Authentic is temporarily out of AI capacity. Please try again soon.";
   if (/Anthropic 429|rate_limit|overloaded|Anthropic 529/i.test(m)) return "Lots of people are asking right now. Try again in a moment.";
   return "Something went wrong getting your answer. Please try again.";
@@ -470,8 +416,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   try {
-    const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-    if (!apiKey) return json({ error: friendly("Anthropic 401: key not set") }, 200);
+    const apiKey = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+    if (!apiKey && !freeAvailable()) return json({ error: friendly("no engine") }, 200);
 
     // Signed-in user; their token is passed through so RLS limits them to their own rows.
     const supabase = createClient(
@@ -501,15 +447,21 @@ Deno.serve(async (req) => {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const plan = await loadPlan(admin, user.id);
     const rules = TIERS[plan.tier];
-    if (plan.spent >= rules.monthlyUsd) {
+
+    // Which brain answers. Default: the FREE engine (no AI credits, nothing to pay).
+    // Claude (paid credits) only when it's switched on AND this person pays for a plan.
+    const paidPlan = plan.tier === "go" || plan.tier === "plus" || plan.tier === "max";
+    const useClaude = !!apiKey && (!freeAvailable() || (Deno.env.get("AUTHENTIC_USE_CLAUDE") === "1" && paidPlan));
+
+    if (useClaude && plan.spent >= rules.monthlyUsd) {
       // 200 + error so the app shows this message as-is.
-      return json({
-        error: plan.tier === "free"
-          ? "You've used this month's free answers. Plans start at $7.99 in Settings, or it resets on the 1st."
-          : "You've used this month's answers on your plan. Upgrade in Settings, or it resets on the 1st.",
-        limit: true,
-        tier: plan.tier,
-      });
+      return json({ error: "You've used this month's answers on your plan. Upgrade in Settings, or it resets on the 1st.", limit: true, tier: plan.tier });
+    }
+    if (!useClaude && plan.tier !== "owner") {
+      // Free answers are shared by everyone, so each person gets a fair daily share.
+      const dayStart = new Date(Date.now() - 24 * 3600_000).toISOString();
+      const { count } = await admin.from("usage_log").select("id", { count: "exact", head: true }).eq("user_id", user.id).like("model", "free%").gte("created_at", dayStart);
+      if ((count ?? 0) >= FREE_DAILY) return json({ error: "You've used today's free answers. More open up over the next day.", limit: true, tier: plan.tier });
     }
 
     // Ask for a model/depth your plan doesn't include → use the best one it does (no dead ends).
@@ -523,16 +475,66 @@ Deno.serve(async (req) => {
 
     const convo = [...history, { role: "user", content: userContent(body.message, body.attachments) }];
     const searches = body.voice ? Math.min(2, rules.searches) : rules.searches;
-    const system = systemPrompt(name, profile, life, live.text, space, nowText) + (body.voice ? VOICE_RULES : "");
-
-    // ---------- Newer apps: stream the answer, save chat history, learn ----------
+    const voiceRules = body.voice ? VOICE_RULES : "";
+    const system = systemPrompt(name, profile, life, live.text, space, nowText) + voiceRules;
+    // Same prompt without their texts/calendar/contacts (for engines that might keep what's sent).
+    const systemPrivate = systemPrompt(name, profile, life, "", space, nowText) + voiceRules;
     const userId: string = user.id;
     const anthropicKey: string = apiKey;
+
+    // One answer, from whichever brain applies. onText gets the words as they're written.
+    type Answer = { text: string; sources: { title: string; url: string; cited: boolean }[]; usedWeb: boolean; cost: number; model: string };
+    const answer = async (onText: (t: string) => void, onStatus: (s: string) => void): Promise<Answer> => {
+      let sent = "";
+      const out = (t: string) => { sent += t; onText(t); };
+      if (useClaude) {
+        try {
+          let r = await streamClaude(anthropicKey, system, convo, modelKey, effort, searches, out, onStatus);
+          let cost = r.cost;
+          let used: string = modelKey;
+          if (!r.text && !sent) {
+            console.error("empty answer", modelKey, r.stop, r.kinds, "→ retrying");
+            used = rules.models.includes("sonnet") ? "sonnet" : rules.fallback;
+            onStatus("Thinking…");
+            r = await streamClaude(anthropicKey, systemPrivate, convo, used as ModelKey, "high", searches, out, onStatus);
+            cost += r.cost;
+          }
+          if (r.text) return { text: r.text, sources: r.sources, usedWeb: r.usedWeb, cost, model: used };
+        } catch (e) {
+          // Claude out of credit / down: the free engine takes over (unless words were already shown).
+          if (sent || !freeAvailable()) throw e;
+          console.error("claude failed → free engine", e instanceof Error ? e.message.slice(0, 200) : e);
+        }
+        if (sent) return { text: sent.trim(), sources: [], usedWeb: false, cost: 0, model: modelKey };
+      }
+      const f = await streamFree(system, systemPrivate, convo, { voice: !!body.voice, onText: out, onStatus });
+      return { text: f.text, sources: f.sources, usedWeb: f.usedWeb, cost: 0, model: `free:${f.engine}` };
+    };
+    const learn = () => {
+      const job = learnFrom(anthropicKey, supabase, userId, body.message, [...profile, ...life]).catch((e) => console.error("learn", e));
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+    };
+    const replyOf = (r: Answer) => {
+      const spent = plan.spent + r.cost;
+      return {
+        plan: { tier: plan.tier, usedPct: useClaude && Number.isFinite(rules.monthlyUsd) ? Math.min(100, Math.round((spent / rules.monthlyUsd) * 100)) : 0 },
+        answer: r.text,
+        knowledge: { emotionalProfile: profile.length > 0, yourData: relatedCount > 0 || live.used, realSources: r.usedWeb },
+        sources: r.sources,
+        model: r.model,
+        effort,
+      };
+    };
+    const logUsage = (r: { model: string; cost: number }) =>
+      admin.from("usage_log").insert({ user_id: userId, model: r.model, effort, cost_usd: r.cost.toFixed(5) });
+
+    // ---------- Newer apps: stream the answer, save chat history, learn ----------
     if (body.stream) {
       const enc = new TextEncoder();
       const stream = new ReadableStream({
         start(controller) {
-          // Keep the whole job alive even if the app disconnects, so the answer is still saved and billed.
+          // Keep the whole job alive even if the app disconnects, so the answer is still saved.
           const work = run(controller);
           // deno-lint-ignore no-explicit-any
           (globalThis as any).EdgeRuntime?.waitUntil?.(work);
@@ -540,116 +542,59 @@ Deno.serve(async (req) => {
       });
       // deno-lint-ignore no-explicit-any
       async function run(controller: ReadableStreamDefaultController<any>) {
-        const uid = userId;
-        const key = anthropicKey;
-          // If the app closes mid-answer, keep going (so the answer is saved and billed) but stop sending.
-          let gone = false;
-          const send = (o: unknown) => {
-            if (gone) return;
-            try { controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); } catch { gone = true; }
-          };
-          const finish = () => { try { controller.close(); } catch { /* already closed */ } };
-          try {
-            // Chat history: make the conversation if this is its first message, save their message.
-            let convId = typeof body.conversationId === "string" ? body.conversationId : null;
-            if (convId) {
-              // Deleted (or not theirs): start a fresh conversation instead of silently not saving.
-              const { data: had } = await supabase.from("conversations").select("id").eq("id", convId).maybeSingle();
-              if (!had) convId = null;
-            }
-            if (!convId) {
-              const title = body.message.trim().replace(/\s+/g, " ").slice(0, 60) || body.attachments?.[0]?.name || "New chat";
-              const { data: c } = await supabase.from("conversations").insert({ user_id: uid, title }).select("id").single();
-              convId = c?.id ?? null;
-            }
-            send({ t: "meta", conversationId: convId });
-            const atts = (body.attachments ?? []).map((a) => ({ name: a.name, type: a.type, path: a.path ?? null }));
-            if (convId) await supabase.from("messages").insert({ conversation_id: convId, user_id: uid, role: "user", content: body.message, attachments: atts });
+        // If the app closes mid-answer, keep going (so the answer is saved) but stop sending.
+        let gone = false;
+        const send = (o: unknown) => {
+          if (gone) return;
+          try { controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); } catch { gone = true; }
+        };
+        const finish = () => { try { controller.close(); } catch { /* already closed */ } };
+        try {
+          // Chat history: make the conversation if this is its first message, save their message.
+          let convId = typeof body.conversationId === "string" ? body.conversationId : null;
+          if (convId) {
+            // Deleted (or not theirs): start a fresh conversation instead of silently not saving.
+            const { data: had } = await supabase.from("conversations").select("id").eq("id", convId).maybeSingle();
+            if (!had) convId = null;
+          }
+          if (!convId) {
+            const title = body.message.trim().replace(/\s+/g, " ").slice(0, 60) || body.attachments?.[0]?.name || "New chat";
+            const { data: c } = await supabase.from("conversations").insert({ user_id: userId, title }).select("id").single();
+            convId = c?.id ?? null;
+          }
+          send({ t: "meta", conversationId: convId });
+          const atts = (body.attachments ?? []).map((a) => ({ name: a.name, type: a.type, path: a.path ?? null }));
+          if (convId) await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "user", content: body.message, attachments: atts });
 
-            let usedModel: ModelKey = modelKey;
-            let sent = "";
-            let r = await streamClaude(key, system, convo, modelKey, effort, searches,
-              (t) => { sent += t; send({ t: "delta", text: t }); }, (st) => send({ t: "status", text: st }));
-            let cost = r.cost;
-            if (!r.text && !sent) {
-              console.error("empty answer (stream)", modelKey, r.stop, r.kinds, "→ retrying");
-              usedModel = rules.models.includes("sonnet") ? "sonnet" : rules.fallback;
-              send({ t: "status", text: "Thinking…" });
-              r = await streamClaude(key, systemPrompt(name, profile, life, "", space, nowText) + (body.voice ? VOICE_RULES : ""), convo, usedModel, "high", searches,
-                (t) => { sent += t; send({ t: "delta", text: t }); }, (st) => send({ t: "status", text: st }));
-              cost += r.cost;
-            }
-            await admin.from("usage_log").insert({ user_id: uid, model: usedModel, effort, cost_usd: cost.toFixed(5) });
-            if (!r.text) {
-              send({ t: "error", error: "I couldn't answer that one. Try rewording it, or start a new chat with ✎." });
-              finish();
-              return;
-            }
-            const spent = plan.spent + cost;
-            const reply = {
-              plan: { tier: plan.tier, usedPct: Number.isFinite(rules.monthlyUsd) ? Math.min(100, Math.round((spent / rules.monthlyUsd) * 100)) : 0 },
-              answer: r.text,
-              knowledge: { emotionalProfile: profile.length > 0, yourData: relatedCount > 0 || live.used, realSources: r.usedWeb },
-              sources: r.sources,
-              model: usedModel,
-              effort,
-            };
+          const r = await answer((t) => send({ t: "delta", text: t }), (st) => send({ t: "status", text: st }));
+          await logUsage(r);
+          if (!r.text) {
+            send({ t: "error", error: "I couldn't answer that one. Try rewording it, or start a new chat with ✎." });
+          } else {
+            const reply = replyOf(r);
             if (convId) {
-              await supabase.from("messages").insert({ conversation_id: convId, user_id: uid, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: usedModel, effort } });
+              await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: r.model, effort } });
               await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
             }
             send({ t: "done", reply });
-          } catch (e) {
-            console.error(e);
-            send({ t: "error", error: friendly(e) });
           }
-          finish();
-          // Learn from what they said, after the answer is already on their screen.
-          // deno-lint-ignore no-explicit-any
-          const job = learnFrom(key, supabase, uid, body.message, [...profile, ...life]).catch((e) => console.error("learn", e));
-          // deno-lint-ignore no-explicit-any
-          (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+        } catch (e) {
+          console.error(e);
+          send({ t: "error", error: friendly(e) });
+        }
+        finish();
+        // Learn from what they said, after the answer is already on their screen.
+        learn();
       }
       return new Response(stream, { headers: { ...CORS, "content-type": "application/x-ndjson", "cache-control": "no-cache" } });
     }
 
-    let usedModel: ModelKey = modelKey;
-    let result = await callClaude(apiKey, system, convo, modelKey, effort, searches);
-    let cost = result.cost;
-    // If the model's safety filter stops an ordinary answer (often set off by private background data),
-    // answer again without the synced texts/calendar, using Sonnet.
-    if (!result.text) {
-      console.error("empty answer", modelKey, result.stop, result.kinds, "→ retrying");
-      usedModel = rules.models.includes("sonnet") ? "sonnet" : rules.fallback;
-      result = await callClaude(apiKey, systemPrompt(name, profile, life, "", space, nowText) + (body.voice ? VOICE_RULES : ""), convo, usedModel, "high", searches);
-      cost += result.cost;
-    }
-
-    await admin.from("usage_log").insert({ user_id: user.id, model: usedModel, effort, cost_usd: cost.toFixed(5) });
-    const spent = plan.spent + cost;
-    if (!result.text) {
-      console.error("empty answer after retry", usedModel, result.stop, result.kinds);
-      return json({ error: "I couldn't answer that one. Try rewording it, or start a new chat with ✎." });
-    }
-
-    return json({
-      plan: {
-        tier: plan.tier,
-        usedPct: Number.isFinite(rules.monthlyUsd) ? Math.min(100, Math.round((spent / rules.monthlyUsd) * 100)) : 0,
-        // Set when their pick wasn't in their plan, so the app can say "Plus unlocks Opus".
-        requested: !body.voice && (modelKey !== wantModel || effort !== wantEffort) ? { model: wantModel, effort: wantEffort } : undefined,
-      },
-      answer: result.text,
-      knowledge: {
-        emotionalProfile: profile.length > 0,
-        yourData: relatedCount > 0 || live.used,
-        realSources: result.usedWeb,
-      },
-      sources: result.sources,
-      model: usedModel,
-      effort,
-      usage: result.usage,
-    });
+    // ---------- Older app builds: one JSON answer ----------
+    const r = await answer(() => {}, () => {});
+    await logUsage(r);
+    if (!r.text) return json({ error: "I couldn't answer that one. Try rewording it, or start a new chat with ✎." });
+    learn();
+    return json(replyOf(r));
   } catch (e) {
     console.error(e);
     // 200 so the app can show the message itself instead of a generic "non-2xx" error.

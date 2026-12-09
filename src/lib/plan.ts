@@ -6,21 +6,24 @@ import { DEMO, supabase } from './supabase';
 export type Tier = 'free' | 'go' | 'plus' | 'max' | 'owner';
 
 export const PLAN_INFO: Record<Tier, { name: string; price?: string; perks: string }> = {
-  free: { name: 'Free', perks: 'Haiku + Sonnet · web sources · knows you · a monthly allowance' },
+  free: { name: 'Free', perks: 'Knows you · web sources · photos & files · voice · a fair daily share' },
   go: { name: 'Authentic Go', price: process.env.EXPO_PUBLIC_GO_PRICE || '$7.99/month', perks: 'Sonnet as your default · Deeper thinking · more answers' },
   plus: { name: 'Authentic Plus', price: process.env.EXPO_PUBLIC_PLUS_PRICE || '$19.99/month', perks: 'Opus · Deeper thinking · about 7× Free' },
   max: { name: 'Authentic Max', price: process.env.EXPO_PUBLIC_MAX_PRICE || '$99.99/month', perks: 'Every model incl. Fable · Max thinking · about 35× Free' },
   owner: { name: 'Owner', perks: 'Everything, unlimited' },
 };
 
-// Stripe Payment Links (set in .env / EAS env). Buttons hide until they're set.
+// Paid plans are off for now: Authentic runs on the free engine, and in-app subscriptions on iPhone
+// must go through Apple. Upgrade buttons stay hidden until EXPO_PUBLIC_SELL_PLANS=1.
+const SELL = process.env.EXPO_PUBLIC_SELL_PLANS === '1';
 const LINKS = {
-  go: process.env.EXPO_PUBLIC_GO_URL || 'https://buy.stripe.com/9B6bJ39Yc7c9fQnfDx1kA00',
-  plus: process.env.EXPO_PUBLIC_PLUS_URL || 'https://buy.stripe.com/aFa9AV9Yc7c95bJ2QL1kA01',
-  max: process.env.EXPO_PUBLIC_MAX_URL || 'https://buy.stripe.com/00w4gBfiwbspfQnfDx1kA02',
+  go: SELL ? process.env.EXPO_PUBLIC_GO_URL || 'https://buy.stripe.com/9B6bJ39Yc7c9fQnfDx1kA00' : undefined,
+  plus: SELL ? process.env.EXPO_PUBLIC_PLUS_URL || 'https://buy.stripe.com/aFa9AV9Yc7c95bJ2QL1kA01' : undefined,
+  max: SELL ? process.env.EXPO_PUBLIC_MAX_URL || 'https://buy.stripe.com/00w4gBfiwbspfQnfDx1kA02' : undefined,
   manage: process.env.EXPO_PUBLIC_MANAGE_URL, // Stripe customer portal login link
 };
 
+export const sellingPlans = SELL;
 export const canUpgrade = (t: 'go' | 'plus' | 'max') => !!LINKS[t];
 export const canManage = () => !!LINKS.manage;
 

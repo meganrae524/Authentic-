@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { canManage, canUpgrade, loadPlan, manage, PLAN_INFO, upgrade, type Tier } from '@/lib/plan';
+import { canManage, canUpgrade, loadPlan, manage, PLAN_INFO, sellingPlans, upgrade, type Tier } from '@/lib/plan';
 import type { Theme } from '@/lib/theme';
 
 const ALLOWANCE_USD: Record<Tier, number> = { free: 1.5, go: 3.5, plus: 10, max: 55, owner: Infinity };
@@ -26,7 +26,7 @@ export function PlanCard({ theme }: { theme: Theme }) {
       <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>{info.name}</Text>
       <Text style={{ color: theme.soft, fontSize: 14 }}>{info.perks}</Text>
 
-      {Number.isFinite(cap) && (
+      {sellingPlans && Number.isFinite(cap) && (
         <View style={{ gap: 6 }}>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.raised, overflow: 'hidden' }}>
             <View style={{ width: `${pct}%`, height: 6, backgroundColor: theme.accent }} />

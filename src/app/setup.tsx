@@ -182,7 +182,7 @@ export default function Setup() {
           )}
 
           {step === 8 && (
-            <Page theme={theme} title="You're set" body="Authentic is free to start. Want more answers or the deepest models? See Settings → Your plan.">
+            <Page theme={theme} title="You're set" body="Authentic is free. Ask anything, any time, and it keeps getting to know you.">
               <Bullet theme={theme} text="Try: “Here's what's on my mind…” or tap Talk and just start talking." />
               <Bullet theme={theme} text="See this guide again anytime: Settings → Setup guide." />
             </Page>
