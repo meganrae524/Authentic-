@@ -353,20 +353,25 @@ Deno.serve(async (req) => {
       : rules.models.includes(wantModel) ? wantModel : rules.fallback;
     const effort: Effort = body.voice ? "high" : rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
 
-    const result = await callClaude(
-      apiKey,
-      systemPrompt(name, profile, life, live.text, space, nowText) + (body.voice ? VOICE_RULES : ""),
-      [...history, { role: "user", content: body.message }],
-      modelKey,
-      effort,
-      body.voice ? Math.min(2, rules.searches) : rules.searches,
-    );
-
-    await admin.from("usage_log").insert({ user_id: user.id, model: modelKey, effort, cost_usd: result.cost.toFixed(5) });
-    const spent = plan.spent + result.cost;
+    const convo = [...history, { role: "user", content: body.message }];
+    const searches = body.voice ? Math.min(2, rules.searches) : rules.searches;
+    let usedModel: ModelKey = modelKey;
+    let result = await callClaude(apiKey, systemPrompt(name, profile, life, live.text, space, nowText) + (body.voice ? VOICE_RULES : ""), convo, modelKey, effort, searches);
+    let cost = result.cost;
+    // If the model's safety filter stops an ordinary answer (often set off by private background data),
+    // answer again without the synced texts/calendar, using Sonnet.
     if (!result.text) {
-      console.error("empty answer", modelKey, result.stop, result.kinds);
-      return json({ error: "I didn't get a full answer that time. Please ask again (or try Sonnet in the model picker)." });
+      console.error("empty answer", modelKey, result.stop, result.kinds, "→ retrying");
+      usedModel = rules.models.includes("sonnet") ? "sonnet" : rules.fallback;
+      result = await callClaude(apiKey, systemPrompt(name, profile, life, "", space, nowText) + (body.voice ? VOICE_RULES : ""), convo, usedModel, "high", searches);
+      cost += result.cost;
+    }
+
+    await admin.from("usage_log").insert({ user_id: user.id, model: usedModel, effort, cost_usd: cost.toFixed(5) });
+    const spent = plan.spent + cost;
+    if (!result.text) {
+      console.error("empty answer after retry", usedModel, result.stop, result.kinds);
+      return json({ error: "I couldn't answer that one. Try rewording it, or start a new chat with ✎." });
     }
 
     return json({
@@ -383,7 +388,7 @@ Deno.serve(async (req) => {
         realSources: result.usedWeb,
       },
       sources: result.sources,
-      model: modelKey,
+      model: usedModel,
       effort,
       usage: result.usage,
     });

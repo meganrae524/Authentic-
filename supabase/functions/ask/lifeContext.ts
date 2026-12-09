@@ -78,7 +78,10 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
     msgFilter.length
       ? db.from("imessages").select("chat, contact_name, handle, is_from_me, body, sent_at").gte("sent_at", since).or(msgFilter.join(",")).order("sent_at", { ascending: false }).limit(30)
       : Promise.resolve({ data: [] }),
-    db.from("imessages").select("chat, contact_name, handle, is_from_me, body, sent_at").order("sent_at", { ascending: false }).limit(12),
+    // Latest texts only when the question is about texts or people; otherwise they're noise (and cost).
+    /\b(text|texts|texted|message|messages|imessage|said|reply|replied|respond|conversation|chat)\b/i.test(question) || names.length
+      ? db.from("imessages").select("chat, contact_name, handle, is_from_me, body, sent_at").order("sent_at", { ascending: false }).limit(12)
+      : Promise.resolve({ data: [] }),
   ]);
   const msgs = [...(related ?? []), ...(latest ?? [])];
   if (msgs.length) {
