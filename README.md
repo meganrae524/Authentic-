@@ -79,6 +79,7 @@ Every other assistant starts from zero every time you open it. Your calendar is 
 | **Every device you own** | Sign in on your iPhone, iPad and Mac. Each one adds its own iCloud, and it all merges into a single picture of you. Several iCloud accounts? Same thing. |
 | **Today board** | Calendar, reminders, tasks and goals in one calm list, split into the **Spaces** of your life: Mind, Relationships, Work, Health, Money, Growth, Personal. |
 | **Investing** | Your goals, holdings and watchlist, so money questions are about *your* money. |
+| **Personality & astrology** | Your Enneagram, Myers-Briggs, Big Five, HIGH5, love language, attachment style, Co-Star or birth chart. Add them once and every answer is shaped by them. |
 | **Your memory** | Everything it has learned about you, visible in the **You** tab. Edit it or delete it anytime. |
 
 And it uses all of it **intelligently, not blindly.** For each question it pulls only what's relevant: the people you named, the texts about that topic, this week's calendar, the goals that matter here. It never dumps your life into every answer. That's why it's fast, and why the answers feel like they came from someone who's been paying attention.
@@ -183,6 +184,26 @@ Life isn't one topic, so Authentic isn't one conversation. The **Spaces** are Mi
 
 </details>
 
+<details open>
+<summary><b>Your personality tests, your chart, your type: it uses all of it</b></summary>
+
+You've probably already spent hours learning who you are: Enneagram, Myers-Briggs / 16Personalities, Big Five, HIGH5 or CliftonStrengths, love languages, attachment style, EQ tests, your Co-Star or full birth chart. Every other AI forgets all of it the moment you close the chat. **Authentic makes it part of you, permanently.**
+
+- **How to add them today:** type or paste your results in chat, share a screenshot of them, or add them yourself in the **You** tab.
+- **Where they go:** into your always-on profile, the part Authentic loads before *every* answer, alongside how you like to be talked to, what helps when you're stressed and what you value. Astrology has its own slot in that profile.
+- **What changes:** not just what it knows, but *how it talks to you.*
+  - An Enneagram 4 gets its feelings named before the plan.
+  - A Type 5 gets the reasoning and the data, with room to think.
+  - Someone low in Big Five neuroticism gets the blunt version. Someone high in it gets steadiness first.
+  - A HIGH5 "Problem Solver" gets options, not sympathy.
+  - Your chart adds another lens when you want it: timing, compatibility, how you and someone else might clash or click.
+- **It combines them.** Your type, your chart, your strengths and what it has learned from talking to you all stack into one picture. No single test defines you; together they get close.
+- **You stay in charge.** Every result is visible in the You tab. Change it, retake a test, delete it.
+
+**Coming next:** the tests built right into the app (take the Enneagram, Big Five and more inside Authentic), a Co-Star-style daily read tied to your real calendar, and compatibility between you and the people in your contacts.
+
+</details>
+
 ### Three examples
 
 *These are illustrative of how the pieces combine.*
@@ -198,7 +219,7 @@ Life isn't one topic, so Authentic isn't one conversation. The **Spaces** are Mi
 
 ### Coming next: more of you
 
-Email and Gmail, Notes, Photos, Health and sleep, files in iCloud Drive, other AI apps' memories (import everything ChatGPT or Claude knows about you), personality tests, and more. The goal is simple: **one account that holds everything about your life, and one AI that knows all of it.**
+Email and Gmail, Notes, Photos, Health and sleep, files in iCloud Drive, other AI apps' memories (import everything ChatGPT or Claude knows about you), built-in personality tests and daily astrology, and more. The goal is simple: **one account that holds everything about your life, and one AI that knows all of it.**
 
 ## Where it's going: your AI twin
 
@@ -210,7 +231,7 @@ Authentic grows with you in stages:
 4. **Acts for you.** Handles the routine things, with your approval first and on its own once you trust it.
 5. **Has your back.** It protects your energy: it holds the small stuff on hard days and brings you only what matters.
 
-Coming next: personality tests built in (Enneagram, Big Five and more) to deepen what it learns, astrology profiles, bringing over your memories from other AI apps, email, and a twin for everyone you build it for.
+Coming next: personality tests and astrology built right into the app (you can already add your results today), bringing over your memories from other AI apps, email, and a twin for everyone you build it for.
 
 ## Why I built it
 
