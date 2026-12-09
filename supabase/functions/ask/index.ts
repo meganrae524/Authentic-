@@ -16,6 +16,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
 import { freeAvailable, freeComplete, loadFreeKeys, streamFree } from "./free.ts";
+import { extractText, getDocumentProxy } from "npm:unpdf@3";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 // Model picker (like Claude's). The app sends a key; only these are allowed.
@@ -335,7 +336,20 @@ const MAX_ATTACH_B64 = 28_000_000; // all attachments together (the AI takes ~32
 function tooBig(attachments: AskBody["attachments"]) {
   return (attachments ?? []).reduce((n, a) => n + (typeof a?.data === "string" ? a.data.length : 0), 0) > MAX_ATTACH_B64;
 }
-function userContent(message: string, attachments: AskBody["attachments"]) {
+// Pull the text out of a PDF on our own server, so any engine can read it (free, and private:
+// medical records and documents don't have to go to a vision model).
+async function pdfText(b64: string): Promise<string> {
+  try {
+    const pdf = await getDocumentProxy(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    const { text } = await extractText(pdf, { mergePages: true });
+    return (Array.isArray(text) ? text.join("\n") : text).trim();
+  } catch (e) {
+    console.error("pdf text", e instanceof Error ? e.message : e);
+    return "";
+  }
+}
+
+async function userContent(message: string, attachments: AskBody["attachments"]) {
   const files = (attachments ?? []).filter((a) => a && typeof a.data === "string" && a.data.length > 0).slice(0, 6);
   if (!files.length) return message;
   // deno-lint-ignore no-explicit-any
@@ -344,13 +358,18 @@ function userContent(message: string, attachments: AskBody["attachments"]) {
   for (const f of files) {
     const type = (f.type || "").toLowerCase();
     if (/^image\/(jpeg|png|gif|webp)$/.test(type)) parts.push({ type: "image", source: { type: "base64", media_type: type, data: f.data } });
-    else if (type === "application/pdf") parts.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name });
-    else if (type.startsWith("text/") || /\.(txt|md|csv|json)$/i.test(f.name)) {
+    else if (type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+      const text = await pdfText(f.data!);
+      // Readable text → send the text (any engine can use it). Scanned/image-only PDF → send the file itself.
+      if (text.length > 40) extra += `\n\n--- ${f.name} (PDF) ---\n` + text.slice(0, 80000);
+      else parts.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name });
+    } else if (type.startsWith("text/") || /\.(txt|md|csv|json)$/i.test(f.name)) {
       try { extra += `\n\n--- ${f.name} ---\n` + new TextDecoder().decode(Uint8Array.from(atob(f.data!), (c) => c.charCodeAt(0))).slice(0, 60000); } catch { /* skip */ }
     }
   }
   parts.push({ type: "text", text: (message || "Look at what I attached.") + extra });
-  return parts;
+  // Only text came out of the files: send plain text so the fast private engine answers.
+  return parts.length === 1 ? parts[0].text : parts;
 }
 
 // Learning: after a reply, save durable things the person said about themselves (so it gets to know them).
@@ -479,7 +498,7 @@ Deno.serve(async (req) => {
     // The free engine offers every depth to everyone; paid Claude depth follows the plan.
     const effort: Effort = body.voice ? "high" : !useClaude ? wantEffort : rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
 
-    const convo = [...history, { role: "user", content: userContent(body.message, body.attachments) }];
+    const convo = [...history, { role: "user", content: await userContent(body.message, body.attachments) }];
     const searches = body.voice ? Math.min(2, rules.searches) : rules.searches;
     const voiceRules = body.voice ? VOICE_RULES : "";
     const system = systemPrompt(name, profile, life, live.text, space, nowText) + voiceRules;

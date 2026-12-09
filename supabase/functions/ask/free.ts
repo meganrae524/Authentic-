@@ -184,7 +184,7 @@ export async function streamFree(
 
   // Engines without live web access must not pretend they searched.
   const NO_WEB = "\n\nFOR THIS ANSWER: you do not have live web access. Don't claim you searched or make up links. For facts that change (prices, news, who holds a role), say what you know and that they should double-check it.";
-  const NO_PDF = "\n\nIf they attached a PDF, you can't open PDFs right now: say so in one line and ask them to paste the part they want help with.";
+  const NO_PDF = "\n\nIf they attached a scanned PDF (a picture of pages, no text inside), you can't read that one right now: say so in one line and ask for a photo of the page or the text pasted in.";
   const depth: Depth = opts.voice ? "high" : opts.depth ?? "high";
   const deep = DEPTH[depth].note;
   let emitted = false;
