@@ -12,10 +12,13 @@ export function Composer(props: {
   effort: Effort;
   onPick: (m: ModelKey, e: Effort) => void;
   onSend: (text: string) => void;
+  /** Opens voice mode (shown when the box is empty, like ChatGPT). */
+  onVoice?: () => void;
 }) {
   const { theme } = useTheme();
   const [text, setText] = useState('');
   const canSend = text.trim().length > 0 && !props.busy;
+  const showVoice = !!props.onVoice && !props.busy && text.trim().length === 0;
 
   const send = () => {
     if (!canSend) return;
@@ -46,6 +49,17 @@ export function Composer(props: {
         <View style={{ marginLeft: -10 }}>
           <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} />
         </View>
+        {showVoice ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Talk to Authentic"
+            onPress={() => { Haptics.selectionAsync().catch(() => {}); props.onVoice?.(); }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentRing }}
+          >
+            <Text style={{ color: theme.onAccent, fontSize: 15, fontWeight: '700' }}>{'❘❙❘'}</Text>
+            <Text style={{ color: theme.onAccent, fontSize: 14, fontWeight: '600' }}>Talk</Text>
+          </Pressable>
+        ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send"
@@ -62,6 +76,7 @@ export function Composer(props: {
             <Text style={{ color: canSend ? theme.onAccent : theme.muted, fontSize: 18, fontWeight: '700', marginTop: -2 }}>↑</Text>
           )}
         </Pressable>
+        )}
       </View>
     </View>
   );

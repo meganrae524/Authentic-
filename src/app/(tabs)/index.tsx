@@ -6,11 +6,13 @@ import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useLocalSearchParams } from 'expo-router';
 import { askAuthentic, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { loadPick } from '@/lib/pickStore';
+import { prefs } from '@/lib/localPrefs';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { useSpace } from '@/lib/spaceContext';
 import { SPACES } from '@/lib/spaces';
 import { Composer } from '@/components/Composer';
+import { VoiceMode } from '@/components/VoiceMode';
 import { MessageView, type Message } from '@/components/MessageView';
 import { Wordmark } from '@/components/Wordmark';
 import { display } from '@/lib/type';
@@ -39,23 +41,39 @@ export default function Chat() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const lastAsked = useRef<string | null>(null);
 
-  const send = async (text: string) => {
-    const history: ChatTurn[] = messages
+  const [voiceOn, setVoiceOn] = useState(false);
+  // Always the latest messages, so voice mode's back-and-forth keeps the whole conversation.
+  const messagesRef = useRef<Message[]>([]);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+
+  // Returns the answer text (voice mode reads it out loud), or null if it failed.
+  const send = async (text: string, voice = false): Promise<string | null> => {
+    const history: ChatTurn[] = messagesRef.current
       .filter((m) => !(m.role === 'assistant' && m.error))
       .map((m) => ({ role: m.role, content: m.content }));
     const userMsg: Message = { id: newId('u'), role: 'user', content: text };
     setMessages((prev) => [...prev, userMsg]);
     setBusy(true);
     try {
-      const reply = await askAuthentic(text, history, { model, effort, space });
+      const reply = await askAuthentic(text, history, { model, effort, space, voice });
       setMessages((prev) => [...prev, { id: newId('a'), role: 'assistant', content: reply.answer, reply }]);
+      return reply.answer;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setMessages((prev) => [...prev, { id: newId('e'), role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true }]);
+      return null;
     } finally {
       setBusy(false);
     }
   };
+
+  // First time on this device: open the step-by-step setup guide.
+  useEffect(() => {
+    if (!prefs.setupDone()) {
+      const t = setTimeout(() => router.push('/setup'), 400);
+      return () => clearTimeout(t);
+    }
+  }, []);
 
   // Opened from Invest (or elsewhere) with a question: send it once.
   useEffect(() => {
@@ -89,7 +107,7 @@ export default function Chat() {
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
                 {SUGGESTIONS.map((s) => (
-                  <Pressable key={s.title} onPress={() => send(s.send)}
+                  <Pressable key={s.title} onPress={() => { send(s.send); }}
                     style={({ pressed }) => ({
                       flexBasis: '47%', flexGrow: 1, maxWidth: 340,
                       borderWidth: 1, borderColor: theme.border, backgroundColor: pressed ? theme.raised : theme.surface,
@@ -120,11 +138,13 @@ export default function Chat() {
               model={model}
               effort={effort}
               onPick={(m, e) => { setModel(m); setEffort(e); }}
-              onSend={send}
+              onSend={(t) => { send(t); }}
+              onVoice={() => setVoiceOn(true)}
             />
           </View>
         </View>
       </KeyboardAvoidingView>
+      <VoiceMode visible={voiceOn} onClose={() => setVoiceOn(false)} onAsk={(t) => send(t, true)} />
     </SafeAreaView>
   );
 }

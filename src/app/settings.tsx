@@ -5,10 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '@/lib/supabase';
-import { buildTheme, GENDER_CHOICES, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
+import { buildTheme, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
 import { connect, permissionStatus, syncNow, type SourceKey } from '@/lib/icloudSync';
 import { prefs } from '@/lib/localPrefs';
-import { canChangeIcon, currentIcon, ICON_CHOICES, setIcon, type IconId } from '@/lib/appIcon';
+import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
 import { PlanCard } from '@/components/PlanCard';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
@@ -20,7 +20,7 @@ const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
 const BRIDGE_GUIDE = 'https://github.com/meganrae524/Authentic-/blob/main/bridge/README.md';
 
 export default function Settings() {
-  const { theme, setTheme, gender, setGender } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [perms, setPerms] = useState<Record<SourceKey, boolean>>({ calendar: false, reminders: false, contacts: false });
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
@@ -95,6 +95,12 @@ export default function Settings() {
         </Pressable>
 
         {/* Plan */}
+        <Pressable accessibilityRole="button" onPress={() => router.push('/setup')}
+          style={({ pressed }) => ({ padding: 16, borderRadius: 16, backgroundColor: pressed ? theme.raised : theme.surface, borderWidth: 1, borderColor: theme.border })}>
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>Setup guide</Text>
+          <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>Step by step: how Authentic works and how to set it up</Text>
+        </Pressable>
+
         <Label theme={theme}>Your plan</Label>
         <PlanCard theme={theme} />
 
@@ -148,39 +154,13 @@ export default function Settings() {
           </View>
         </Card>
 
-        {/* Style: women vs men sets the starting look; everything below stays open to everyone */}
-        <Label theme={theme}>Style</Label>
-        <Card theme={theme}>
-          <View style={{ flexDirection: 'row', gap: 8, backgroundColor: theme.raised, borderRadius: 12, padding: 4 }}>
-            {GENDER_CHOICES.map((g) => {
-              const on = g.id === gender;
-              return (
-                <Pressable key={g.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={g.label}
-                  onPress={() => {
-                    if (on) return;
-                    Haptics.selectionAsync().catch(() => {});
-                    setGender(g.id);
-                    if (g.theme === 'amber') setIconState('amber');
-                    else if (icon === 'amber') setIconState('default');
-                  }}
-                  style={{ flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: 'center', backgroundColor: on ? theme.accent : 'transparent', borderWidth: on ? 1 : 0, borderColor: theme.accentRing }}>
-                  <Text style={{ color: on ? theme.onAccent : theme.soft, fontWeight: '600', fontSize: 15 }}>{g.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 8 }}>
-            Sets your starting theme and icon. Every theme and icon below is still yours to pick, for women and men.
-          </Text>
-        </Card>
-
         {/* App icon (needs the real app; hidden in Expo Go) */}
         {canChangeIcon ? (
           <>
             <Label theme={theme}>App icon</Label>
             <Card theme={theme}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                {ICON_CHOICES.map((c) => {
+                {ICON_PICKER.map((c) => {
                   const on = c.id === icon;
                   return (
                     <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={c.label}

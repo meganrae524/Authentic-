@@ -1,10 +1,8 @@
 // Authentic themes: same app for everyone, 3 choices.
-//   classic = olive + baby pink   (starting look for women / anyone with no style set)
-//   pick    = your still-to-decide combo (change PICK below)
-//   amber   = olive + amber orange (starting look for men)
-// Women vs men only sets the STARTING look. Every theme and every icon stays open to
-// everyone, and a person's own choices win. Choices are saved to their profile and
-// follow them to every device.
+//   espresso = espresso brown + champagne gold (the automatic look for everyone)
+//   classic  = olive + baby pink (Megan's)
+//   earth    = olive green + warm brown
+// A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
@@ -34,6 +32,7 @@ export const ACCENTS = {
   sand:          { c: '#CDB99A', on: '#2B2216' },
   sage:          { c: '#A9B79A', on: '#1E2618' },
   eucalyptus:    { c: '#8FA89B', on: '#15231C' },
+  latteBrown:    { c: '#B8916B', on: '#21170E' },
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
   blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
@@ -42,14 +41,15 @@ export const ACCENTS = {
 type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
-// ---- Option 2: change these when you decide ----
-const PICK = { base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey, label: 'Espresso + champagne gold' };
-
 export const THEME_CHOICES = [
+  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
-  { id: 'pick', label: PICK.label, base: PICK.base, accent: PICK.accent },
-  { id: 'amber', label: 'Olive + amber orange', base: 'olive' as BaseKey, accent: 'amberOrange' as AccentKey },
+  { id: 'earth', label: 'Olive green + brown', base: 'olive' as BaseKey, accent: 'latteBrown' as AccentKey },
 ] as const;
+
+export const DEFAULT_THEME = 'espresso';
+// Older saved choices that no longer exist land on today's equivalents.
+const RENAMED: Record<string, string> = { pick: 'espresso', amber: 'espresso' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 
@@ -63,8 +63,8 @@ export interface Theme {
   logoLine: string;
 }
 
-// Underline colors from the app icons: nude under pink (31), caramel under amber (35).
-const LOGO_LINE: Record<string, string> = { classic: '#C4A084', pick: '#A8865F', amber: '#B07D52' };
+// Underline under the Authentic logo, per theme.
+const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', earth: '#8C6A4A' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
@@ -80,76 +80,45 @@ export function buildTheme(id: ThemeId): Theme {
   };
 }
 
-// Women vs men: picks the starting theme + icon. Nothing is locked to either.
-export type Gender = 'women' | 'men';
-export const GENDER_CHOICES = [
-  { id: 'women' as Gender, label: 'Women', theme: 'classic' as ThemeId },
-  { id: 'men' as Gender, label: 'Men', theme: 'amber' as ThemeId },
-] as const;
-export const defaultThemeFor = (g: Gender): ThemeId => (g === 'men' ? 'amber' : 'classic');
-
-export function genderOf(user?: User | null): Gender {
-  const g = String(user?.user_metadata?.gender ?? '').toLowerCase();
-  return g === 'men' || g === 'male' || g === 'man' || g === 'm' ? 'men' : 'women';
-}
-
 export function autoTheme(user?: User | null): ThemeId {
-  const chosen = user?.user_metadata?.theme;
+  const saved = String(user?.user_metadata?.theme ?? '');
+  const chosen = RENAMED[saved] ?? saved;
   if (THEME_CHOICES.some((t) => t.id === chosen)) return chosen as ThemeId;
-  return defaultThemeFor(genderOf(user));
+  return DEFAULT_THEME;
 }
 
 const Ctx = createContext<{
   theme: Theme;
   setTheme: (id: ThemeId) => void;
-  gender: Gender;
-  setGender: (g: Gender) => void;
 }>({
-  theme: buildTheme('classic'),
+  theme: buildTheme(DEFAULT_THEME),
   setTheme: () => {},
-  gender: 'women',
-  setGender: () => {},
 });
 
 export function ThemeProvider({ user, children }: { user: User | null; children: ReactNode }) {
   // A choice made on this device wins; otherwise use the profile's saved/automatic theme.
   // Reset the local choice when a different person signs in.
   const [chosen, setChosen] = useState<ThemeId | null>(null);
-  const [gChosen, setGChosen] = useState<Gender | null>(null);
   const [forUser, setForUser] = useState(user?.id);
   if (forUser !== user?.id) {
     setForUser(user?.id);
     setChosen(null);
-    setGChosen(null);
   }
   const id = chosen ?? autoTheme(user);
-  const gender = gChosen ?? genderOf(user);
 
-  // The app icon follows the theme (amber theme → amber icon; leaving amber → pink),
-  // unless the person picked an icon themselves. Then their pick stays.
+  // The orange icon is retired: anyone still on it goes back to the standard icon,
+  // unless they picked an icon themselves.
   useEffect(() => {
-    if (prefs.iconPicked()) return;
-    if (id === 'amber') setIcon('amber');
-    else if (currentIcon() === 'amber') setIcon('default');
-  }, [id]);
+    if (!prefs.iconPicked() && currentIcon() === 'amber') setIcon('default');
+  }, []);
 
   const value = useMemo(() => ({
     theme: buildTheme(id),
-    gender,
     setTheme: (next: ThemeId) => {
       setChosen(next);
       supabase.auth.updateUser({ data: { theme: next } }).catch(() => {});
     },
-    // Switching Women/Men resets to that group's starting look (theme + icon).
-    // They can still change either to anything afterwards.
-    setGender: (g: Gender) => {
-      const t = defaultThemeFor(g);
-      setGChosen(g);
-      setChosen(t);
-      prefs.setIconPicked(false);
-      supabase.auth.updateUser({ data: { gender: g, theme: t } }).catch(() => {});
-    },
-  }), [id, gender]);
+  }), [id]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -31,12 +31,12 @@ export interface AuthenticReply {
 export async function askAuthentic(
   message: string,
   history: ChatTurn[],
-  opts: { model: ModelKey; effort: Effort; space?: string },
+  opts: { model: ModelKey; effort: Effort; space?: string; voice?: boolean },
 ): Promise<AuthenticReply> {
   if (DEMO) return demoReply(opts);
   const { data, error } = await supabase.functions.invoke('ask', {
     body: {
-      message, history, model: opts.model, effort: opts.effort, space: opts.space,
+      message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
   });

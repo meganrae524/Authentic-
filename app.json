@@ -83,6 +83,16 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Authentic uses the microphone so you can talk to it in voice mode.",
+          "speechRecognitionPermission": "Authentic turns what you say into text so it can answer you in voice mode.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
       ]
     ],
     "scheme": "authentic",

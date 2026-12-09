@@ -98,6 +98,7 @@ interface AskBody {
   effort?: Effort;    // "high" | "xhigh" | "max"
   space?: string;     // "all" | "mind" | "relationships" | "work" | "health" | "money" | "growth" | "personal"
   timeZone?: string;  // e.g. "America/New_York"
+  voice?: boolean;    // voice mode: the answer is spoken out loud
 }
 interface Memory { content: string; category: string | null }
 
@@ -279,6 +280,23 @@ async function callClaude(
   return { text, sources, usedWeb, usage: data.usage, cost };
 }
 
+// Voice mode: the answer is read aloud, so it has to sound like talking, not like a document.
+const VOICE_RULES = `
+
+VOICE MODE: This answer will be spoken out loud, in a live back-and-forth conversation.
+- Talk the way a person talks: natural spoken sentences, no markdown, no bullet points, no headings, no tables, no links, no emoji.
+- Keep it short: usually 1 to 4 sentences, unless they asked for detail. Offer to go deeper instead of saying everything.
+- Same honesty and the same read of how this person needs to hear things.`;
+
+// Errors people can understand (the technical detail stays in the logs).
+function friendly(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/Anthropic 401|invalid x-api-key|authentication_error/i.test(m)) return "Authentic's AI connection is down right now. It's being fixed, please try again soon.";
+  if (/credit balance|billing/i.test(m)) return "Authentic is temporarily out of AI capacity. Please try again soon.";
+  if (/Anthropic 429|rate_limit|overloaded|Anthropic 529/i.test(m)) return "Lots of people are asking right now. Try again in a moment.";
+  return "Something went wrong getting your answer. Please try again.";
+}
+
 // ---------- HTTP handler ----------
 
 Deno.serve(async (req) => {
@@ -287,7 +305,7 @@ Deno.serve(async (req) => {
 
   try {
     const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-    if (!apiKey) return json({ error: "ANTHROPIC_API_KEY secret is not set" }, 500);
+    if (!apiKey) return json({ error: friendly("Anthropic 401: key not set") }, 200);
 
     // Signed-in user; their token is passed through so RLS limits them to their own rows.
     const supabase = createClient(
@@ -329,16 +347,19 @@ Deno.serve(async (req) => {
     // Ask for a model/depth your plan doesn't include → use the best one it does (no dead ends).
     const wantModel: ModelKey = body.model && body.model in MODELS ? body.model : DEFAULT_MODEL;
     const wantEffort: Effort = body.effort && EFFORTS.includes(body.effort) ? body.effort : DEFAULT_EFFORT;
-    const modelKey: ModelKey = rules.models.includes(wantModel) ? wantModel : rules.fallback;
-    const effort: Effort = rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
+    // Voice mode needs answers in seconds, so it talks with the fast model (Sonnet) at normal depth.
+    const modelKey: ModelKey = body.voice
+      ? (rules.models.includes("sonnet") ? "sonnet" : rules.fallback)
+      : rules.models.includes(wantModel) ? wantModel : rules.fallback;
+    const effort: Effort = body.voice ? "high" : rules.efforts.includes(wantEffort) ? wantEffort : rules.efforts[rules.efforts.length - 1];
 
     const result = await callClaude(
       apiKey,
-      systemPrompt(name, profile, life, live.text, space, nowText),
+      systemPrompt(name, profile, life, live.text, space, nowText) + (body.voice ? VOICE_RULES : ""),
       [...history, { role: "user", content: body.message }],
       modelKey,
       effort,
-      rules.searches,
+      body.voice ? Math.min(2, rules.searches) : rules.searches,
     );
 
     await admin.from("usage_log").insert({ user_id: user.id, model: modelKey, effort, cost_usd: result.cost.toFixed(5) });
@@ -349,7 +370,7 @@ Deno.serve(async (req) => {
         tier: plan.tier,
         usedPct: Number.isFinite(rules.monthlyUsd) ? Math.min(100, Math.round((spent / rules.monthlyUsd) * 100)) : 0,
         // Set when their pick wasn't in their plan, so the app can say "Plus unlocks Opus".
-        requested: modelKey !== wantModel || effort !== wantEffort ? { model: wantModel, effort: wantEffort } : undefined,
+        requested: !body.voice && (modelKey !== wantModel || effort !== wantEffort) ? { model: wantModel, effort: wantEffort } : undefined,
       },
       answer: result.text,
       knowledge: {
@@ -364,7 +385,8 @@ Deno.serve(async (req) => {
     });
   } catch (e) {
     console.error(e);
-    return json({ error: e instanceof Error ? e.message : String(e) }, 500);
+    // 200 so the app can show the message itself instead of a generic "non-2xx" error.
+    return json({ error: friendly(e) }, 200);
   }
 });
 

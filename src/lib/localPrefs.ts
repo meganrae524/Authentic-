@@ -26,6 +26,10 @@ export const prefs = {
   iconPicked: () => read<boolean>('authentic.iconPicked', false),
   setIconPicked: (on: boolean) => write('authentic.iconPicked', on),
 
+  // True once the person finished or skipped the setup guide on this device.
+  setupDone: () => read<boolean>('authentic.setupDone', false),
+  setSetupDone: (on: boolean) => write('authentic.setupDone', on),
+
   lastSync: () => read<number>('authentic.lastSync', 0),
   setLastSync: (t: number) => write('authentic.lastSync', t),
 

@@ -8,6 +8,9 @@ export const ICON_CHOICES = [
   { id: 'amber', label: 'Amber, caramel line', native: 'Amber', preview: require('../../assets/icon-amber.png') },
 ] as const;
 
+// Icons shown in Settings (the orange one is retired from the picker).
+export const ICON_PICKER = ICON_CHOICES.filter((c) => c.id !== 'amber');
+
 export type IconId = (typeof ICON_CHOICES)[number]['id'];
 
 type IconModule = {
