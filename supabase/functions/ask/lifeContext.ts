@@ -54,7 +54,7 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
       if (seen.has(key)) continue;
       seen.add(key);
       lines.push(`- ${e.kind === "event" ? "📅" : "☐"} ${e.title} — ${e.kind === "event" ? fmt(e.starts_at, tz) : e.starts_at ? `due ${fmt(e.starts_at, tz)}` : "no due date"}${e.location ? ` @ ${e.location}` : ""}${e.calendar ? ` [${e.calendar}]` : ""}`);
-      if (lines.length >= 60) break;
+      if (lines.length >= 35) break;
     }
     sections.push("THEIR CALENDAR (next 7 days) AND OPEN REMINDERS, from all their devices:\n" + lines.join("\n"));
   }
@@ -76,11 +76,11 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
   const since = new Date(now - 60 * day).toISOString();
   const [{ data: related }, { data: latest }] = await Promise.all([
     msgFilter.length
-      ? db.from("imessages").select("chat, contact_name, handle, is_from_me, body, sent_at").gte("sent_at", since).or(msgFilter.join(",")).order("sent_at", { ascending: false }).limit(30)
+      ? db.from("imessages").select("chat, contact_name, handle, is_from_me, body, sent_at").gte("sent_at", since).or(msgFilter.join(",")).order("sent_at", { ascending: false }).limit(16)
       : Promise.resolve({ data: [] }),
     // Latest texts only when the question is about texts or people; otherwise they're noise (and cost).
     /\b(text|texts|texted|message|messages|imessage|said|reply|replied|respond|conversation|chat)\b/i.test(question) || names.length
-      ? db.from("imessages").select("chat, contact_name, handle, is_from_me, body, sent_at").order("sent_at", { ascending: false }).limit(12)
+      ? db.from("imessages").select("chat, contact_name, handle, is_from_me, body, sent_at").order("sent_at", { ascending: false }).limit(8)
       : Promise.resolve({ data: [] }),
   ]);
   const msgs = [...(related ?? []), ...(latest ?? [])];
@@ -92,7 +92,7 @@ export async function loadLifeContext(db: DB, question: string, space: string, t
       .sort((a: Record<string, string>, b: Record<string, string>) => a.sent_at.localeCompare(b.sent_at))
       .map((m: Record<string, unknown>) => {
         const who = m.is_from_me ? "User" : (m.contact_name || m.handle || "Them");
-        return `- ${fmt(m.sent_at as string, tz)} · ${who}${m.chat && m.chat !== m.handle ? ` (in ${m.chat})` : ""}: ${String(m.body).slice(0, 300)}`;
+        return `- ${fmt(m.sent_at as string, tz)} · ${who}${m.chat && m.chat !== m.handle ? ` (in ${m.chat})` : ""}: ${String(m.body).slice(0, 220)}`;
       });
     sections.push("THEIR iMESSAGES (related + most recent):\n" + lines.join("\n"));
   }

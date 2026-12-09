@@ -37,7 +37,19 @@ function textOf(content: unknown): string {
   return "";
 }
 
-class RateLimited extends Error {}
+class RateLimited extends Error {
+  retryAfter?: number;
+  tooLarge?: boolean;
+}
+// Turn a refused request into a RateLimited error that knows why (too big, or wait N seconds).
+async function refusal(label: string, res: Response) {
+  const body = (await res.text()).slice(0, 400);
+  const e = new RateLimited(`${label} ${res.status}: ${body}`);
+  if (res.status === 413 || /Request too large|reduce your message size/i.test(body)) e.tooLarge = true;
+  const m = body.match(/try again in ([\d.]+)s/i);
+  if (m) e.retryAfter = Number(m[1]);
+  return e;
+}
 
 // ---------- Groq (OpenAI-style streaming) ----------
 // Depth: Deep, Deeper or Max. Each one reasons harder and is allowed to go longer.
@@ -74,7 +86,7 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
     }),
   });
   // Any refusal before the answer starts (limit used up, model retired, bad key): try the next engine.
-  if (!res.ok || !res.body) throw new RateLimited(`groq ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok || !res.body) throw await refusal(`groq ${model}`, res);
   let text = "";
   await readSSE(res.body, (data) => {
     if (data === "[DONE]") return;
@@ -97,13 +109,13 @@ async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: 
     body: JSON.stringify({
       model: "openai/gpt-oss-120b",
       tools: [{ type: "browser_search" }],
-      tool_choice: "required",
+      tool_choice: "auto",
       reasoning_effort: "medium",
       max_completion_tokens: DEPTH[depth].tokens,
       messages: [{ role: "system", content: system }, ...messages.slice(-8).map((m) => ({ role: m.role, content: textOf(m.content) }))],
     }),
   });
-  if (!res.ok) throw new RateLimited(`groq web ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw await refusal("groq web", res);
   const d = await res.json();
   const msg = d.choices?.[0]?.message ?? {};
   const text = String(msg.content ?? "").trim();
@@ -205,8 +217,17 @@ export async function streamFree(
   system: string,
   systemPrivate: string,
   messages: AnyMsg[],
-  opts: { voice: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void },
+  opts: {
+    voice: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void;
+    slim?: { system: string; systemPrivate: string; messages: AnyMsg[] };
+  },
 ): Promise<FreeResult> {
+  // Start slim if the full request is clearly bigger than the free tier allows (~4 characters per token).
+  const size = (sys: string, msgs: AnyMsg[]) => sys.length + msgs.reduce((n, m) => n + textOf(m.content).length, 0);
+  let slim = !!opts.slim && size(system, messages) > 22000;
+  const S = () => (slim && opts.slim ? opts.slim.system : system);
+  const SP = () => (slim && opts.slim ? opts.slim.systemPrivate : systemPrivate);
+  const M = () => (slim && opts.slim ? opts.slim.messages : messages);
   const groqKey = KEYS.groq;
   const geminiKey = KEYS.gemini;
   const media = hasMedia(messages);
@@ -226,13 +247,13 @@ export async function streamFree(
   const NO_EYES = media ? "\n\nThey attached a photo or file, but photo and file reading is busy for a moment. Say that in one short line and ask them to send it again in a minute. Don't guess what it shows and don't say you can never see images." : "";
   const groqSteps: Step[] = groqKey ? GROQ_MODELS.map((m) => ({
     name: `groq:${m}`,
-    run: async () => ({ text: await groq(groqKey, m, system + deep + NO_WEB + NO_EYES, messages, opts.voice, emit, depth), sources: [], usedWeb: false }),
+    run: async () => ({ text: await groq(groqKey, m, S() + deep + NO_WEB + NO_EYES, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
   })) : [];
   const geminiSteps: Step[] = geminiKey ? GEMINI_MODELS.map((m) => ({
     name: `gemini:${m}`,
     run: async () => {
       if (web) opts.onStatus("Searching the web…");
-      const r = await gemini(geminiKey, m, systemPrivate + deep + (web ? "" : NO_WEB), messages, web, opts.voice, emit, depth);
+      const r = await gemini(geminiKey, m, SP() + deep + (web ? "" : NO_WEB), M(), web, opts.voice, emit, depth);
       return { ...r, usedWeb: web && r.sources.length > 0 };
     },
   })) : [];
@@ -240,7 +261,7 @@ export async function streamFree(
   // Photos: Groq's photo model as a backup to Gemini.
   const visionSteps: Step[] = groqKey && media ? [{
     name: `groq:${GROQ_VISION}`,
-    run: async () => ({ text: await groq(groqKey, GROQ_VISION, system + deep + NO_WEB + NO_PDF, messages, opts.voice, emit, depth), sources: [], usedWeb: false }),
+    run: async () => ({ text: await groq(groqKey, GROQ_VISION, S() + deep + NO_WEB + NO_PDF, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
   }] : [];
 
   // Live-fact questions without Gemini (or with Gemini busy): Groq's search model.
@@ -248,7 +269,7 @@ export async function streamFree(
     name: "groq:web",
     run: async () => {
       opts.onStatus("Searching the web…");
-      const r = await groqWeb(groqKey, systemPrivate + deep + "\n\nSearch the web for anything current, and name the sources you used.", messages, emit, depth);
+      const r = await groqWeb(groqKey, SP() + deep + "\n\nSearch the web for anything current, and name the sources you used. If the question doesn't need current facts, just answer it.", M(), emit, depth);
       return { ...r, usedWeb: r.sources.length > 0 };
     },
   }] : [];
@@ -256,16 +277,29 @@ export async function streamFree(
   // Photos/PDFs and live-fact questions: Gemini first. Everything else: Groq first.
   const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...geminiSteps, ...webSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
-  for (const step of order) {
-    try {
-      const r = await step.run();
-      if (r.text) return { ...r, engine: step.name };
-    } catch (e) {
-      lastErr = e;
-      console.error("free engine fell through", step.name, e instanceof Error ? e.message : e);
-      // If words were already shown, don't start over on another engine (it would repeat).
-      if (emitted || !(e instanceof RateLimited)) break;
+  let wait = Infinity;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < order.length; i++) {
+      const step = order[i];
+      try {
+        const r = await step.run();
+        if (r.text) return { ...r, engine: step.name };
+      } catch (e) {
+        lastErr = e;
+        console.error("free engine fell through", step.name, slim ? "(slim)" : "", e instanceof Error ? e.message.slice(0, 200) : e);
+        // If words were already shown, don't start over on another engine (it would repeat).
+        if (emitted || !(e instanceof RateLimited)) { pass = 2; break; }
+        // Too big: retry this same engine with the slimmer request.
+        if (e.tooLarge && opts.slim && !slim) { slim = true; i--; continue; }
+        if (e.retryAfter != null) wait = Math.min(wait, e.retryAfter);
+      }
     }
+    // Every engine was busy for a moment: wait (up to 15 s) and try once more.
+    if (pass === 0 && !emitted && wait <= 15) {
+      opts.onStatus("One moment…");
+      await new Promise((r) => setTimeout(r, Math.ceil(wait * 1000) + 300));
+      wait = Infinity;
+    } else break;
   }
   throw lastErr instanceof RateLimited ? new Error("free-limit: " + (lastErr as Error).message) : lastErr;
 }
