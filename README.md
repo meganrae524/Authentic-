@@ -258,6 +258,7 @@ Your life is scattered across a patient portal, a camera roll of screenshots, a 
 **✅ Live now**
 
 - **Add anything:** photos, PDFs and documents, right in chat. Take a photo with the camera, pick from your library, or attach a file (up to 10 MB each).
+- **PDFs are read on Authentic's own server.** The text is pulled out before any AI sees it, so medical records, contracts and reports are answered by the private engine, the one that doesn't train on what you send.
 - **Kept for you:** every file is saved to your private **Files** in the You tab, in your own locked folder only your account can open.
 - **Understood, not just stored:** ask about any of it in plain language. *"Explain my X-ray report like I'm not a doctor."* *"What does this lease say about breaking it early?"* *"Summarize this contract and tell me what I should push back on."*
 - **Health, explained, never diagnosed:** for medical records and symptoms, Authentic explains what the words mean, what's common and what's worth asking about, and gives you the questions to bring to your doctor. It never pretends to be one.
