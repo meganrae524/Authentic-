@@ -106,7 +106,7 @@ export function Composer(props: {
         placeholder={files.length ? 'Ask about this…' : 'Ask Authentic'}
         placeholderTextColor={theme.muted}
         multiline
-        style={{ color: theme.text, fontSize: 16, maxHeight: 160, minHeight: 24, paddingVertical: 4 }}
+        style={[{ color: theme.text, fontSize: 16, maxHeight: 160, minHeight: 24, paddingVertical: 4 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
         selectionColor={theme.accent}
         // Enter sends (Shift+Enter for a new line on a keyboard). iPhone: the return key says Send.
         onSubmitEditing={send}

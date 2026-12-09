@@ -25,8 +25,11 @@ function Inline({ text, color, size = BODY }: { text: string; color: string; siz
       {parts.map((p, i) => {
         if (p.startsWith('***') && p.endsWith('***') && p.length > 6)
           return <Text key={i} style={{ fontWeight: '700', fontStyle: 'italic', color: theme.text }}>{p.slice(3, -3)}</Text>;
-        if ((p.startsWith('**') && p.endsWith('**')) || (p.startsWith('__') && p.endsWith('__')))
-          return <Text key={i} style={{ fontWeight: '700', color: theme.text }}>{p.slice(2, -2)}</Text>;
+        if ((p.startsWith('**') && p.endsWith('**')) || (p.startsWith('__') && p.endsWith('__'))) {
+          // Bold is for a few key words. A whole bolded sentence reads heavy, so it gets a softer emphasis.
+          const inner = p.slice(2, -2);
+          return <Text key={i} style={{ fontWeight: inner.length > 60 ? '500' : '700', color: theme.text }}>{inner}</Text>;
+        }
         if (p.startsWith('~~') && p.endsWith('~~')) return <Text key={i} style={{ textDecorationLine: 'line-through' }}>{p.slice(2, -2)}</Text>;
         if (p.startsWith('`') && p.endsWith('`') && p.length > 2)
           return (
