@@ -11,6 +11,10 @@
       "bundleIdentifier": "com.meganrae.authentic",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Authentic uses the microphone so you can talk to it in voice mode.",
+        "NSSpeechRecognitionUsageDescription": "Authentic turns what you say into text so it can answer you in voice mode."
       }
     },
     "android": {
@@ -97,7 +101,7 @@
         {
           "photosPermission": "Authentic reads the screenshot you pick so it can write your reply the way you would.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Authentic uses the microphone so you can talk to it in voice mode."
         }
       ],
       [
