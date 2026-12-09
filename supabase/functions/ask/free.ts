@@ -104,6 +104,7 @@ async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: 
   const d = await res.json();
   const msg = d.choices?.[0]?.message ?? {};
   const text = String(msg.content ?? "").trim();
+  if (!text) console.error("groq compound empty", JSON.stringify(d).slice(0, 600));
   const sources: Source[] = [];
   for (const t of msg.executed_tools ?? []) {
     for (const r of t?.search_results?.results ?? []) {
