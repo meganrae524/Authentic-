@@ -136,6 +136,14 @@
         "projectId": "7acb9186-9233-4906-af05-a77208457245"
       }
     },
-    "owner": "authentic-app"
+    "owner": "authentic-app",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7acb9186-9233-4906-af05-a77208457245",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

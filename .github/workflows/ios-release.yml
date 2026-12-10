@@ -1,29 +1,84 @@
-# Build Authentic for iPhone/iPad and send it to the App Store — from your phone.
-# GitHub → Actions → "iOS release" → Run workflow.
+# Build Authentic for iPhone/iPad on GitHub's free Mac and send it to TestFlight / the App Store.
+# Free for public repos, and it doesn't use Expo's monthly cloud-build allowance
+# (the build runs here; Expo is only asked for the signing certificates).
 #
-# One-time setup:
-#   1. The very first iOS build must be run once on a Mac (Apple asks for your sign-in code):
-#        npx eas-cli@latest build -p ios --profile production --auto-submit
-#   2. expo.dev → Account settings → Access tokens → Create token
-#      GitHub repo → Settings → Secrets and variables → Actions → New repository secret
-#      Name: EXPO_TOKEN   Value: the token
+# Run it: GitHub → Actions → "iOS release" → Run workflow (works from your phone too).
+#
+# Needs four repository secrets (Settings → Secrets and variables → Actions):
+#   EXPO_TOKEN     an Expo access token (expo.dev → Account settings → Access tokens)
+#   ASC_KEY_P8     the contents of the App Store Connect API key file (AuthKey_XXXX.p8)
+#   ASC_KEY_ID     that key's ID
+#   ASC_ISSUER_ID  the App Store Connect issuer ID
+#
+# Most fixes don't need this at all: JavaScript-only changes ship instantly with
+#   npx eas-cli@latest update --channel production --environment production --message "..."
 name: iOS release
 
 on:
   workflow_dispatch:
+    inputs:
+      submit:
+        description: Send the build to Apple (TestFlight)
+        type: boolean
+        default: true
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
+
+      - run: npm ci
+
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      - run: npm ci
-      - run: eas build --platform ios --profile production --non-interactive --no-wait --auto-submit
+
+      - name: Build the app on this Mac (not Expo's cloud)
+        run: eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/Authentic.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Authentic-ipa
+          path: ${{ runner.temp }}/Authentic.ipa
+          retention-days: 7
+
+      - name: Send to Apple
+        if: ${{ inputs.submit }}
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          node -e '
+            const fs = require("fs");
+            const d = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+            Object.assign(d.submit.production.ios, {
+              ascApiKeyPath: process.env.RUNNER_TEMP + "/AuthKey.p8",
+              ascApiKeyId: process.env.ASC_KEY_ID,
+              ascApiKeyIssuerId: process.env.ASC_ISSUER_ID,
+            });
+            fs.writeFileSync("eas.json", JSON.stringify(d, null, 2));
+          '
+          eas submit --platform ios --profile production --path "$RUNNER_TEMP/Authentic.ipa" --non-interactive --wait
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
