@@ -413,6 +413,15 @@ const FREE_MAIL = /^(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|aol|i
 const DISPOSABLE = /^(mailinator|guerrillamail|10minutemail|tempmail|temp-mail|throwawaymail|yopmail|getnada|sharklasers|trashmail|maildrop|dispostable|fakeinbox|mintemail|mohmal|emailondeck|burnermail|moakt|tempr|tmail|tmpmail|mailnesia|spamgourmet|33mail|anonaddy|simplelogin|duck)\.[a-z.]+$/i;
 const ROLE = /^(info|contact|hello|sales|support|admin|office|team|bookings?|reservations?|service|billing|accounts?|hr|jobs|careers|noreply|no-reply)$/i;
 
+// XposedOrNot answers 404 when an email isn't in any breach, so 404 means "none", not "failed".
+async function breaches(email: string): Promise<unknown> {
+  try {
+    const r = await fetch(`https://api.xposedornot.com/v1/check-email/${encodeURIComponent(email)}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(9000) });
+    if (r.status === 404) return { breaches: [[]] };
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
 async function emailReport(target: string, ownEmail: string): Promise<Report> {
   const email = target.trim().toLowerCase();
   if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) throw new Bad("That doesn't look like an email address.");
@@ -426,7 +435,7 @@ async function emailReport(target: string, ownEmail: string): Promise<Report> {
     dns(domain, "MX"),
     FREE_MAIL.test(domain) ? Promise.resolve(null) : rdapDomain(registered(domain)),
     dns(`_dmarc.${domain}`, "TXT"),
-    own ? getJson(`https://api.xposedornot.com/v1/check-email/${encodeURIComponent(email)}`, 9000) : Promise.resolve(undefined),
+    own ? breaches(email) : Promise.resolve(undefined),
   ]);
 
   const kind = DISPOSABLE.test(domain) ? "Disposable / throwaway" : FREE_MAIL.test(domain) ? "Free personal mailbox" : "Company / custom domain";
