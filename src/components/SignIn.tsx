@@ -1,10 +1,9 @@
 // Email + password sign-in / sign-up. One screen, no friction.
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
-import { display } from '@/lib/type';
 import { Wordmark } from '@/components/Wordmark';
 
 export default function SignIn() {
@@ -14,7 +13,6 @@ export default function SignIn() {
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [focus, setFocus] = useState<'email' | 'pw' | null>(null);
 
   const go = async () => {
     if (!email.trim() || password.length < 6) {
@@ -32,58 +30,37 @@ export default function SignIn() {
     else if (mode === 'up') setMsg('Check your email to confirm, then sign in.');
   };
 
-  const field = (on: boolean) => ({
-    backgroundColor: theme.surface, color: theme.text, borderRadius: 16, borderWidth: 1,
-    borderColor: on ? theme.muted : theme.border, paddingHorizontal: 18, paddingVertical: 16, fontSize: 16,
-  }) as const;
+  const field = {
+    backgroundColor: theme.surface, color: theme.text, borderRadius: 14, borderWidth: 1,
+    borderColor: theme.border, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16,
+  } as const;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 28 }} keyboardShouldPersistTaps="handled">
-          <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
-            <View style={{ alignItems: 'center', marginBottom: 34 }}>
-              <Wordmark size={54} center />
-            </View>
-            <Text style={{ color: theme.text, ...display(28), textAlign: 'center', marginBottom: 10 }}>AI built around how you think.</Text>
-            <Text style={{ color: theme.muted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginBottom: 30 }}>
-              Ask anything, write, code, research the web, talk out loud, share photos and files. Authentic learns how your brain works and answers the way you need to hear it.
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
+        <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center', gap: 12 }}>
+          <Wordmark size={52} />
+          <Text style={{ color: theme.text, fontSize: 19, fontWeight: '600' }}>AI built around how you think.</Text>
+          <Text style={{ color: theme.muted, fontSize: 15, lineHeight: 21, marginBottom: 16 }}>
+            Ask anything, write, code, research the web, talk out loud, share photos and files. Authentic learns how your brain works and answers the way you need to hear it.
+          </Text>
+          <TextInput style={field} placeholder="you@email.com" placeholderTextColor={theme.muted} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+          <TextInput style={field} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={go} />
+          {msg && <Text style={{ color: theme.soft, fontSize: 14 }}>{msg}</Text>}
+          <Pressable
+            onPress={go}
+            style={{ backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 6, borderWidth: 1, borderColor: theme.accentRing }}
+          >
+            {busy ? <ActivityIndicator color={theme.onAccent} /> : (
+              <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '600' }}>{mode === 'in' ? 'Sign in' : 'Create account'}</Text>
+            )}
+          </Pressable>
+          <Pressable onPress={() => setMode(mode === 'in' ? 'up' : 'in')} style={{ alignItems: 'center', paddingVertical: 8 }}>
+            <Text style={{ color: theme.muted, fontSize: 14 }}>
+              {mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'}
             </Text>
-
-            <View style={{
-              gap: 12,
-            }}>
-              <TextInput style={field(focus === 'email')} placeholder="you@email.com" placeholderTextColor={theme.muted}
-                autoCapitalize="none" autoComplete="email" textContentType="emailAddress" keyboardType="email-address"
-                value={email} onChangeText={setEmail} onFocus={() => setFocus('email')} onBlur={() => setFocus(null)} />
-              <TextInput style={field(focus === 'pw')} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry
-                textContentType={mode === 'in' ? 'password' : 'newPassword'}
-                value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={go}
-                onFocus={() => setFocus('pw')} onBlur={() => setFocus(null)} />
-              {msg && <Text style={{ color: theme.soft, fontSize: 14, lineHeight: 20 }}>{msg}</Text>}
-              <Pressable
-                onPress={go}
-                accessibilityRole="button"
-                style={({ pressed }) => ({
-                  borderRadius: 16, paddingVertical: 17, alignItems: 'center', marginTop: 4,
-                  backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentRing,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                })}
-              >
-                {busy ? <ActivityIndicator color={theme.onAccent} /> : (
-                  <Text style={{ color: theme.onAccent, fontSize: 17, fontWeight: '700', letterSpacing: 0.3 }}>{mode === 'in' ? 'Sign in' : 'Create account'}</Text>
-                )}
-              </Pressable>
-            </View>
-
-            <Pressable onPress={() => { setMode(mode === 'in' ? 'up' : 'in'); setMsg(null); }} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 18 }}>
-              <Text style={{ color: theme.muted, fontSize: 15 }}>
-                {mode === 'in' ? 'New here? ' : 'Have an account? '}
-                <Text style={{ color: theme.accent, fontWeight: '600' }}>{mode === 'in' ? 'Create an account' : 'Sign in'}</Text>
-              </Text>
-            </Pressable>
-          </View>
-        </ScrollView>
+          </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

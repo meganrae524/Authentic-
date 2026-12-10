@@ -1,7 +1,7 @@
 // Authentic themes: 3 choices.
-//   espresso = rich espresso brown + champagne gold (the look everyone starts on)
-//   classic  = olive + baby pink
+//   classic  = olive + baby pink (the look for everyone, Megan's signature)
 //   olive    = olive green + champagne
+//   espresso = espresso brown + champagne gold
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -13,14 +13,8 @@ import { prefs } from './localPrefs';
 export const BASES = {
   olive:    { bg: '#2B3324', surface: '#353F2C', raised: '#3F4A35', text: '#F3EFE6', soft: '#E4E0D6', muted: '#9AA38E' },
   moss:     { bg: '#232B22', surface: '#2E382C', raised: '#38432F', text: '#F2EFE4', soft: '#E0DED2', muted: '#94A08D' },
-  espresso: { bg: '#1E1612', surface: '#2B201B', raised: '#382A23', text: '#F8F1E7', soft: '#EADFD1', muted: '#B39F8B' },
+  espresso: { bg: '#2A221D', surface: '#362C26', raised: '#41352E', text: '#F5EEE6', soft: '#E6DDD3', muted: '#A39385' },
   deepOlive: { bg: '#1E2518', surface: '#273020', raised: '#303A28', text: '#F2EFE4', soft: '#E0DED2', muted: '#98A08A' },
-  oliveStone: { bg: '#2C3325', surface: '#363E2E', raised: '#414A38', text: '#E9E9E4', soft: '#D6D7D0', muted: '#A2A69A' },
-  forestSilver: { bg: '#1C2217', surface: '#262D20', raised: '#30392A', text: '#E4E6E1', soft: '#CDD0C9', muted: '#959B8E' },
-  mossFog: { bg: '#384030', surface: '#434C3A', raised: '#4E5844', text: '#EEEEEA', soft: '#DCDCD6', muted: '#AEB2A6' },
-  oliveAuburn: { bg: '#2A3022', surface: '#343C2B', raised: '#3F4835', text: '#F1ECE2', soft: '#E0D9CC', muted: '#A9A893' },
-  tulum: { bg: '#2B241C', surface: '#362E25', raised: '#42382D', text: '#F2E8D8', soft: '#E3D6C2', muted: '#B3A38B' },
-  tulumOlive: { bg: '#2A2B1F', surface: '#353628', raised: '#404132', text: '#F1E7D6', soft: '#E1D5C1', muted: '#ADA58C' },
   charcoal: { bg: '#262824', surface: '#30332E', raised: '#3A3D37', text: '#F1EFEA', soft: '#DFDDD7', muted: '#999B92' },
 } as const;
 
@@ -34,7 +28,7 @@ export const ACCENTS = {
   amberOrange:   { c: '#D9762B', on: '#2E1704' },
   burntOrange:   { c: '#C2602A', on: '#FFF3E8' },
   honey:         { c: '#D9A441', on: '#2E1F04' },
-  champagneGold: { c: '#D6BE8A', on: '#2A1D0C' },
+  champagneGold: { c: '#D6BE8A', on: '#2E2410' },
   cream:         { c: '#EFE6D2', on: '#2B2618' },
   sand:          { c: '#CDB99A', on: '#2B2216' },
   sage:          { c: '#A9B79A', on: '#1E2618' },
@@ -44,12 +38,11 @@ export const ACCENTS = {
   cocoaBrown:    { c: '#9C6A44', on: '#FFF4EA' },
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
-  stoneGrey:     { c: '#BEBFB7', on: '#1F231A' },
-  silver:        { c: '#AEB2A8', on: '#161B12' },
-  fogGrey:       { c: '#CFCEC7', on: '#2A3024' },
-  auburn:        { c: '#9E5A3F', on: '#FFF2EA' },
-  redOrange:     { c: '#B0573D', on: '#FFF3EC' },
-  tulumClay:     { c: '#B57A5C', on: '#FFF4EA' },
+  babyBlue:      { c: '#A9C8E2', on: '#14222E' },
+  slateBlue:     { c: '#8EA4BE', on: '#121C28' },
+  copper:        { c: '#C4875A', on: '#24140A' },
+  steel:         { c: '#A9B5BF', on: '#151C22' },
+  sageGlow:      { c: '#AFC79E', on: '#18220F' },
   blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
 } as const;
 
@@ -57,22 +50,17 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
-  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
   { id: 'olive', label: 'Olive + champagne', base: 'olive' as BaseKey, accent: 'champagneGold' as AccentKey },
-  { id: 'oliveStone', label: 'Olive + stone grey', base: 'oliveStone' as BaseKey, accent: 'stoneGrey' as AccentKey },
-  { id: 'forestSilver', label: 'Deep olive + silver', base: 'forestSilver' as BaseKey, accent: 'silver' as AccentKey },
-  { id: 'mossFog', label: 'Soft moss + fog grey', base: 'mossFog' as BaseKey, accent: 'fogGrey' as AccentKey },
-  { id: 'oliveAuburn', label: 'Olive + auburn', base: 'oliveAuburn' as BaseKey, accent: 'auburn' as AccentKey },
-  { id: 'forestEmber', label: 'Deep olive + red-orange', base: 'forestSilver' as BaseKey, accent: 'redOrange' as AccentKey },
-  { id: 'tulum', label: 'Tulum: clay + sand', base: 'tulum' as BaseKey, accent: 'tulumClay' as AccentKey },
-  { id: 'tulumOlive', label: 'Tulum: palm olive + terracotta', base: 'tulumOlive' as BaseKey, accent: 'tulumClay' as AccentKey },
+  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
+  { id: 'oliveBlue', label: 'Olive + baby blue', base: 'olive' as BaseKey, accent: 'babyBlue' as AccentKey },
+  { id: 'oliveSlate', label: 'Olive + slate blue', base: 'olive' as BaseKey, accent: 'slateBlue' as AccentKey },
+  { id: 'oliveCopper', label: 'Olive + copper', base: 'olive' as BaseKey, accent: 'copper' as AccentKey },
+  { id: 'forestSteel', label: 'Deep forest + steel', base: 'deepOlive' as BaseKey, accent: 'steel' as AccentKey },
+  { id: 'charcoalSage', label: 'Charcoal olive + sage', base: 'charcoal' as BaseKey, accent: 'sageGlow' as AccentKey },
 ] as const;
 
-export const DEFAULT_THEME = 'espresso';
-// Bumped when the default look changes: looks saved before this go to the new default,
-// so everyone lands on espresso once. A look picked after that sticks.
-const THEME_VERSION = 2;
+export const DEFAULT_THEME = 'classic';
 // Older saved choices that no longer exist land on today's equivalents.
 const RENAMED: Record<string, string> = { pick: 'olive', amber: 'olive', earth: 'olive', forest: 'olive' };
 
@@ -88,9 +76,8 @@ export interface Theme {
   logoLine: string;
 }
 
-
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { oliveStone: '#8F9486', forestSilver: '#7F8578', mossFog: '#9A9E90', oliveAuburn: '#8C5A3C', forestEmber: '#9A4F36', tulum: '#B89A72', tulumOlive: '#B89A72', olive: '#A8865F', classic: '#C4A084', espresso: '#B08A5E', earth: '#6E7A44', forest: '#7A5236' };
+const LOGO_LINE: Record<string, string> = { oliveBlue: '#7F98AC', oliveSlate: '#6E8197', oliveCopper: '#8E6040', forestSteel: '#7D8892', charcoalSage: '#7F9472', olive: '#A8865F', classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
@@ -98,7 +85,7 @@ export function buildTheme(id: ThemeId): Theme {
   const a = ACCENTS[t.accent] as { c: string; on: string; ring?: string };
   return {
     id: t.id, ...b,
-    border: 'rgba(243,239,230,0.09)',
+    border: 'rgba(243,239,230,0.10)',
     accent: a.c, onAccent: a.on,
     accentSoft: hexToRgba(a.c, 0.16),
     accentRing: a.ring ?? 'transparent',
@@ -107,7 +94,6 @@ export function buildTheme(id: ThemeId): Theme {
 }
 
 export function autoTheme(user?: User | null): ThemeId {
-  if (Number(user?.user_metadata?.theme_v ?? 0) < THEME_VERSION) return DEFAULT_THEME;
   const saved = String(user?.user_metadata?.theme ?? '');
   const chosen = RENAMED[saved] ?? saved;
   if (THEME_CHOICES.some((t) => t.id === chosen)) return chosen as ThemeId;
@@ -148,7 +134,7 @@ export function ThemeProvider({ user, children }: { user: User | null; children:
     theme: buildTheme(id),
     setTheme: (next: ThemeId) => {
       setChosen(next);
-      supabase.auth.updateUser({ data: { theme: next, theme_v: THEME_VERSION } }).catch(() => {});
+      supabase.auth.updateUser({ data: { theme: next } }).catch(() => {});
     },
   }), [id]);
 
@@ -161,7 +147,6 @@ function hexToRgba(hex: string, alpha: number) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
-
 
 // Preview builds only (screenshots): ?theme=<id> in the web address shows that look.
 function previewTheme(): ThemeId | null {
