@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '@/lib/supabase';
 import { prefs } from '@/lib/localPrefs';
+import { markSetupDone } from '@/lib/setupGate';
 import { buildTheme, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
 import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
 import { display } from '@/lib/type';
@@ -33,7 +34,7 @@ export default function Setup() {
   const [icon, setIconState] = useState<IconId>(currentIcon());
 
   const finish = () => {
-    prefs.setSetupDone(true);
+    markSetupDone();
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
@@ -58,8 +59,8 @@ export default function Setup() {
 
   const next = async () => {
     Haptics.selectionAsync().catch(() => {});
-    if (step === 1) await saveName();
-    if (step === 2) { setSaving(true); await saveProfile().catch(() => {}); setSaving(false); }
+    if (step === 2) await saveName();
+    if (step === 3) { setSaving(true); await saveProfile().catch(() => {}); setSaving(false); }
     if (step >= STEPS - 1) return finish();
     setStep(step + 1);
   };
@@ -89,7 +90,7 @@ export default function Setup() {
             </Page>
           )}
 
-          {step === 1 && (
+          {step === 2 && (
             <Page theme={theme} title="What should it call you?" body="Your first name is enough.">
               <TextInput value={name} onChangeText={setName} placeholder="First name" placeholderTextColor={theme.muted}
                 autoFocus autoCapitalize="words" returnKeyType="next" onSubmitEditing={next}
@@ -97,7 +98,7 @@ export default function Setup() {
             </Page>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <Page theme={theme} title="How does your brain work?" body="This is what makes Authentic yours. Tap everything that fits (pick as many as you want), or skip any.">
               <Question theme={theme} q="When it's hard news, tell me…" options={HARD_NEWS} value={news} onPick={setNews} />
               <Question theme={theme} q="I take things in best when it's…" options={TAKE_IN} value={takeIn} onPick={setTakeIn} />
@@ -109,7 +110,7 @@ export default function Setup() {
             </Page>
           )}
 
-          {step === 3 && (
+          {step === 1 && (
             <Page theme={theme} title="Pick your look" body="Tap one. You can switch anytime.">
               {THEME_CHOICES.map((c) => {
                 const t = buildTheme(c.id);

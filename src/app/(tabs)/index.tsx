@@ -12,7 +12,6 @@ import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, t
 import { saveToFiles } from '@/lib/attach';
 import { listConversations, loadMessages } from '@/lib/chats';
 import { loadPick } from '@/lib/pickStore';
-import { prefs } from '@/lib/localPrefs';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { useSpace } from '@/lib/spaceContext';
@@ -24,6 +23,7 @@ import { Wordmark } from '@/components/Wordmark';
 import { display } from '@/lib/type';
 import { Aura } from '@/components/Aura';
 import { DEPTHS, depthLevel } from '@/components/DepthDial';
+import { needsSetup } from '@/lib/setupGate';
 import { MoodWave } from '@/components/Feel';
 import { FEEL, feelPrefs, moodTint, readMood, smoothMood, touchFor, type MoodRead, type VoiceStyle } from '@/lib/feel';
 import { loadWeek, logMood, type MoodDay } from '@/lib/moodData';
@@ -195,12 +195,14 @@ export default function Chat() {
     }
   };
 
-  // First time on this device: open the step-by-step setup guide.
+  // First time for this account: open the step-by-step setup guide (starts with picking your look).
   useEffect(() => {
-    if (!prefs.setupDone()) {
-      const t = setTimeout(() => router.push('/setup'), 400);
-      return () => clearTimeout(t);
-    }
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    needsSetup().then((need) => {
+      if (need && live) t = setTimeout(() => router.push('/setup'), 400);
+    }).catch(() => {});
+    return () => { live = false; if (t) clearTimeout(t); };
   }, []);
 
   // Opened from Invest (or elsewhere) with a question: send it once.

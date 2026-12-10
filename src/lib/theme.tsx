@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
-// Authentic themes: 3 choices.
-//   classic  = olive + baby pink (the look for everyone, Megan's signature)
-//   olive    = olive green + champagne
-//   espresso = espresso brown + champagne gold
+// Authentic themes: 5 choices.
+//   classic        = olive + baby pink (the look for everyone, Megan's signature)
+//   sageSky        = sage olive + sky blue
+//   greyOliveDusty = grey olive + dusty blue
+//   forestSteel    = deep forest + steel (guys' look)
+//   charcoalSage   = charcoal olive + sage (guys' look)
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { supabase } from './supabase';
+import { supabase, DEMO } from './supabase';
 import { currentIcon, setIcon } from './appIcon';
 import { prefs } from './localPrefs';
 
@@ -16,6 +18,8 @@ export const BASES = {
   moss:     { bg: '#232B22', surface: '#2E382C', raised: '#38432F', text: '#F2EFE4', soft: '#E0DED2', muted: '#94A08D' },
   espresso: { bg: '#2A221D', surface: '#362C26', raised: '#41352E', text: '#F5EEE6', soft: '#E6DDD3', muted: '#A39385' },
   deepOlive: { bg: '#1E2518', surface: '#273020', raised: '#303A28', text: '#F2EFE4', soft: '#E0DED2', muted: '#98A08A' },
+  greyOlive: { bg: '#2D3128', surface: '#373B31', raised: '#41463A', text: '#F0EFEA', soft: '#DEDDD7', muted: '#9EA196' },
+  sageOlive: { bg: '#343C2C', surface: '#3E4735', raised: '#48523E', text: '#F3F1E8', soft: '#E2E0D6', muted: '#A7AE98' },
   charcoal: { bg: '#262824', surface: '#30332E', raised: '#3A3D37', text: '#F1EFEA', soft: '#DFDDD7', muted: '#999B92' },
 } as const;
 
@@ -39,6 +43,10 @@ export const ACCENTS = {
   cocoaBrown:    { c: '#9C6A44', on: '#FFF4EA' },
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
+  steel:         { c: '#A9B5BF', on: '#151C22' },
+  sageGlow:      { c: '#AFC79E', on: '#18220F' },
+  skyBlue:       { c: '#9CC7E8', on: '#10212F' },
+  dustyBlue:     { c: '#9DB3C7', on: '#131D28' },
   blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
 } as const;
 
@@ -47,13 +55,15 @@ type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
-  { id: 'olive', label: 'Olive + champagne', base: 'olive' as BaseKey, accent: 'champagneGold' as AccentKey },
-  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
+  { id: 'sageSky', label: 'Sage olive + sky blue', base: 'sageOlive' as BaseKey, accent: 'skyBlue' as AccentKey },
+  { id: 'greyOliveDusty', label: 'Grey olive + dusty blue', base: 'greyOlive' as BaseKey, accent: 'dustyBlue' as AccentKey },
+  { id: 'forestSteel', label: 'Deep forest + steel', base: 'deepOlive' as BaseKey, accent: 'steel' as AccentKey },
+  { id: 'charcoalSage', label: 'Charcoal olive + sage', base: 'charcoal' as BaseKey, accent: 'sageGlow' as AccentKey },
 ] as const;
 
 export const DEFAULT_THEME = 'classic';
 // Older saved choices that no longer exist land on today's equivalents.
-const RENAMED: Record<string, string> = { pick: 'olive', amber: 'olive', earth: 'olive', forest: 'olive' };
+const RENAMED: Record<string, string> = { pick: 'classic', amber: 'classic', earth: 'classic', forest: 'classic', olive: 'classic', espresso: 'classic' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 
@@ -68,7 +78,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { olive: '#A8865F', classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
+const LOGO_LINE: Record<string, string> = { classic: '#C4A084', sageSky: '#7398B5', greyOliveDusty: '#74879A', forestSteel: '#7D8892', charcoalSage: '#7F9472' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
@@ -113,7 +123,7 @@ export function ThemeProvider({ user, children }: { user: User | null; children:
     if (!user?.id) return;
     supabase.auth.getUser().then(({ data }) => { if (data.user?.id === user.id) setFresh(data.user); }).catch(() => {});
   }, [user?.id]);
-  const id = chosen ?? autoTheme(fresh?.id === user?.id ? fresh : user);
+  const id = chosen ?? previewTheme() ?? autoTheme(fresh?.id === user?.id ? fresh : user);
 
   // The orange icon is retired: anyone still on it goes back to the standard icon,
   // unless they picked an icon themselves.
@@ -137,4 +147,11 @@ export const useTheme = () => useContext(Ctx);
 function hexToRgba(hex: string, alpha: number) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+// Preview builds only (screenshots): ?theme=<id> in the web address shows that look.
+function previewTheme(): ThemeId | null {
+  if (!DEMO || typeof window === 'undefined' || !window.location) return null;
+  const q = new URLSearchParams(window.location.search).get('theme');
+  return THEME_CHOICES.some((t) => t.id === q) ? (q as ThemeId) : null;
 }
