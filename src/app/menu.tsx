@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Menu (☰ on Chat): new chat, search, every saved conversation, and links to You, Replies and Settings.
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, Pressable, Text, TextInput, View } from 'react-native';

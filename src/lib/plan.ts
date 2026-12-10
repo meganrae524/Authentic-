@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Your plan (Free / Plus / Max) and how much of this month's AI allowance you've used.
 // Plans are changed only by the server (after a payment), never by the app.
 import { Linking, Platform } from 'react-native';

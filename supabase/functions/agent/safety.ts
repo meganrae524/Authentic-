@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Command center safety rules. Every step the AI proposes is sorted into one of three groups
 // BY THESE RULES, never by the AI itself:
 //

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Shared pieces for Authentic's calm screens: no boxes, small accent labels, quiet rows.
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { useTheme } from '@/lib/theme';

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Copy text in a way that works everywhere: the iPhone/iPad app, and the web version in Safari
 // (where the async clipboard API can fail, so there's an old-school fallback).
 import { Platform } from 'react-native';

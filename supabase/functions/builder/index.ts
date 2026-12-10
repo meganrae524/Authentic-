@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic's builder endpoint. The GitHub builder robot (.github/workflows/authentic-builder.yml)
 // calls this to take requests off the build list and report back. Locked with BUILDER_KEY
 // (server-only vault + GitHub secret); the app never calls it.

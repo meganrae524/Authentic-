@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Which Space you're in right now. Chat and Today both follow it.
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { SpaceKey } from './spaces';

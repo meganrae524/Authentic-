@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Merges this device's iCloud data into your Authentic account:
 //   Calendar events (2 weeks back, 8 weeks ahead), open Reminders, and Contacts.
 // Every device signed into the same Authentic account adds its own data, tagged with a

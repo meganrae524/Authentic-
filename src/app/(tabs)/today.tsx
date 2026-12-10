@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 import { DEMO } from '@/lib/supabase';
 // Today: your calendar, reminders, tasks, goals and notes in one calm list.
 // One small Space button (not a row of chips) narrows it to a part of your life.

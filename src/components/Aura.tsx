@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic's "aura": a soft, living glow in the accent color.
 // It breathes slowly at rest, and faster and brighter the deeper Authentic is thinking.
 import { useEffect, useId, useState } from 'react';

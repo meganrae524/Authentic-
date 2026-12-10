@@ -21,7 +21,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#2B3324",
+        "backgroundColor": "#C9D1B8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -63,6 +63,14 @@
       [
         "expo-alternate-app-icons",
         [
+          {
+            "name": "Pink",
+            "ios": "./assets/icon-pink.png",
+            "android": {
+              "foregroundImage": "./assets/icon-pink-foreground.png",
+              "backgroundColor": "#2B3324"
+            }
+          },
           {
             "name": "Cocoa",
             "ios": "./assets/icon-cocoa.png",

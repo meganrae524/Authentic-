@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // "Reply like me": drafts replies to your texts and emails in your voice.
 // iMessage replies you approve are sent by your Mac (Authentic Mac helper, every minute).
 import { Linking, Platform } from 'react-native';

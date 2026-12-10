@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Small on-device settings (Face ID lock, device name, last sync time).
 import 'expo-sqlite/localStorage/install';
 

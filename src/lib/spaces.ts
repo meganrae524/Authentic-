@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // The Spaces of a person's life. Same for everyone; "Everything" shows all of them together.
 export const SPACES = [
   { key: 'all', name: 'Everything', icon: '✦', blurb: 'All of you at once' },

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // OSINT research: public-source checks on websites, links, email contacts, IPs and companies.
 // The work happens on the server (supabase/functions/osint), using free public sources only.
 import 'expo-sqlite/localStorage/install';

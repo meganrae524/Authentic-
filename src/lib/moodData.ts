@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Mood history + "Did that land?" feedback, saved to the person's own rows (RLS).
 // Only labels are stored: a mood word and strength, or which tone landed. Never message text.
 import { DEMO, supabase } from './supabase';

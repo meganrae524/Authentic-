@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Small line icons (one consistent stroke style) so menus don't rely on emoji.
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 

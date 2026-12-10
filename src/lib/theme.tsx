@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic themes: 5 choices.
 //   classic        = olive + baby pink (the look for everyone, Megan's signature)
 //   sageSky        = sage olive + sky blue

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Command center: tell Authentic what to get done; it plans the steps (free engine), your Mac runs the ones
 // you approve (Authentic Mac helper), and it keeps going until it's finished. Server: supabase/functions/agent.
 import 'expo-sqlite/localStorage/install';

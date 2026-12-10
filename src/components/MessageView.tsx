@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // One message. Yours: accent bubble on the right (with any photos/files you attached).
 // Authentic's: open text on the left (like Claude), streaming in as it's written,
 // with Copy / Select text, a small label and tappable sources underneath.

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic's emotional layer ("feel"): reads the mood of each message on the device,
 // shapes motion, type and haptics around it, and learns which tone lands.
 //

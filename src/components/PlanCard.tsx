@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Settings → Your plan: current plan, allowance used this month, and upgrade buttons.
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';

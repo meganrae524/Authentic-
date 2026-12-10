@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Decides when the setup guide (with the color picker) opens.
 // It opens once for every account, the first time that account signs in on any device,
 // even if someone else already finished setup on this phone. Finishing or skipping it is

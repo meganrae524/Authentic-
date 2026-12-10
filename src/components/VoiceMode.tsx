@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Voice mode: talk to Authentic and hear it answer, back and forth, like ChatGPT's voice.
 // Listen (speech → text on the device) → ask → speak the answer → listen again.
 // Tap the circle to interrupt, ✕ to end. Works in the iPhone app and in Safari/Chrome on the web.

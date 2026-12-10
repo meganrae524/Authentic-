@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic — "delete-account": permanently deletes the signed-in person's account.
 // Apple requires in-app account deletion for any app with sign-up (App Review 5.1.1(v)).
 // Every table references auth.users with ON DELETE CASCADE, so all of their data

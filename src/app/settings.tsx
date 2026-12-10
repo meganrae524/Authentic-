@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Settings: your data (iCloud + iMessages), Face ID lock, theme, sign out.
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
@@ -13,6 +14,7 @@ import { PlanCard } from '@/components/PlanCard';
 import { FEEL, feelPrefs } from '@/lib/feel';
 import { clearMoodHistory } from '@/lib/moodData';
 import { confirm } from '@/components/Calm';
+import { BRIDGE_GUIDE_URL, PRIVACY_URL, TERMS_URL } from '@/lib/site';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
   { key: 'calendar', label: 'Calendar', desc: 'Every calendar on this device, iCloud included' },
@@ -20,7 +22,7 @@ const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
   { key: 'contacts', label: 'Contacts', desc: 'Names, numbers, emails, birthdays' },
 ];
 
-const BRIDGE_GUIDE = 'https://github.com/meganrae524/Authentic-/blob/main/bridge/README.md';
+const BRIDGE_GUIDE = BRIDGE_GUIDE_URL;
 
 export default function Settings() {
   const { theme, setTheme } = useTheme();
@@ -241,6 +243,18 @@ export default function Settings() {
             </View>
             <Switch value={lock} onValueChange={(v) => { setLock(v); prefs.setFaceIdLock(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
           </View>
+        </Card>
+
+        {/* Legal */}
+        <Label theme={theme}>Legal</Label>
+        <Card theme={theme}>
+          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} style={{ paddingVertical: 4 }}>
+            <Text style={{ color: theme.accent, fontSize: 15, fontWeight: '600' }}>Terms of Use</Text>
+          </Pressable>
+          <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} style={{ paddingVertical: 4, marginTop: 6 }}>
+            <Text style={{ color: theme.accent, fontSize: 15, fontWeight: '600' }}>Privacy Policy</Text>
+          </Pressable>
+          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 10 }}>© 2026 Megan Ansley. Authentic is proprietary software. Patent pending.</Text>
         </Card>
 
         {/* App icon (needs the real app; hidden in Expo Go) */}
