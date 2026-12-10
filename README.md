@@ -62,6 +62,20 @@ That changes more than answers. It changes how people **learn** (explained the w
 | **It knows your world** | Your people, plans, goals and projects, plus your calendar, reminders, contacts and messages when you connect them, so you never repeat yourself. Everything it knows is visible in the **You** tab, where you can change or delete it. |
 | **It replies like you** | Share a screenshot or paste a message and it writes your reply in your own voice, with your phrasing, warmth and timing. And it knows who you'd answer and who you wouldn't: each person is set to reply on its own, ask you first, or never reply. Anything about money, plans or something personal always waits for you. |
 
+**✅ New: it *feels* different, not just sounds different**
+
+- **Reads your mood on your device.** Calm, stressed, excited or low, smoothed over your last few messages so one short text doesn't swing it. Only that one-word label leaves your phone, never the words behind it.
+- **Learns which tone lands.** After an answer it asks *"Did that land?"* Your taps teach it which of two tones works for you in each mood. Or pick it yourself: **Auto**, **Sweet** or **Straight talk**.
+- **Motion that breathes.** The message box breathes while you type, a soft ripple replaces loading spinners, and a flowing line shows it's writing. It all goes still if your phone is set to Reduce Motion.
+- **Answers set in a warm serif**, so its voice and yours look different on the page.
+- **Soft haptics** that nod, hold and exhale with the reply (iPhone).
+- **Memory chips** show what it remembered about you for that answer.
+- **Deep Focus** hides everything but the words.
+- **Your 7-day mood wave**, a gentle view of how your week has felt.
+- **You're in charge:** Settings → *Read my mood* turns it all off, and *Clear mood history* deletes it.
+
+*Live on the web now. On iPhone and iPad it switches on once the current App Store review is through.*
+
 <div align="center">
 <img src="docs/screenshots/attach.png" width="200" alt="Add a photo, photos or files" />&nbsp;
 <img src="docs/screenshots/chats.png" width="200" alt="Saved chats" />
@@ -346,7 +360,9 @@ Authentic is built by someone trained in reading people and studying open-source
 - **Scam and catfish check:** share a screenshot of a text, a DM, a dating profile or an email, and it walks through the red flags: pressure tactics, mismatched details, payment requests, lookalike links, scripts scammers reuse.
 - **Link and sender check:** paste a link or an email's sender details and it explains what's off (lookalike domains, mismatched reply-to addresses, URL shorteners hiding the real destination) and what to verify before you click or pay.
 - **Analyst coaching:** it teaches OSINT methodology the way your brain learns: how to verify a claim, pivot from one clue to the next, grade a source, and document what you found.
-- **Research (Menu → Research):** live public-source checks with sources you can tap, for links (redirects, look-alike domains, phishing pages), websites (registration, DNS, email security, certificates, tech stack, history), email contacts, IP addresses and companies (business registries plus their website). Your own sign-in email also gets a breach check.
+- **Research (Menu → Research), now a conversation:** ask in plain words ("is this site legit?", "who's behind this company?") and it runs the right public-source checks itself, then answers like an analyst with each report attached. It covers links (redirects, look-alike domains, phishing pages), websites (registration, DNS, email security, certificates, tech stack, history), email contacts, IP addresses and companies (business registries plus their website). Your own sign-in email also gets a breach check. Works on iPhone, iPad and the web.
+- **Quick check:** still there for when you just want to paste a link, site or email and get the report.
+- **Deep Dive:** ask it to investigate a public figure, business, organization or event and it builds a sourced dossier from public and declassified records: the CIA FOIA Reading Room, the National Security Archive, GovInfo, court filings, SEC filings, WHOIS and news archives. It cross-checks with at least two sources and flags anything only one source claims as unverified.
 
 **🔜 Building next**
 
@@ -413,7 +429,7 @@ So I built the AI I wanted. Same depth as the best models in the world, plus the
 - **Never goes down.** If one AI model is busy, it switches to the next one automatically, without you noticing.
 - **Picks the right brain.** Live questions go to web search with sources (about 15 seconds, because it actually reads the pages). Photos go to a model that can see. PDFs are read on Authentic's own server. Everything else goes to the fastest deep model.
 - **Remembers where you left off.** Every chat is saved, and it reopens your most recent conversation.
-- **Free.** No credits, no paywall in the way of the good stuff.
+- **Free to start, more when you want it.** The Free plan knows you, searches the web, reads your photos and files and does voice, with a fair daily share. Want more? **Authentic Go**, **Plus** and **Max** add Claude's Sonnet, Opus and Fable models and deeper thinking. Plans are sold on the website only, never inside the iPhone app.
 
 ## Private by design
 
@@ -424,6 +440,8 @@ What makes Authentic powerful is that it knows you. That's exactly why your data
 - AI keys live on the server, never in the app.
 - Its main AI engine doesn't train on what you send. Photos, PDFs and live web questions go to an engine that never receives your synced texts, calendar or contacts.
 - Face ID lock. Delete your account and everything in it, anytime, from Settings.
+- Your mood is read on your device, and only a one-word label is saved. Turn it off or clear it anytime.
+- **Report this answer:** flag any reply that's wrong, harmful or offensive, right from the message.
 - No ads. Your data is never sold.
 
 ## How an answer is built
@@ -453,7 +471,8 @@ flowchart LR
 |---|---|
 | App | Expo SDK 58 · React Native · Expo Router · TypeScript (strict) · streaming answers · voice · camera, photos and files |
 | Backend | Supabase: Postgres with row-level security, Auth, Storage and Edge Functions (Deno) |
-| AI | A free AI engine that switches models automatically, all on Groq: gpt-oss-120b for deep answers, built-in browser search for live facts with citations, Qwen for photos; PDF text is extracted server-side (unpdf). Google Gemini and Claude are supported as optional extra engines. |
+| AI | Free plan: an engine on Groq that switches models automatically (gpt-oss-120b for deep answers, built-in browser search for live facts with citations, Qwen for photos). Paid plans: Claude Haiku, Sonnet, Opus and Fable, with a monthly allowance per plan. PDF text is extracted server-side (unpdf). The mood read runs on-device. |
+| Payments | Stripe payment links on the web, with a webhook that upgrades the plan. Never shown on iOS (App Store Guideline 3.1.1). |
 | Ship | EAS Build and Submit to the App Store; web on EAS Hosting |
 
 <details>
