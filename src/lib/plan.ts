@@ -13,12 +13,11 @@ export const PLAN_INFO: Record<Tier, { name: string; price?: string; perks: stri
   owner: { name: 'Owner', perks: 'Everything, unlimited' },
 };
 
-// Paid plans are off for now: Authentic runs on the free engine, and in-app subscriptions on iPhone
-// must go through Apple. Upgrade buttons stay hidden until EXPO_PUBLIC_SELL_PLANS=1.
+// Paid plans are sold on the WEBSITE ONLY. Checkout uses Stripe payment links.
 // Hard rule: never show a Stripe buy button on iOS — Apple requires In-App Purchase for digital
 // subscriptions (Guideline 3.1.1), so selling plans through Stripe on iPhone gets the app rejected.
-// This guard means iOS can never open a Stripe link even if EXPO_PUBLIC_SELL_PLANS is turned on.
-const SELL = process.env.EXPO_PUBLIC_SELL_PLANS === '1' && Platform.OS !== 'ios';
+// The Android app stays free for now too. Set EXPO_PUBLIC_SELL_PLANS=0 to force selling off anywhere.
+const SELL = Platform.OS === 'web' && process.env.EXPO_PUBLIC_SELL_PLANS !== '0';
 const LINKS = {
   go: SELL ? process.env.EXPO_PUBLIC_GO_URL || 'https://buy.stripe.com/9B6bJ39Yc7c9fQnfDx1kA00' : undefined,
   plus: SELL ? process.env.EXPO_PUBLIC_PLUS_URL || 'https://buy.stripe.com/aFa9AV9Yc7c95bJ2QL1kA01' : undefined,
