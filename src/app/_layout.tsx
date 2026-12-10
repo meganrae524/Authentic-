@@ -31,7 +31,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider user={session?.user ?? null}>
-        <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError)} signedIn={!!session || DEMO} />
+        <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError)} signedIn={!!session || (DEMO && !previewSignIn())} />
       </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -68,4 +68,9 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
       )}
     </>
   );
+}
+
+// Preview builds only: ?signin=1 shows the sign-in screen for screenshots.
+function previewSignIn() {
+  return typeof window !== 'undefined' && !!window.location && new URLSearchParams(window.location.search).has('signin');
 }
