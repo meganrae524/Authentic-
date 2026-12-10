@@ -78,6 +78,7 @@ export default function Menu() {
       <View style={{ paddingHorizontal: 10, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         <Row theme={theme} icon="✎" label="New chat" onPress={() => router.dismissTo({ pathname: '/', params: { fresh: String(Date.now()) } })} />
         <Row theme={theme} icon="◎" label="You: memories & files" onPress={() => { router.back(); router.navigate('/you'); }} />
+        <Row theme={theme} icon="⌘" label="Command center" onPress={() => { router.back(); router.push('/command'); }} />
         <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />

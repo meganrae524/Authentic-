@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Authentic Mac bridge: syncs your iMessages into your private Authentic account,
-and sends the replies you approve in Authentic through the Messages app.
+sends the replies you approve in Authentic through the Messages app, and runs the
+command-center steps you approve (Authentic plans them; this Mac does them).
 
 Apple only lets a Mac read iMessages (from ~/Library/Messages/chat.db), so this runs on
 your Mac. It reads new messages, matches phone numbers/emails to names from your Mac's
@@ -16,6 +17,8 @@ replies you approved in Authentic (or people you set to auto-reply), to that one
   python3 authentic_bridge.py tick     # sync, draft replies, send approved replies (what runs every minute)
   python3 authentic_bridge.py sync     # just sync new messages now
   python3 authentic_bridge.py send     # just send approved replies now
+  python3 authentic_bridge.py commands # run the command-center steps you approved, now
+  python3 authentic_bridge.py trust on|off  # on: approved steps that change things skip the Mac prompt
   python3 authentic_bridge.py status   # show what's been synced
   python3 authentic_bridge.py install  # run tick automatically every minute
   python3 authentic_bridge.py uninstall
@@ -367,12 +370,173 @@ def send_approved(cfg: dict | None = None, token: str | None = None) -> None:
             print("Couldn't send to", row["handle"], "-", e)
 
 
-def tick() -> None:
-    """Every minute: sync new messages, draft replies, send the ones you approved."""
+# ---------------------------------------------------------------- command center
+# You ask Authentic (app or web) to get something done. Authentic plans the steps; this helper runs the
+# steps you approved, one at a time, and sends back what happened so Authentic can plan the next ones.
+#
+#   Look-only steps (list files, open an app or a site) run once you approve them in the app.
+#   Steps that change something also ask you here on the Mac ("Run it?") unless you turn on
+#   `python3 authentic_bridge.py trust on`. That switch lives only on this Mac: nobody can flip it remotely.
+#   Blocked steps (sudo, wiping disks, passwords/keys, Mac security, this helper's own files) never run,
+#   even if the server says they're approved: checked again right here.
+
+STEP_TIMEOUT = 180
+WATCH_SECONDS = 50
+
+BLOCKED = [
+    (r"(^|[\s;&|(`])(sudo|su|doas)\s", "Needs admin rights (sudo)."),
+    (r"\brm\s+(-[a-z]*\s+)*(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)[a-z]*\s+(/|~|\$HOME|\*)(\s|/?\*?$|/\s)", "Would delete your whole disk or home folder."),
+    (r"\b(mkfs|newfs_\w+|fdisk|gpt)\b|diskutil\s+(erase|zero|secureErase|partition|reformat)|\bdd\s+[^|]*of=/dev/", "Would erase or reformat a disk."),
+    (r"\b(shutdown|halt|reboot)\b|pmset\s+(sleepnow|restoredefaults)", "Would shut down or restart the Mac."),
+    (r"\b(csrutil|spctl\s+--master-disable|spctl\s+--global-disable|tccutil\s+reset|fdesetup|nvram)\b", "Would change the Mac's built-in security."),
+    (r"\bsecurity\s+(find-(generic|internet)-password|dump-keychain|export|unlock-keychain|delete-keychain)", "Would read your saved passwords."),
+    (r"(\.ssh/|\.aws/|\.gnupg/|\.netrc|\.config/gh/hosts|Keychains?/|Cookies|Login Data|\.npmrc|\.pypirc|\.docker/config\.json|\.kube/config|id_(rsa|ed25519|ecdsa))", "Would touch your keys, passwords or browser sign-ins."),
+    (r"\.authentic\b|com\.authentic\.bridge", "Would change Authentic's own sign-in or helper."),
+    (r"\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba|z|da|fi|k)?sh\b|\b(ba|z)?sh\s+-c\s+[\"']?\$\((curl|wget)", "Runs a downloaded script without looking at it first."),
+    (r":\(\)\s*\{\s*:\|:&\s*\}\s*;\s*:", "That's a fork bomb."),
+    (r"\bchmod\s+(-R\s+)?[0-7]*777\s+/(\s|$)|\bchown\s+-R\s+\S+\s+/(\s|$)", "Would change permissions on the whole disk."),
+    (r"\bdscl\s+\S+\s+-(passwd|create|delete)|\bsysadminctl\b|\bdseditgroup\b", "Would change Mac user accounts or passwords."),
+    (r"\bcrontab\s+-r\b", "Would wipe all scheduled jobs."),
+    (r"\bkillall\s+(-9\s+)?(loginwindow|WindowServer|launchd)\b|\bkill\s+(-9\s+)?1\b", "Would crash or log out the Mac."),
+    (r"\bhistory\s+-c\b|\brm\b[^;|&]*\.(zsh|bash)_history", "Would erase your command history."),
+]
+
+
+def blocked_reason(command: str) -> str | None:
+    cmd = (command or "").strip()
+    if not cmd or len(cmd) > 2000:
+        return "Empty or too long to check safely."
+    for pattern, why in BLOCKED:
+        if re.search(pattern, cmd, re.IGNORECASE):
+            return why
+    return None
+
+
+def _device(cfg: dict) -> dict:
+    """A stable id for this Mac (kept in ~/.authentic/config.json), plus its name and macOS version."""
+    if not cfg.get("device"):
+        import uuid
+        cfg["device"] = f"mac-{uuid.uuid4().hex[:12]}"
+        _write(CONFIG, cfg)
+    try:
+        name = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:  # noqa: BLE001
+        name = ""
+    import platform
+    return {"device": cfg["device"], "name": name or platform.node() or "Mac", "os": platform.mac_ver()[0] or "", "trusted": bool(cfg.get("trust_changes"))}
+
+
+def _ask_on_mac(title: str, command: str) -> bool:
+    """A native "Run it?" prompt. No answer in 5 minutes counts as no."""
+    script = [
+        "on run argv",
+        'set msg to "Authentic wants to run this on your Mac:" & return & return & item 1 of argv & return & return & item 2 of argv',
+        'set r to display dialog msg buttons {"Don\'t run", "Run"} default button "Don\'t run" with title "Authentic" with icon caution giving up after 300',
+        'if gave up of r then return "no"',
+        'if button returned of r is "Run" then return "yes"',
+        'return "no"',
+        "end run",
+    ]
+    args = ["osascript"]
+    for line in script:
+        args += ["-e", line]
+    try:
+        r = subprocess.run(args + [title[:200], command[:1500]], capture_output=True, text=True, timeout=320)
+        return r.stdout.strip() == "yes"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _run_step(command: str) -> tuple[int, str]:
+    env = dict(os.environ)
+    env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + env.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+    try:
+        r = subprocess.run(["/bin/zsh", "-lc", command], cwd=str(HOME), env=env, capture_output=True, text=True,
+                           timeout=STEP_TIMEOUT, stdin=subprocess.DEVNULL)
+        out = (r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")
+        code = r.returncode
+    except subprocess.TimeoutExpired as e:
+        out = ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")) + f"\n(stopped after {STEP_TIMEOUT // 60} minutes)"
+        code = 124
+    except Exception as e:  # noqa: BLE001
+        out, code = f"Couldn't start it: {e}", 127
+    out = out.strip()
+    if len(out) > 12000:
+        out = out[:4000] + "\n…\n" + out[-8000:]
+    return code, out
+
+
+def run_commands(cfg: dict | None = None, token: str | None = None, watch: int = WATCH_SECONDS) -> None:
+    """Run approved command-center steps. Keeps watching for `watch` seconds while a task is active."""
+    import time
+    cfg = cfg or _read(CONFIG, None)
+    if not cfg:
+        sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
+    if token is None:
+        token, user_id = _access_token(cfg)
+    else:
+        user_id = (_read(SESSION, {}) or {}).get("user_id")
+    dev = _device(cfg)
+    base = {"apikey": cfg["key"], "Authorization": f"Bearer {token}"}
+    # "I'm here": lets the app show this Mac as connected.
+    try:
+        _http("POST", f"{cfg['url']}/rest/v1/agent_devices?on_conflict=user_id,device", {**base, "Prefer": "resolution=merge-duplicates,return=minimal"},
+              {"user_id": user_id, **dev, "last_seen": datetime.now(timezone.utc).isoformat()})
+    except RuntimeError as e:
+        print("Command center not ready on the server yet:", e)
+        return
+    agent = f"{cfg['url']}/functions/v1/agent"
+    deadline = time.time() + watch
+    while True:
+        active = _http("GET", f"{cfg['url']}/rest/v1/agent_tasks?status=in.(thinking,waiting,ready,running)&select=id,status,device&limit=20", base) or []
+        mine = [t for t in active if not t.get("device") or t.get("device") == dev["device"]]
+        if any(t["status"] == "ready" for t in mine):
+            job = _http("POST", agent, base, {"action": "claim", **dev}) or {}
+            step = job.get("step")
+            if step:
+                print(f"Command center: {step['title']}  $ {step['command']}")
+                why = blocked_reason(step["command"])
+                if why:
+                    _http("POST", agent, base, {"action": "result", "task_id": job["task_id"], "step_id": step["id"], "exit_code": 126, "output": f"Refused on this Mac: {why}"})
+                    continue
+                if step.get("risk") != "safe" and not cfg.get("trust_changes") and not _ask_on_mac(step["title"], step["command"]):
+                    _http("POST", agent, base, {"action": "result", "task_id": job["task_id"], "step_id": step["id"], "declined": True})
+                    continue
+                code, out = _run_step(step["command"])
+                _http("POST", agent, base, {"action": "result", "task_id": job["task_id"], "step_id": step["id"], "exit_code": code, "output": out})
+                deadline = max(deadline, time.time() + 20)  # keep going while there's work
+                continue
+        if not mine or time.time() > deadline:
+            return
+        time.sleep(3)
+
+
+def trust(arg: str = "") -> None:
     cfg = _read(CONFIG, None)
     if not cfg:
         sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
-    sync()
+    if arg in ("on", "off"):
+        cfg["trust_changes"] = arg == "on"
+        _write(CONFIG, cfg)
+    on = bool(cfg.get("trust_changes"))
+    print("Steps that change things:", "run as soon as you approve them in the app (no Mac prompt)." if on else "also ask you on this Mac before they run.")
+    print("Change it: python3 authentic_bridge.py trust on   (or off)")
+
+
+def tick() -> None:
+    """Every minute: run approved command-center steps, sync new messages, draft replies, send the ones you approved."""
+    cfg = _read(CONFIG, None)
+    if not cfg:
+        sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
+    token, _ = _access_token(cfg)
+    try:
+        run_commands(cfg, token)
+    except Exception as e:  # noqa: BLE001
+        print("Command center:", e)
+    try:
+        sync()
+    except SystemExit as e:  # no Messages access shouldn't stop the rest
+        print(e)
     token, _ = _access_token(cfg)
     draft_replies(cfg, token)
     send_approved(cfg, token)
@@ -423,6 +587,8 @@ def uninstall() -> None:
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "sync"
-    {"setup": setup, "sync": sync, "tick": tick, "send": send_approved, "status": status, "install": install, "uninstall": uninstall}.get(
-        cmd, lambda: sys.exit(__doc__)
-    )()
+    if cmd == "trust":
+        trust(sys.argv[2] if len(sys.argv) > 2 else "")
+        sys.exit(0)
+    {"setup": setup, "sync": sync, "tick": tick, "send": send_approved, "commands": run_commands, "status": status,
+     "install": install, "uninstall": uninstall}.get(cmd, lambda: sys.exit(__doc__))()
