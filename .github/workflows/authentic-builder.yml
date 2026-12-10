@@ -159,6 +159,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           if [ -n "$GEMINI_API_KEY" ]; then MODEL="$BUILDER_MODEL"; else MODEL="groq/openai/gpt-oss-120b"; fi
+          GROQ_API_KEY=$(printf %s "$GROQ_API_KEY" | grep -oE 'gsk_[A-Za-z0-9]+' | head -1 || true); export GROQ_API_KEY  # pasted keys can carry extra text
           {
             echo "You are building a change to Authentic, an Expo SDK 58 / React Native 0.88 app (Expo Router, TypeScript)."
             echo "The request, from the app's owner:"
