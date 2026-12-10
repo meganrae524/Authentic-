@@ -182,7 +182,7 @@ export default function Settings() {
             <View style={{ flex: 1 }}>
               <Text style={{ color: theme.text, fontSize: 16 }}>Authentic can curse</Text>
               <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>
-                {curse ? 'On: it talks the way you do. Replies it drafts for other people stay clean.' : 'Off: it always keeps it clean.'}
+                {curse ? 'On: it talks the way you do. Replies it drafts for other people stay clean.' : 'Off: it always keeps it clean. (test)'}
               </Text>
             </View>
             <Switch value={curse} onValueChange={(v) => { setCurse(v); prefs.setCurse(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
