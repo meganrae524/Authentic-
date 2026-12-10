@@ -15,6 +15,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
+import { cleanMood, memoriesUsed, toneFor } from "./feel.ts";
 import { freeAvailable, freeComplete, loadFreeKeys, streamFree } from "./free.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@3";
 import { strFromU8, unzipSync } from "npm:fflate@0.8";
@@ -108,8 +109,10 @@ interface AskBody {
   conversationId?: string | null; // newer apps: save this exchange in chat history
   attachments?: { name: string; type: string; data?: string; path?: string }[]; // photos / PDFs / text files (base64)
   curse?: boolean;    // Settings → "Authentic can curse" (default on: it matches how they talk)
+  mood?: { mood: string; strength: number }; // newer apps: an on-device mood label for this message (never the text)
+  voiceStyle?: "auto" | "sweet" | "straight"; // newer apps: how they want it to talk
 }
-interface Memory { content: string; category: string | null }
+interface Memory { content: string; category: string | null; created_at?: string | null }
 
 // ---------- THE PERSON: emotional profile + relevant data ----------
 
@@ -142,7 +145,7 @@ async function loadPerson(supabase: any, userId: string, question: string) {
     const orFilter = words.map((w) => `content.ilike.%${w.replace(/[%,()]/g, "")}%`).join(",");
     const { data } = await supabase
       .from("memories")
-      .select("content, category")
+      .select("content, category, created_at")
       .eq("user_id", userId)
       .or(orFilter)
       .limit(MAX_MEMORIES);
@@ -165,6 +168,7 @@ async function loadPerson(supabase: any, userId: string, question: string) {
     profile: dedupe(profile ?? []),
     life: dedupe([...related, ...(recent ?? [])]).slice(0, MAX_MEMORIES),
     relatedCount: related.length,
+    related,
   };
 }
 
@@ -583,7 +587,7 @@ Deno.serve(async (req) => {
     const space = typeof body.space === "string" ? body.space : "all";
     const curse = body.curse !== false;
     const tz = typeof body.timeZone === "string" && body.timeZone.length < 64 ? body.timeZone : "America/New_York";
-    const [{ profile, life, relatedCount }, live] = await Promise.all([
+    const [{ profile, life, relatedCount, related }, live] = await Promise.all([
       loadPerson(supabase, user.id, body.message),
       loadLifeContext(supabase, body.message, space, tz),
     ]);
@@ -624,7 +628,15 @@ Deno.serve(async (req) => {
 
     const convo = [...history, { role: "user", content: await userContent(body.message, body.attachments) }];
     const searches = body.voice ? Math.min(2, rules.searches) : rules.searches;
-    const voiceRules = body.voice ? VOICE_RULES : "";
+    // Emotional layer (newer apps only; older builds send neither field and get the same prompt as before).
+    const moodRead = cleanMood(body.mood);
+    const feel = moodRead || body.voiceStyle ? await toneFor(supabase, moodRead) : null;
+    const styleRule = body.voiceStyle === "sweet"
+      ? "\nVOICE THEY PICKED: Sweet. Warm, gentle and encouraging in every line; soften hard news (still say it)."
+      : body.voiceStyle === "straight"
+      ? "\nVOICE THEY PICKED: Straight talk. Direct and plain, no cushioning or reassurance padding; still kind, never cold."
+      : "";
+    const voiceRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.prompt + styleRule : "");
     const q = body.message;
     const build = await buildList(supabase, user.id, q);
     const prof = fitMemories(profile, 3600);
@@ -684,6 +696,7 @@ Deno.serve(async (req) => {
         sources: r.sources,
         model: r.model,
         effort,
+        ...(feel ? { tone: feel.tone, memories: memoriesUsed(related, r.text) } : {}),
       };
     };
     const logUsage = (r: { model: string; cost: number }) =>
@@ -733,7 +746,7 @@ Deno.serve(async (req) => {
           } else {
             const reply = replyOf(r);
             if (convId) {
-              await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: r.model, effort } });
+              await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: r.model, effort, ...(reply.memories?.length ? { memories: reply.memories } : {}) } });
               await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
             }
             send({ t: "done", reply });

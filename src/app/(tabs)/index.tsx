@@ -1,7 +1,7 @@
 // Main chat screen: answers stream in word by word, every chat is saved to history,
 // photos/files can be attached, and Talk opens voice mode.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 // The native tab bar's own safe area (knows the tab bar's real height on iOS 26).
 import { SafeAreaView as TabSafeArea } from 'react-native-screens/experimental';
@@ -23,6 +23,9 @@ import { Wordmark } from '@/components/Wordmark';
 import { display } from '@/lib/type';
 import { Aura } from '@/components/Aura';
 import { DEPTHS, depthLevel } from '@/components/DepthDial';
+import { MoodWave } from '@/components/Feel';
+import { FEEL, feelPrefs, moodTint, readMood, smoothMood, touchFor, type MoodRead, type VoiceStyle } from '@/lib/feel';
+import { loadWeek, logMood, type MoodDay } from '@/lib/moodData';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
@@ -57,6 +60,19 @@ export default function Chat() {
   const lastAsked = useRef<string | null>(null);
 
   const [voiceOn, setVoiceOn] = useState(false);
+
+  // Emotional layer: their mood right now (smoothed), how they want it to talk, Deep Focus, their week.
+  const [mood, setMood] = useState<MoodRead | null>(null);
+  const [voiceStyle, setVoiceStyle] = useState<VoiceStyle>(() => feelPrefs.voiceStyle());
+  const [focus, setFocus] = useState(false);
+  const [week, setWeek] = useState<MoodDay[]>([]);
+  const tint = FEEL ? moodTint(theme.accent, mood?.mood) : theme.accent;
+  const [chrome] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    Animated.timing(chrome, { toValue: focus ? 0.1 : 1, duration: 700, useNativeDriver: true }).start();
+  }, [focus, chrome]);
+  const onHome = messages.length === 0;
+  useEffect(() => { if (onHome && FEEL && feelPrefs.moodRead()) loadWeek().then(setWeek).catch(() => {}); }, [onHome]);
   // Always the latest messages and chat id, so voice mode's back-and-forth keeps the whole conversation.
   const messagesRef = useRef<Message[]>([]);
   const convRef = useRef<string | null>(null);
@@ -97,6 +113,7 @@ export default function Chat() {
             reply: r.meta?.knowledge ? {
               answer: r.content, knowledge: r.meta.knowledge, sources: r.meta.sources ?? [],
               model: r.meta.model ?? 'sonnet', effort: r.meta.effort ?? 'high',
+              memories: r.meta.memories,
             } : undefined,
           }));
     }).catch(() => {});
@@ -129,6 +146,9 @@ export default function Chat() {
       .filter((m) => !(m.role === 'assistant' && (m.error || m.streaming)) && m.content)
       .map((m) => ({ role: m.role, content: m.content }));
     const aid = newId('a');
+    // Read how this message feels, on this device. Only the label is sent and saved, never why.
+    const read = FEEL && feelPrefs.moodRead() && text ? smoothMood(readMood(text)) : null;
+    if (read) { setMood(read); logMood(read.mood, read.strength); }
     const mine = ++session.current;
     const live = () => session.current === mine;
     stick.current = true;
@@ -152,14 +172,17 @@ export default function Chat() {
 
     try {
       const withPaths = files.length ? await saveToFiles(files).catch(() => files) : files;
-      const reply: AuthenticReply = await streamAuthentic(text, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths }, {
+      const reply: AuthenticReply = await streamAuthentic(text, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null }, {
         delta: (t) => { pending += t; },
         status: setStatus,
         conversation: (id) => { if (live()) { convRef.current = id; setConversationId(id); } },
       });
       clearInterval(timer);
       pending = '';
-      if (live()) setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: reply.answer, reply } : m)));
+      if (live()) {
+        setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: reply.answer, reply } : m)));
+        if (FEEL) touchFor(reply.answer, read, text);
+      }
       return reply.answer;
     } catch (e) {
       clearInterval(timer);
@@ -192,12 +215,23 @@ export default function Chat() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
-        <IconButton glyph="✎" label="New chat" onPress={newChat} />
-        <View style={{ alignItems: 'center' }}>
+        <Animated.View style={{ flexDirection: 'row', gap: 8, opacity: chrome }}>
+          <IconButton glyph="✎" label="New chat" onPress={newChat} />
+        </Animated.View>
+        <Animated.View style={{ alignItems: 'center', opacity: chrome }}>
           <Wordmark size={26} center />
           <Text style={{ color: theme.muted, fontSize: 11, marginTop: 4, letterSpacing: 0.3 }}>{TAGLINE}</Text>
+        </Animated.View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {FEEL ? (
+            <View style={{ opacity: focus ? 0.45 : 1 }}>
+              <IconButton glyph="◐" label={focus ? 'Leave Deep Focus' : 'Deep Focus: only the words'} onPress={() => setFocus((f) => !f)} />
+            </View>
+          ) : null}
+          <Animated.View style={{ opacity: chrome }}>
+            <IconButton glyph="☰" label="Chats and settings" onPress={() => router.push('/menu')} />
+          </Animated.View>
         </View>
-        <IconButton glyph="☰" label="Chats and settings" onPress={() => router.push('/menu')} />
       </View>
 
       <TabSafeArea edges={{ bottom: true }} style={{ flex: 1 }}>
@@ -238,6 +272,7 @@ export default function Chat() {
                   </Pressable>
                 ))}
               </View>
+              {FEEL && week.length ? <MoodWave days={week} /> : null}
             </ScrollView>
           ) : (
             <View style={{ flex: 1 }}>
@@ -245,7 +280,11 @@ export default function Chat() {
                 ref={list}
                 data={messages}
                 keyExtractor={(m) => m.id}
-                renderItem={({ item }) => <MessageView m={item} />}
+                renderItem={({ item, index }) => (
+                  <MessageView m={item} focus={focus} tint={tint}
+                    latest={item.role === 'assistant' && index === messages.length - 1} />
+                )}
+                extraData={`${focus}${tint}`}
                 contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28 }}
                 // Render the whole conversation so "go to the end" really lands at the end.
                 initialNumToRender={Math.max(12, messages.length)}
@@ -264,7 +303,13 @@ export default function Chat() {
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
               />
-              {!atBottom ? (
+              {!atBottom && FEEL ? (
+                <Pressable onPress={() => toEnd(true)} accessibilityRole="button" accessibilityLabel="Jump to latest" hitSlop={8}
+                  style={({ pressed }) => ({ position: 'absolute', alignSelf: 'center', bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, backgroundColor: tint, opacity: (pressed ? 0.75 : 1) * (focus ? 0.5 : 1), shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } })}>
+                  <Text style={{ color: theme.onAccent, fontSize: 15, fontWeight: '700' }}>↓</Text>
+                  <Text style={{ color: theme.onAccent, fontSize: 13.5, fontWeight: '700' }}>Jump to latest</Text>
+                </Pressable>
+              ) : !atBottom ? (
                 <Pressable onPress={() => toEnd(true)} accessibilityRole="button" accessibilityLabel="Go to the latest message"
                   hitSlop={8}
                   style={({ pressed }) => ({ position: 'absolute', alignSelf: 'center', bottom: 14, width: 46, height: 46, borderRadius: 23, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } })}>
@@ -282,6 +327,10 @@ export default function Chat() {
               onPick={(m, e) => { setModel(m); setEffort(e); }}
               onSend={(t, f) => { send(t, f); }}
               onVoice={() => setVoiceOn(true)}
+              tint={tint}
+              focus={focus}
+              voiceStyle={voiceStyle}
+              onVoiceStyle={(v) => { setVoiceStyle(v); feelPrefs.setVoiceStyle(v); }}
             />
           </View>
         </View>

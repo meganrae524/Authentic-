@@ -10,6 +10,9 @@ import { connect, permissionStatus, syncNow, type SourceKey } from '@/lib/icloud
 import { prefs } from '@/lib/localPrefs';
 import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
 import { PlanCard } from '@/components/PlanCard';
+import { FEEL, feelPrefs } from '@/lib/feel';
+import { clearMoodHistory } from '@/lib/moodData';
+import { confirm } from '@/components/Calm';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
   { key: 'calendar', label: 'Calendar', desc: 'Every calendar on this device, iCloud included' },
@@ -26,6 +29,9 @@ export default function Settings() {
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [lock, setLock] = useState(prefs.faceIdLock());
   const [curse, setCurse] = useState(prefs.curse());
+  const [moodOn, setMoodOn] = useState(feelPrefs.moodRead());
+  const [hapticsOn, setHapticsOn] = useState(feelPrefs.haptics());
+  const [cleared, setCleared] = useState<string | null>(null);
   const [icon, setIconState] = useState<IconId>(currentIcon());
   const [imsg, setImsg] = useState<string | null>(null);
   const [callMe, setCallMe] = useState('');
@@ -188,6 +194,42 @@ export default function Settings() {
             <Switch value={curse} onValueChange={(v) => { setCurse(v); prefs.setCurse(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
           </View>
         </Card>
+
+        {/* Emotional layer: mood read, haptics, and clearing what it learned */}
+        {FEEL ? (
+          <>
+            <Label theme={theme}>Reading the room</Label>
+            <Card theme={theme}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.text, fontSize: 16 }}>Read my mood</Text>
+                  <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>
+                    {moodOn
+                      ? 'On: it senses how each message feels, on this device, and adapts its tone. Only a one-word mood is saved (never your words), just for you.'
+                      : 'Off: no mood is read or saved.'}
+                  </Text>
+                </View>
+                <Switch value={moodOn} onValueChange={(v) => { setMoodOn(v); feelPrefs.setMoodRead(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+              </View>
+              {Platform.OS !== 'web' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: theme.text, fontSize: 16 }}>Soft haptics</Text>
+                    <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>A gentle tap when it gets you, a firmer one when something matters</Text>
+                  </View>
+                  <Switch value={hapticsOn} onValueChange={(v) => { setHapticsOn(v); feelPrefs.setHaptics(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+                </View>
+              ) : null}
+              <Pressable accessibilityRole="button" style={{ marginTop: 14 }}
+                onPress={() => confirm('Clear your mood history and tone feedback?', 'Clear', async () => {
+                  setCleared((await clearMoodHistory()) ? 'Cleared.' : "Couldn't clear it. Try again.");
+                })}>
+                <Text style={{ color: theme.accent, fontSize: 15, fontWeight: '600' }}>Clear mood history</Text>
+                {cleared ? <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>{cleared}</Text> : null}
+              </Pressable>
+            </Card>
+          </>
+        ) : null}
 
         {/* Privacy */}
         <Label theme={theme}>Privacy</Label>
