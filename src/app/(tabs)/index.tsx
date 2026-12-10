@@ -266,8 +266,9 @@ export default function Chat() {
               />
               {!atBottom ? (
                 <Pressable onPress={() => toEnd(true)} accessibilityRole="button" accessibilityLabel="Go to the latest message"
-                  style={({ pressed }) => ({ position: 'absolute', alignSelf: 'center', bottom: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } })}>
-                  <Text style={{ color: theme.accent, fontSize: 18, fontWeight: '700', marginTop: -1 }}>↓</Text>
+                  hitSlop={8}
+                  style={({ pressed }) => ({ position: 'absolute', alignSelf: 'center', bottom: 14, width: 46, height: 46, borderRadius: 23, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.75 : 1, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } })}>
+                  <Text style={{ color: theme.onAccent, fontSize: 22, fontWeight: '700', marginTop: -1 }}>↓</Text>
                 </Pressable>
               ) : null}
             </View>

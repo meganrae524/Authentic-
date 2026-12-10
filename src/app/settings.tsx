@@ -25,6 +25,7 @@ export default function Settings() {
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [lock, setLock] = useState(prefs.faceIdLock());
+  const [curse, setCurse] = useState(prefs.curse());
   const [icon, setIconState] = useState<IconId>(currentIcon());
   const [imsg, setImsg] = useState<string | null>(null);
   const [callMe, setCallMe] = useState('');
@@ -172,6 +173,20 @@ export default function Settings() {
           <Pressable onPress={() => Linking.openURL(BRIDGE_GUIDE)} style={{ marginTop: 10 }}>
             <Text style={{ color: theme.accent, fontWeight: '600', fontSize: 14 }}>Mac setup steps</Text>
           </Pressable>
+        </Card>
+
+        {/* How Authentic talks */}
+        <Label theme={theme}>How Authentic talks</Label>
+        <Card theme={theme}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: theme.text, fontSize: 16 }}>Authentic can curse</Text>
+              <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>
+                {curse ? 'On: it talks the way you do. Replies it drafts for other people stay clean.' : 'Off: it always keeps it clean.'}
+              </Text>
+            </View>
+            <Switch value={curse} onValueChange={(v) => { setCurse(v); prefs.setCurse(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+          </View>
         </Card>
 
         {/* Privacy */}

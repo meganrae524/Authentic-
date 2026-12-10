@@ -1,15 +1,17 @@
 # Authentic's builder: builds what you ask Authentic for, for free.
 #
 #   1. You ask Authentic to add or change something in the app → it lands on the build list.
-#   2. Every 30 minutes this takes the next request, writes the code with Gemini (free tier),
-#      checks it (TypeScript + lint), opens a pull request and posts a web preview.
+#   2. Every 30 minutes this takes the next request, writes the code with a free AI (Groq, or
+#      Gemini if GEMINI_API_KEY is set), checks it (TypeScript + lint) and opens a pull request
+#      (plus a web preview when EXPO_TOKEN is set).
 #   3. Authentic tells you it's ready with the preview link. Say "ship it" in Authentic.
-#   4. The next run merges it and puts it live: web right away, phones by instant update.
+#   4. The next run merges it and puts it live on the web (GitHub Pages) right away
+#      (and phones by instant update when EXPO_TOKEN is set).
 #
 # Only app screens and components (src/, assets/) can be changed here. Server code, build
 # settings and secrets are off limits to the builder.
 #
-# Repository secrets: BUILDER_KEY, GEMINI_API_KEY, EXPO_TOKEN
+# Repository secrets: BUILDER_KEY and GROQ_API_KEY (or GEMINI_API_KEY). EXPO_TOKEN is optional.
 name: Authentic builder
 
 on:
@@ -28,6 +30,7 @@ concurrency:
 env:
   BUILDER_URL: https://fnjxtrlnvdahcpeqvxcg.supabase.co/functions/v1/builder
   BUILDER_MODEL: gemini/gemini-flash-latest
+  HAS_EXPO: ${{ secrets.EXPO_TOKEN != '' }}
 
 jobs:
   ship:
@@ -71,21 +74,25 @@ jobs:
           cache-dependency-path: repo/package-lock.json
 
       - if: steps.approved.outputs.count != '0'
+        name: Put it live on the web
+        working-directory: repo
+        run: |
+          npm ci
+          npm run predeploy
+          git config user.name "Authentic builder"
+          git config user.email "builder@users.noreply.github.com"
+          npx gh-pages --nojekyll -d dist -m "Authentic builder: approved requests"
+
+      - if: steps.approved.outputs.count != '0' && env.HAS_EXPO == 'true'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - if: steps.approved.outputs.count != '0'
-        name: Put it live (web + instant phone update)
+      - if: steps.approved.outputs.count != '0' && env.HAS_EXPO == 'true'
+        name: Instant phone update
         working-directory: repo
         run: |
-          npm ci
-          node -e 'const f="app.json",j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:""};require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
-          npx expo export -p web --output-dir dist-eas
-          WEB_BASE='' WEB_DIST=dist-eas node scripts/web-install.mjs
-          git checkout app.json
-          eas deploy --prod --export-dir dist-eas --non-interactive
           eas update --channel production --environment production --non-interactive --message "Authentic builder: approved requests" || echo "phone update skipped"
 
       - if: steps.approved.outputs.count != '0'
@@ -146,7 +153,9 @@ jobs:
         working-directory: repo
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
+          if [ -n "$GEMINI_API_KEY" ]; then MODEL="$BUILDER_MODEL"; else MODEL="groq/openai/gpt-oss-120b"; fi
           {
             echo "You are building a change to Authentic, an Expo SDK 58 / React Native 0.88 app (Expo Router, TypeScript)."
             echo "The request, from the app's owner:"
@@ -159,7 +168,7 @@ jobs:
             echo "- Make the smallest change that fully does what was asked. Keep everything else working exactly as it is."
             echo "- Text the user sees is warm, short and plain English."
           } > ../prompt.txt
-          aider --model "$BUILDER_MODEL" --yes-always --no-auto-commits --no-check-update --no-show-model-warnings \
+          aider --model "$MODEL" --yes-always --no-auto-commits --no-check-update --no-show-model-warnings \
                 --no-gitignore --no-analytics --read AGENTS.md --map-tokens 4096 \
                 --chat-history-file ../aider.chat.md --input-history-file ../aider.input \
                 --message-file ../prompt.txt > ../aider.log 2>&1 || true
@@ -193,13 +202,13 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           git diff --stat HEAD~1 > ../stat.txt
 
-      - if: steps.code.outputs.result == 'ok'
+      - if: steps.code.outputs.result == 'ok' && env.HAS_EXPO == 'true'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - if: steps.code.outputs.result == 'ok'
+      - if: steps.code.outputs.result == 'ok' && env.HAS_EXPO == 'true'
         name: Web preview
         id: preview
         working-directory: repo
@@ -222,7 +231,7 @@ jobs:
         run: |
           id="${{ steps.next.outputs.id }}"
           case "$RESULT" in
-            ok)      status=ready;  summary="Built and checked. Changed: $(tail -1 stat.txt 2>/dev/null). Look at the preview, then say \"ship it\"." ;;
+            ok)      status=ready;  summary="Built and checked. Changed: $(tail -1 stat.txt 2>/dev/null). Say \"ship it\" to put it live." ;;
             nothing) status=failed; summary="The builder couldn't work out what to change. Try asking again with a bit more detail (which screen, what it should do)." ;;
             outside) status=failed; summary="This one needs changes outside the app screens (server or build settings), so it's been passed to a human builder." ;;
             broken)  status=failed; summary="The builder's first try broke a check, so nothing was changed. It's been passed to a human builder." ;;

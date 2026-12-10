@@ -1,6 +1,7 @@
 // Talks to the Supabase "ask" brain (supabase/functions/ask).
 import { fetch as streamFetch } from 'expo/fetch';
 import { DEMO, supabase, supabaseUrl, supabasePublishableKey } from './supabase';
+import { prefs } from './localPrefs';
 
 export type ModelKey = 'haiku' | 'sonnet' | 'opus' | 'fable';
 export type Effort = 'high' | 'xhigh' | 'max';
@@ -37,7 +38,7 @@ export async function askAuthentic(
 ): Promise<AuthenticReply> {
   if (DEMO) return demoReply(opts);
   const body = {
-    message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice,
+    message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice, curse: prefs.curse(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   let { data, error } = await supabase.functions.invoke('ask', { body });
@@ -70,7 +71,7 @@ export async function streamAuthentic(
   const token = s.session?.access_token;
   if (!token) throw new Error('Please sign in again.');
   const body = JSON.stringify({
-    message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice,
+    message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice, curse: prefs.curse(),
     conversationId: opts.conversationId ?? null, stream: true,
     attachments: (opts.attachments ?? []).map((a) => ({ name: a.name, type: a.type, data: a.data, path: a.path })),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

@@ -30,6 +30,10 @@ export const prefs = {
   setupDone: () => read<boolean>('authentic.setupDone', false),
   setSetupDone: (on: boolean) => write('authentic.setupDone', on),
 
+  // Settings → "Authentic can curse". On: it matches how you talk. Off: always clean.
+  curse: () => read<boolean>('authentic.curse', true),
+  setCurse: (on: boolean) => write('authentic.curse', on),
+
   lastSync: () => read<number>('authentic.lastSync', 0),
   setLastSync: (t: number) => write('authentic.lastSync', t),
 
