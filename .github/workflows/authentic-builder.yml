@@ -175,7 +175,7 @@ jobs:
           # Free tiers have daily limits per model, so if one is used up, try the next.
           for m in $MODEL groq/qwen/qwen3.8-27b groq/openai/gpt-oss-20b; do
             aider --model "$m" --yes-always --no-auto-commits --no-check-update --no-show-model-warnings \
-                  --no-gitignore --no-analytics --read AGENTS.md --map-tokens 4096 \
+                  --no-gitignore --no-analytics --read AGENTS.md --map-tokens "$([ "${m%%/*}" = groq ] && echo 1024 || echo 4096)" \
                   --chat-history-file ../aider.chat.md --input-history-file ../aider.input \
                   --message-file ../prompt.txt > ../aider.log 2>&1 || true
             if git status --porcelain | grep -vq '\.aider'; then break; fi
