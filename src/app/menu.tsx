@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { deleteConversation, listConversations, renameConversation, when, type Conversation } from '@/lib/chats';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
+import { OSINT_ENABLED } from '@/lib/flags';
 
 function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
   return (
@@ -78,6 +79,7 @@ export default function Menu() {
         <Row theme={theme} icon="✎" label="New chat" onPress={() => router.dismissTo({ pathname: '/', params: { fresh: String(Date.now()) } })} />
         <Row theme={theme} icon="◎" label="You: memories & files" onPress={() => { router.back(); router.navigate('/you'); }} />
         <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
+        {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
         <TextInput value={search} onChangeText={setSearch} placeholder="Search chats" placeholderTextColor={theme.muted}
           style={{ marginTop: 8, marginHorizontal: 4, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10 }} />
