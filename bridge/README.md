@@ -8,25 +8,22 @@ Run it on every Mac you use. They all merge into the same account, and nothing i
 
 ## Set up (5 minutes, one time)
 
-1. **Download the helper.** Open https://github.com/meganrae524/Authentic-/blob/main/bridge/authentic_bridge.py → click the **Download raw file** button (the arrow, top right of the code) → it saves to **Downloads**.
+1. **Let Terminal read Messages.** Open **System Settings** → **Privacy & Security** → **Full Disk Access** → turn on **Terminal**. If it asks, click **Quit & Reopen**.
 
-2. **Let Terminal read Messages.** Open **System Settings** → **Privacy & Security** → **Full Disk Access** → turn on **Terminal**. If it asks, click **Quit & Reopen**.
+2. **Download the helper.** Open **Terminal**, paste this one line and press Enter:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/meganrae524/Authentic-/main/bridge/authentic_bridge.py -o ~/Downloads/authentic_bridge.py
+   ```
 
-3. **Sign in.** Open **Terminal** and paste:
+3. **Sign in.** Paste this and press Enter:
    ```
    python3 ~/Downloads/authentic_bridge.py setup
    ```
-   It asks for:
-   - **Supabase Project URL** and **publishable key**: Supabase → your project → **Project Settings** → **API Keys**
-   - Your Authentic **email** and **password**. The password is never saved, only a private sign-in token.
+   It asks only two things: your Authentic **email**, then your **password** (nothing shows while you type; your password is never saved, only a private sign-in token). Don't paste anything else while it's asking: whatever you paste next becomes the answer.
 
-   Then it syncs your last 30 days of messages.
+   It syncs your last 30 days of messages and turns on automatic sync (every minute).
 
-4. **Turn on automatic replies (runs every minute):**
-   ```
-   python3 ~/Downloads/authentic_bridge.py install
-   ```
-   It prints a path that looks like `/Library/Developer/.../python3`. Copy it, then go to **System Settings** → **Full Disk Access** → click **+** → press **Cmd + Shift + G** → paste the path → **Open** → make sure it's turned **on**.
+4. **Let it run on its own.** At the end it prints a path that looks like `/Library/Frameworks/Python.framework/.../Python` or `/Library/Developer/.../python3`. Copy it, then go to **System Settings** → **Full Disk Access** → click **+** → press **Cmd + Shift + G** → paste the path → **Open** → make sure it's turned **on**.
 
 5. **Check it.** In the Authentic app: **Settings** → **iMessages** should say **Connected** with your newest message time.
 

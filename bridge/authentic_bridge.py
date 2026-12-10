@@ -38,6 +38,10 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# Authentic's server: the public project address and public (publishable) key, same as in the app.
+AUTHENTIC_URL = "https://fnjxtrlnvdahcpeqvxcg.supabase.co"
+AUTHENTIC_KEY = "sb_publishable_J9fPW8_9ot_mNXJWVnr7Vw_8RWW4XHO"
+
 HOME = Path.home()
 APP_DIR = HOME / ".authentic"
 CONFIG = APP_DIR / "config.json"
@@ -99,11 +103,12 @@ def _http(method: str, url: str, headers: dict, body=None):
 # ---------------------------------------------------------------- auth
 def setup() -> None:
     print("Authentic Mac bridge setup\n")
+    # Authentic's own server (public address + public key). Only your email and password are asked.
     cfg = _read(CONFIG, {})
-    url = input(f"Supabase Project URL [{cfg.get('url', '')}]: ").strip() or cfg.get("url", "")
-    key = input("Supabase publishable key (starts with sb_publishable_): ").strip() or cfg.get("key", "")
-    if not url.startswith("https://") or not key:
-        sys.exit("Both the Project URL and publishable key are needed. Find them in Supabase → Project Settings → API Keys.")
+    url = os.environ.get("AUTHENTIC_URL") or cfg.get("url") or AUTHENTIC_URL
+    key = os.environ.get("AUTHENTIC_KEY") or cfg.get("key") or AUTHENTIC_KEY
+    if not str(url).startswith("https://") or not str(key).startswith("sb_"):
+        url, key = AUTHENTIC_URL, AUTHENTIC_KEY
     _write(CONFIG, {"url": url.rstrip("/"), "key": key})
     email = input("Your Authentic email: ").strip()
     password = getpass.getpass("Your Authentic password (not saved): ")
@@ -113,6 +118,8 @@ def setup() -> None:
     check_access()
     print("Running a first sync of the last 30 days...")
     sync()
+    print("\nTurning on automatic sync (every minute)...")
+    install()
 
 
 def _access_token(cfg: dict) -> tuple[str, str]:
