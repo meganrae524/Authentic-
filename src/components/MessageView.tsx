@@ -9,9 +9,10 @@ import * as Haptics from 'expo-haptics';
 import { knowledgeLabel, type AuthenticReply } from '@/lib/ask';
 import { copyText, plainText } from '@/lib/copy';
 import { useTheme } from '@/lib/theme';
+import { REPORT_REASONS, reportAnswer, type ReportReason } from '@/lib/reports';
 import { Markdown } from './Markdown';
 import { Aura } from './Aura';
-import { CheckIcon, CopyIcon, SelectIcon } from './Icons';
+import { CheckIcon, CopyIcon, FlagIcon, SelectIcon } from './Icons';
 
 export type MessageFile = { name: string; type: string; uri?: string };
 
@@ -23,6 +24,7 @@ export function MessageView({ m }: { m: Message }) {
   const { theme } = useTheme();
   const [sheet, setSheet] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const text = m.role === 'assistant' ? plainText(m.content) : m.content;
 
@@ -43,8 +45,10 @@ export function MessageView({ m }: { m: Message }) {
     <>
       <HoldMenu visible={sheet} onClose={() => setSheet(false)}
         onCopy={() => { setSheet(false); doCopy(); }}
-        onSelect={() => { setSheet(false); setSelecting(true); }} />
+        onSelect={() => { setSheet(false); setSelecting(true); }}
+        onReport={m.role === 'assistant' ? () => { setSheet(false); setReporting(true); } : undefined} />
       <SelectText visible={selecting} text={text} onClose={() => setSelecting(false)} />
+      <ReportSheet visible={reporting} text={text} onClose={() => setReporting(false)} />
     </>
   );
 
@@ -107,6 +111,7 @@ export function MessageView({ m }: { m: Message }) {
             <ActionChip label={copied ? 'Copied' : 'Copy'} onPress={doCopy}
               icon={copied ? <CheckIcon color={theme.accent} /> : <CopyIcon color={theme.soft} />} active={copied} />
             <ActionChip label="Select text" onPress={() => setSelecting(true)} icon={<SelectIcon color={theme.soft} />} />
+            <ActionChip label="Report" onPress={() => setReporting(true)} icon={<FlagIcon color={theme.soft} />} />
             {r ? <Text style={{ color: theme.muted, fontSize: 12, flexShrink: 1 }}>{knowledgeLabel(r)}</Text> : null}
           </View>
           {r?.sources.filter((s) => s.cited).slice(0, 4).map((s) => (
@@ -149,7 +154,7 @@ function MenuRow({ label, icon, onPress }: { label: string; icon: React.ReactNod
 }
 
 // Press-and-hold menu (iPhone/iPad).
-function HoldMenu({ visible, onClose, onCopy, onSelect }: { visible: boolean; onClose: () => void; onCopy: () => void; onSelect: () => void }) {
+function HoldMenu({ visible, onClose, onCopy, onSelect, onReport }: { visible: boolean; onClose: () => void; onCopy: () => void; onSelect: () => void; onReport?: () => void }) {
   const { theme } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -158,6 +163,74 @@ function HoldMenu({ visible, onClose, onCopy, onSelect }: { visible: boolean; on
           <MenuRow label="Copy" icon={<CopyIcon size={20} color={theme.text} />} onPress={onCopy} />
           <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
           <MenuRow label="Select text" icon={<SelectIcon size={20} color={theme.text} />} onPress={onSelect} />
+          {onReport ? (
+            <>
+              <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
+              <MenuRow label="Report this answer" icon={<FlagIcon size={20} color={theme.text} />} onPress={onReport} />
+            </>
+          ) : null}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// Report an Authentic answer (wrong, harmful, offensive…). Needed for App Store Guideline 1.2.
+function ReportSheet({ visible, text, onClose }: { visible: boolean; text: string; onClose: () => void }) {
+  const { theme } = useTheme();
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [note, setNote] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const close = () => { onClose(); setTimeout(() => { setReason(null); setNote(''); setSent(false); setBusy(false); }, 250); };
+  const submit = async () => {
+    if (!reason || busy) return;
+    setBusy(true);
+    await reportAnswer(text, reason, note);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setSent(true);
+    setBusy(false);
+    setTimeout(close, 1400);
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }} onPress={close}>
+        <Pressable style={{ backgroundColor: theme.raised, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, borderWidth: 1, borderColor: theme.border, gap: 14 }}>
+          {sent ? (
+            <View style={{ alignItems: 'center', paddingVertical: 20, gap: 10 }}>
+              <CheckIcon size={28} color={theme.accent} />
+              <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>Thank you — report sent</Text>
+              <Text style={{ color: theme.muted, fontSize: 14, textAlign: 'center' }}>We review flagged answers and use them to make Authentic better.</Text>
+            </View>
+          ) : (
+            <>
+              <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>Report this answer</Text>
+              <Text style={{ color: theme.muted, fontSize: 14 }}>What was wrong with it?</Text>
+              <View style={{ gap: 8 }}>
+                {REPORT_REASONS.map((o) => (
+                  <Pressable key={o.key} onPress={() => setReason(o.key)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: reason === o.key ? theme.accent : theme.border, backgroundColor: reason === o.key ? theme.surface : 'transparent' }}>
+                    <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: reason === o.key ? theme.accent : theme.border, alignItems: 'center', justifyContent: 'center' }}>
+                      {reason === o.key ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.accent }} /> : null}
+                    </View>
+                    <Text style={{ color: theme.text, fontSize: 15, flexShrink: 1 }}>{o.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <TextInput value={note} onChangeText={setNote} placeholder="Add a detail (optional)" placeholderTextColor={theme.muted} multiline
+                style={{ color: theme.text, fontSize: 15, minHeight: 56, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 12, textAlignVertical: 'top' }} />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Pressable onPress={close} style={{ flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 999, borderWidth: 1, borderColor: theme.border }}>
+                  <Text style={{ color: theme.soft, fontSize: 15, fontWeight: '600' }}>Cancel</Text>
+                </Pressable>
+                <Pressable onPress={submit} disabled={!reason || busy} style={{ flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 999, backgroundColor: reason && !busy ? theme.accent : theme.surface }}>
+                  <Text style={{ color: reason && !busy ? theme.onAccent : theme.muted, fontSize: 15, fontWeight: '700' }}>{busy ? 'Sending…' : 'Send report'}</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
         </Pressable>
       </Pressable>
     </Modal>

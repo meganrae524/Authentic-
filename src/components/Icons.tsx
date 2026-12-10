@@ -70,6 +70,12 @@ export const SelectIcon = ({ size = 15, color, stroke = 1.8 }: P) => (
   </Svg>
 );
 
+export const FlagIcon = ({ size = 15, color, stroke = 1.8 }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M6 21V4m0 1h10.5l-2 3.5 2 3.5H6" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
 export const ChevronIcon = ({ size = 16, color, stroke = 1.8 }: P) => (
   <Svg {...base(size)}><Path d="M9 6l6 6-6 6" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" /></Svg>
 );
