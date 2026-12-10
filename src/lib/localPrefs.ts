@@ -29,6 +29,9 @@ export const prefs = {
   // True once the person finished or skipped the setup guide on this device.
   setupDone: () => read<boolean>('authentic.setupDone', false),
   setSetupDone: (on: boolean) => write('authentic.setupDone', on),
+  // Same, per account, so a new account on this phone still gets the guide.
+  setupDoneFor: (userId: string) => read<boolean>(`authentic.setupDone.${userId}`, false),
+  setSetupDoneFor: (userId: string) => write(`authentic.setupDone.${userId}`, true),
 
   // Settings → "Authentic can curse". On: it matches how you talk. Off: always clean.
   curse: () => read<boolean>('authentic.curse', true),

@@ -10,6 +10,7 @@ import { connect, permissionStatus, syncNow, type SourceKey } from '@/lib/icloud
 import { prefs } from '@/lib/localPrefs';
 import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
 import { PlanCard } from '@/components/PlanCard';
+import { Backdrop } from '@/components/Backdrop';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
   { key: 'calendar', label: 'Calendar', desc: 'Every calendar on this device, iCloud included' },
@@ -97,6 +98,7 @@ export default function Settings() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+      <Backdrop />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 }}>
         <Text style={{ color: theme.text, fontSize: 20, fontWeight: '600' }}>Settings</Text>
         <Pressable onPress={() => router.back()} hitSlop={10}>

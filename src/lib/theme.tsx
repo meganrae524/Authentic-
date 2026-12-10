@@ -1,7 +1,7 @@
 // Authentic themes: 3 choices.
-//   classic  = olive + baby pink (the look for everyone, Megan's signature)
+//   espresso = rich espresso brown + champagne gold (the look everyone starts on)
+//   classic  = olive + baby pink
 //   olive    = olive green + champagne
-//   espresso = espresso brown + champagne gold
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -13,7 +13,7 @@ import { prefs } from './localPrefs';
 export const BASES = {
   olive:    { bg: '#2B3324', surface: '#353F2C', raised: '#3F4A35', text: '#F3EFE6', soft: '#E4E0D6', muted: '#9AA38E' },
   moss:     { bg: '#232B22', surface: '#2E382C', raised: '#38432F', text: '#F2EFE4', soft: '#E0DED2', muted: '#94A08D' },
-  espresso: { bg: '#2A221D', surface: '#362C26', raised: '#41352E', text: '#F5EEE6', soft: '#E6DDD3', muted: '#A39385' },
+  espresso: { bg: '#1E1612', surface: '#2B201B', raised: '#382A23', text: '#F8F1E7', soft: '#EADFD1', muted: '#B39F8B' },
   deepOlive: { bg: '#1E2518', surface: '#273020', raised: '#303A28', text: '#F2EFE4', soft: '#E0DED2', muted: '#98A08A' },
   charcoal: { bg: '#262824', surface: '#30332E', raised: '#3A3D37', text: '#F1EFEA', soft: '#DFDDD7', muted: '#999B92' },
 } as const;
@@ -28,7 +28,7 @@ export const ACCENTS = {
   amberOrange:   { c: '#D9762B', on: '#2E1704' },
   burntOrange:   { c: '#C2602A', on: '#FFF3E8' },
   honey:         { c: '#D9A441', on: '#2E1F04' },
-  champagneGold: { c: '#D6BE8A', on: '#2E2410' },
+  champagneGold: { c: '#DCC28C', on: '#2A1D0C' },
   cream:         { c: '#EFE6D2', on: '#2B2618' },
   sand:          { c: '#CDB99A', on: '#2B2216' },
   sage:          { c: '#A9B79A', on: '#1E2618' },
@@ -45,12 +45,15 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
+  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
   { id: 'olive', label: 'Olive + champagne', base: 'olive' as BaseKey, accent: 'champagneGold' as AccentKey },
-  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
 ] as const;
 
-export const DEFAULT_THEME = 'classic';
+export const DEFAULT_THEME = 'espresso';
+// Bumped when the default look changes: looks saved before this go to the new default,
+// so everyone lands on espresso once. A look picked after that sticks.
+const THEME_VERSION = 2;
 // Older saved choices that no longer exist land on today's equivalents.
 const RENAMED: Record<string, string> = { pick: 'olive', amber: 'olive', earth: 'olive', forest: 'olive' };
 
@@ -64,10 +67,23 @@ export interface Theme {
   accent: string; onAccent: string; accentSoft: string; accentRing: string;
   /** The underline under the Authentic logo, matching the app icon. */
   logoLine: string;
+  /** Screen backdrop: a soft warm glow at the top fading into a deeper base. */
+  glow: string; deep: string;
+  /** Lighter and deeper ends of the accent, for gradient buttons. */
+  accentHi: string; accentLo: string;
+  /** Thin accent-tinted edge for cards and fields. */
+  edge: string;
 }
 
+// Per-theme backdrop colors (glow at the top, deeper at the bottom).
+const BACKDROP: Record<string, { glow: string; deep: string }> = {
+  espresso: { glow: '#4A3426', deep: '#140E0B' },
+  classic: { glow: '#3F4A33', deep: '#1D2318' },
+  olive: { glow: '#3F4A33', deep: '#1D2318' },
+};
+
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { olive: '#A8865F', classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
+const LOGO_LINE: Record<string, string> = { olive: '#A8865F', classic: '#C4A084', espresso: '#B08A5E', earth: '#6E7A44', forest: '#7A5236' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
@@ -75,15 +91,20 @@ export function buildTheme(id: ThemeId): Theme {
   const a = ACCENTS[t.accent] as { c: string; on: string; ring?: string };
   return {
     id: t.id, ...b,
-    border: 'rgba(243,239,230,0.10)',
+    border: hexToRgba(a.c, 0.14),
     accent: a.c, onAccent: a.on,
     accentSoft: hexToRgba(a.c, 0.16),
     accentRing: a.ring ?? 'transparent',
     logoLine: LOGO_LINE[t.id] ?? '#C4A084',
+    ...(BACKDROP[t.id] ?? { glow: b.raised, deep: b.bg }),
+    accentHi: mix(a.c, '#FFFFFF', 0.22),
+    accentLo: mix(a.c, '#000000', 0.18),
+    edge: hexToRgba(a.c, 0.18),
   };
 }
 
 export function autoTheme(user?: User | null): ThemeId {
+  if (Number(user?.user_metadata?.theme_v ?? 0) < THEME_VERSION) return DEFAULT_THEME;
   const saved = String(user?.user_metadata?.theme ?? '');
   const chosen = RENAMED[saved] ?? saved;
   if (THEME_CHOICES.some((t) => t.id === chosen)) return chosen as ThemeId;
@@ -124,7 +145,7 @@ export function ThemeProvider({ user, children }: { user: User | null; children:
     theme: buildTheme(id),
     setTheme: (next: ThemeId) => {
       setChosen(next);
-      supabase.auth.updateUser({ data: { theme: next } }).catch(() => {});
+      supabase.auth.updateUser({ data: { theme: next, theme_v: THEME_VERSION } }).catch(() => {});
     },
   }), [id]);
 
@@ -136,4 +157,10 @@ export const useTheme = () => useContext(Ctx);
 function hexToRgba(hex: string, alpha: number) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+function mix(hex: string, with_: string, amt: number) {
+  const a = parseInt(hex.slice(1), 16), b = parseInt(with_.slice(1), 16);
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - amt) + ((b >> sh) & 255) * amt);
+  return '#' + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join('');
 }

@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { deleteConversation, listConversations, renameConversation, when, type Conversation } from '@/lib/chats';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
+import { Backdrop } from '@/components/Backdrop';
 
 function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
   return (
@@ -66,6 +67,7 @@ export default function Menu() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+      <Backdrop />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 8, paddingBottom: 4 }}>
         <Text style={{ color: theme.text, ...display(28) }}>Chats</Text>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close"

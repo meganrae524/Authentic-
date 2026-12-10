@@ -24,6 +24,10 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
           letterSpacing: letters * 0.16,
           // letterSpacing adds space after the last letter too; this keeps it visually centered.
           marginRight: -letters * 0.16,
+          // A soft glow so the gold reads like it's lit.
+          textShadowColor: theme.accentSoft,
+          textShadowOffset: { width: 0, height: 0 },
+          textShadowRadius: letters * 0.35,
         }}>
         AUTHENTIC
       </Text>

@@ -9,6 +9,7 @@ import { addMemory, deleteMemory, listMemories, updateMemory, type MemoryRow, CA
 import { deleteFile, listFiles, openFileUrl, type StoredFile } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
+import { Backdrop } from '@/components/Backdrop';
 
 export default function You() {
   const { theme } = useTheme();
@@ -60,6 +61,7 @@ export default function You() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
+      <Backdrop />
       <ScrollView
         contentContainerStyle={{ padding: 18, paddingBottom: 140, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         keyboardShouldPersistTaps="handled"

@@ -34,8 +34,8 @@
       "output": "single",
       "name": "Authentic",
       "shortName": "Authentic",
-      "themeColor": "#2B3324",
-      "backgroundColor": "#2B3324"
+      "themeColor": "#1E1612",
+      "backgroundColor": "#1E1612"
     },
     "plugins": [
       "expo-router",
@@ -126,7 +126,7 @@
       ]
     ],
     "scheme": "authentic",
-    "backgroundColor": "#2B3324",
+    "backgroundColor": "#1E1612",
     "experiments": {
       "typedRoutes": true,
       "baseUrl": "/Authentic-"
