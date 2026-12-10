@@ -15,6 +15,8 @@ export const BASES = {
   moss:     { bg: '#232B22', surface: '#2E382C', raised: '#38432F', text: '#F2EFE4', soft: '#E0DED2', muted: '#94A08D' },
   espresso: { bg: '#2A221D', surface: '#362C26', raised: '#41352E', text: '#F5EEE6', soft: '#E6DDD3', muted: '#A39385' },
   deepOlive: { bg: '#1E2518', surface: '#273020', raised: '#303A28', text: '#F2EFE4', soft: '#E0DED2', muted: '#98A08A' },
+  greyOlive: { bg: '#2D3128', surface: '#373B31', raised: '#41463A', text: '#F0EFEA', soft: '#DEDDD7', muted: '#9EA196' },
+  sageOlive: { bg: '#343C2C', surface: '#3E4735', raised: '#48523E', text: '#F3F1E8', soft: '#E2E0D6', muted: '#A7AE98' },
   charcoal: { bg: '#262824', surface: '#30332E', raised: '#3A3D37', text: '#F1EFEA', soft: '#DFDDD7', muted: '#999B92' },
 } as const;
 
@@ -43,6 +45,10 @@ export const ACCENTS = {
   copper:        { c: '#C4875A', on: '#24140A' },
   steel:         { c: '#A9B5BF', on: '#151C22' },
   sageGlow:      { c: '#AFC79E', on: '#18220F' },
+  powderBlue:    { c: '#B3CDE0', on: '#152330' },
+  skyBlue:       { c: '#9CC7E8', on: '#10212F' },
+  icyBlue:       { c: '#C8DDE9', on: '#162431' },
+  dustyBlue:     { c: '#9DB3C7', on: '#131D28' },
   blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
 } as const;
 
@@ -57,6 +63,12 @@ export const THEME_CHOICES = [
   { id: 'oliveSlate', label: 'Olive + slate blue', base: 'olive' as BaseKey, accent: 'slateBlue' as AccentKey },
   { id: 'oliveCopper', label: 'Olive + copper', base: 'olive' as BaseKey, accent: 'copper' as AccentKey },
   { id: 'forestSteel', label: 'Deep forest + steel', base: 'deepOlive' as BaseKey, accent: 'steel' as AccentKey },
+  { id: 'olivePowder', label: 'Olive + powder blue', base: 'olive' as BaseKey, accent: 'powderBlue' as AccentKey },
+  { id: 'oliveSky', label: 'Olive + sky blue', base: 'olive' as BaseKey, accent: 'skyBlue' as AccentKey },
+  { id: 'forestIcy', label: 'Deep olive + icy blue', base: 'deepOlive' as BaseKey, accent: 'icyBlue' as AccentKey },
+  { id: 'greyOliveDusty', label: 'Grey olive + dusty blue', base: 'greyOlive' as BaseKey, accent: 'dustyBlue' as AccentKey },
+  { id: 'mossPowder', label: 'Moss + powder blue', base: 'moss' as BaseKey, accent: 'powderBlue' as AccentKey },
+  { id: 'sageSky', label: 'Sage olive + sky blue', base: 'sageOlive' as BaseKey, accent: 'skyBlue' as AccentKey },
   { id: 'charcoalSage', label: 'Charcoal olive + sage', base: 'charcoal' as BaseKey, accent: 'sageGlow' as AccentKey },
 ] as const;
 
@@ -77,7 +89,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { oliveBlue: '#7F98AC', oliveSlate: '#6E8197', oliveCopper: '#8E6040', forestSteel: '#7D8892', charcoalSage: '#7F9472', olive: '#A8865F', classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
+const LOGO_LINE: Record<string, string> = { olivePowder: '#8199AC', oliveSky: '#7398B5', forestIcy: '#8EA3B0', greyOliveDusty: '#74879A', mossPowder: '#8199AC', sageSky: '#7398B5', oliveBlue: '#7F98AC', oliveSlate: '#6E8197', oliveCopper: '#8E6040', forestSteel: '#7D8892', charcoalSage: '#7F9472', olive: '#A8865F', classic: '#C4A084', espresso: '#A8865F', earth: '#6E7A44', forest: '#7A5236' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
