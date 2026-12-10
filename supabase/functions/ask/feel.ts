@@ -78,7 +78,9 @@ TONE FOR THIS REPLY: ${STYLES[mood][style]}
 HOW TO MAKE IT LAND (always): listen first: mirror one or two of their exact key words so they know you heard them. Validate specifics, never generic praise ("you handled X well", not "you're amazing"). When helping, ask or answer "what would make this easier for you?". Match timing: mid-stress is for relief, not lessons; save bigger reflections for when they're calmer. Never label their emotion clinically or say "I detect"; just respond like someone who gets it.${notes.length ? `
 THEY TOLD YOU recently that replies ${notes.join(" and ")}. Adjust for that.` : ""}${landed >= 3 ? `
 They've said your replies landed ${landed} times lately: keep what's working.` : ""}`;
-  return { prompt, tone: { mood, style } };
+  // A one-line version for the free engine's small "slim" retry, which has a tight size cap.
+  const short = `\nTONE (they seem ${feel}): ${STYLES[mood][style]} Mirror their key words; praise specifics, not generic.`;
+  return { prompt, short, tone: { mood, style } };
 }
 
 // ---------- Memory chips ----------

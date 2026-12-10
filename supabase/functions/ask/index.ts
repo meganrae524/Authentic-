@@ -638,6 +638,8 @@ Deno.serve(async (req) => {
       ? "\nVOICE THEY PICKED: Straight talk. Direct and plain, no cushioning or reassurance padding; still kind, never cold."
       : "";
     const voiceRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.prompt + styleRule : "");
+    // The slim retry exists because the free tier caps request size: keep the tone hint to one line there.
+    const slimRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.short + styleRule : "");
     const q = body.message;
     const build = await buildList(supabase, user.id, q);
     const prof = fitMemories(profile, 3600);
@@ -645,8 +647,8 @@ Deno.serve(async (req) => {
     // Same prompt without their texts/calendar/contacts (for engines that might keep what's sent).
     const systemPrivate = systemPrompt(name, prof, fitMemories(life, 1600), "", space, nowText, q, build, curse) + voiceRules;
     // A slimmer version, used automatically if a request is still too big for the free tier.
-    const slimSys = systemPrompt(name, fitMemories(profile, 2200), fitMemories(life, 600), fitText(live.text, 1200), space, nowText, q, build, curse) + voiceRules;
-    const slimPrivate = systemPrompt(name, fitMemories(profile, 2200), fitMemories(life, 600), "", space, nowText, q, build, curse) + voiceRules;
+    const slimSys = systemPrompt(name, fitMemories(profile, 2200), fitMemories(life, 600), fitText(live.text, 1200), space, nowText, q, build, curse) + slimRules;
+    const slimPrivate = systemPrompt(name, fitMemories(profile, 2200), fitMemories(life, 600), "", space, nowText, q, build, curse) + slimRules;
     const userId: string = user.id;
     const anthropicKey: string = apiKey;
 
