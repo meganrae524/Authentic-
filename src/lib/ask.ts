@@ -2,6 +2,7 @@
 import { fetch as streamFetch } from 'expo/fetch';
 import { DEMO, supabase, supabaseUrl, supabasePublishableKey } from './supabase';
 import { prefs } from './localPrefs';
+import type { MoodRead, VoiceStyle } from './feel';
 
 export type ModelKey = 'haiku' | 'sonnet' | 'opus' | 'fable';
 export type Effort = 'high' | 'xhigh' | 'max';
@@ -29,6 +30,9 @@ export interface AuthenticReply {
   effort: Effort;
   // Set when their pick wasn't in their plan and a lighter one answered instead.
   plan?: { tier: string; usedPct: number; requested?: { model: ModelKey; effort: Effort } };
+  // Emotional layer: which tone it used (for "Did that land?") and saved memories it drew on.
+  tone?: { mood: MoodRead['mood']; style: string };
+  memories?: { text: string; category: string | null; at: string | null }[];
 }
 
 export async function askAuthentic(
@@ -59,12 +63,12 @@ export async function askAuthentic(
 export async function streamAuthentic(
   message: string,
   history: ChatTurn[],
-  opts: { model: ModelKey; effort: Effort; space?: string; voice?: boolean; conversationId?: string | null; attachments?: Attachment[] },
+  opts: { model: ModelKey; effort: Effort; space?: string; voice?: boolean; conversationId?: string | null; attachments?: Attachment[]; mood?: MoodRead | null; voiceStyle?: VoiceStyle | null },
   on: { delta: (t: string) => void; status?: (s: string) => void; conversation?: (id: string) => void },
 ): Promise<AuthenticReply> {
   if (DEMO) {
     const r = await demoReply(opts);
-    for (const w of r.answer.split(/(\s+)/)) { on.delta(w); await new Promise((x) => setTimeout(x, 12)); }
+    for (const w of r.answer.split(/(\s+)/)) { on.delta(w); await new Promise((x) => setTimeout(x, process.env.EXPO_PUBLIC_DEMO_SLOW === '1' ? 90 : 12)); }
     return r;
   }
   const { data: s } = await supabase.auth.getSession();
@@ -73,6 +77,8 @@ export async function streamAuthentic(
   const body = JSON.stringify({
     message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice, curse: prefs.curse(),
     conversationId: opts.conversationId ?? null, stream: true,
+    ...(opts.mood ? { mood: opts.mood } : {}),
+    ...(opts.voiceStyle && opts.voiceStyle !== 'auto' ? { voiceStyle: opts.voiceStyle } : {}),
     attachments: (opts.attachments ?? []).map((a) => ({ name: a.name, type: a.type, data: a.data, path: a.path })),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
@@ -137,8 +143,19 @@ export function knowledgeLabel(r: AuthenticReply): string {
 }
 
 // Sample answer for demo mode (screenshots), never used in the real app.
-async function demoReply(opts: { model: ModelKey; effort: Effort }): Promise<AuthenticReply> {
-  await new Promise((r) => setTimeout(r, 600));
+async function demoReply(opts: { model: ModelKey; effort: Effort; mood?: MoodRead | null }): Promise<AuthenticReply> {
+  await new Promise((r) => setTimeout(r, process.env.EXPO_PUBLIC_DEMO_SLOW === '1' ? 4000 : 600));
+  if (opts.mood && opts.mood.mood !== 'calm') {
+    return {
+      answer: "That sounds like a lot landing on you at once, and you're still showing up for all of it.\n\nLet's make the next hour lighter. **One thing first:** send the short update you've been putting off. Two lines is enough, and it takes the biggest weight off.\n\nEverything else can wait until that's done. What would make the rest of today easier for you?",
+      knowledge: { emotionalProfile: true, yourData: true, realSources: false },
+      sources: [],
+      model: opts.model,
+      effort: opts.effort,
+      tone: { mood: opts.mood.mood, style: 'a' },
+      memories: [{ text: 'Works best with one clear next step when things pile up', category: 'communication', at: new Date(Date.now() - 6 * 86400_000).toISOString() }],
+    };
+  }
   return {
     answer:
       "You've got a full week, so let's protect your energy first.\n\n**Monday**\n- Finish the proposal draft in the morning, when you think clearest\n- Block 30 minutes after lunch with nothing in it\n\n**Wednesday**\n- Team check-in, bring the two decisions you need from them\n\nOne thing: you've stacked three late nights. Want me to move Thursday's call so you get a real evening off?",

@@ -12,6 +12,9 @@ import { useTheme } from '@/lib/theme';
 import { REPORT_REASONS, reportAnswer, type ReportReason } from '@/lib/reports';
 import { Markdown } from './Markdown';
 import { Aura } from './Aura';
+import { FlowLine, LandCheck, MemoryChips, Ripple } from './Feel';
+import { FEEL } from '@/lib/feel';
+import { SANS } from '@/lib/type';
 import { CheckIcon, CopyIcon, FlagIcon, SelectIcon } from './Icons';
 
 export type MessageFile = { name: string; type: string; uri?: string };
@@ -20,7 +23,15 @@ export type Message =
   | { id: string; role: 'user'; content: string; files?: MessageFile[] }
   | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number };
 
-export function MessageView({ m }: { m: Message }) {
+export function MessageView({ m, latest = false, focus = false, tint }: {
+  m: Message;
+  /** The newest answer gets "Did that land?". */
+  latest?: boolean;
+  /** Deep Focus: only the words remain. */
+  focus?: boolean;
+  /** The accent, nudged toward their mood. */
+  tint?: string;
+}) {
   const { theme } = useTheme();
   const [sheet, setSheet] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -75,7 +86,7 @@ export function MessageView({ m }: { m: Message }) {
               borderWidth: 1, borderColor: theme.accentRing,
             }}
           >
-            <Text selectable={Platform.OS === 'web'} style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22 }}>{m.content}</Text>
+            <Text selectable={Platform.OS === 'web'} style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{m.content}</Text>
           </Pressable>
         ) : null}
         {copied ? <Text style={{ color: theme.muted, fontSize: 12 }}>Copied</Text> : null}
@@ -93,8 +104,16 @@ export function MessageView({ m }: { m: Message }) {
       ) : m.content ? (
         // On the web you can drag to select like any page; on iPhone, press and hold for Copy / Select text.
         <Pressable onLongPress={hold} delayLongPress={400} disabled={!done || Platform.OS === 'web'}>
-          <Markdown text={m.content + (m.streaming ? ' ▍' : '')} />
+          {FEEL && done && r?.memories?.length && !focus ? <MemoryChips items={r.memories} /> : null}
+          <Markdown text={m.content + (m.streaming && !FEEL ? ' ▍' : '')} serif={FEEL} />
+          {FEEL && m.streaming ? <FlowLine color={tint} /> : null}
         </Pressable>
+      ) : FEEL ? (
+        // While it thinks: a sonar ripple, like a thought forming in water.
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: -4 }}>
+          <Ripple size={40} color={tint} />
+          <Text style={{ color: theme.soft, fontSize: 15, fontFamily: SANS }}>{m.status || 'Thinking…'}</Text>
+        </View>
       ) : (
         // While it thinks: a living glow that pulses harder the deeper it's going.
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -10 }}>
@@ -105,7 +124,7 @@ export function MessageView({ m }: { m: Message }) {
       {m.streaming && m.content && m.status && m.status !== 'Thinking…' ? (
         <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{m.status}</Text>
       ) : null}
-      {done && (
+      {done && !focus && (
         <View style={{ marginTop: 12, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <ActionChip label={copied ? 'Copied' : 'Copy'} onPress={doCopy}
@@ -121,6 +140,7 @@ export function MessageView({ m }: { m: Message }) {
               </Text>
             </Pressable>
           ))}
+          {FEEL && latest ? <LandCheck key={m.id} tone={r?.tone} /> : null}
         </View>
       )}
       {menus}

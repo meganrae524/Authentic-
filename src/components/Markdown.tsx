@@ -9,6 +9,11 @@ const SERIF = Platform.select({
   web: 'PlayfairDisplay_700Bold, "Playfair Display", Didot, Georgia, serif',
   default: 'PlayfairDisplay_700Bold',
 });
+// Authentic's own voice: a warm, literary serif for its answers (yours stay in the clean sans).
+export const READING_SERIF = Platform.select({
+  web: 'Lora_400Regular, Lora, Georgia, "Times New Roman", serif',
+  default: 'Lora_400Regular',
+});
 const MONO = Platform.select({ ios: 'Menlo', web: 'ui-monospace, SFMono-Regular, Menlo, monospace', default: 'monospace' });
 
 // Drag-to-select on the web. On iPhone/iPad, press and hold the answer for Copy / Select text
@@ -144,10 +149,12 @@ function parse(src: string): Block[] {
   return out;
 }
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, serif = false }: { text: string; serif?: boolean }) {
   const { theme } = useTheme();
   const blocks = parse(text);
-  const body = { color: theme.soft, fontSize: BODY, lineHeight: LINE, fontFamily: SANS } as const;
+  const body = serif
+    ? ({ color: theme.text, fontSize: BODY + 0.5, lineHeight: LINE + 2, fontFamily: READING_SERIF } as const)
+    : ({ color: theme.soft, fontSize: BODY, lineHeight: LINE, fontFamily: SANS } as const);
 
   return (
     <View style={{ gap: 12 }}>
