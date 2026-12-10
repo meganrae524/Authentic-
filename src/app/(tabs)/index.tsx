@@ -22,7 +22,6 @@ import { Wordmark } from '@/components/Wordmark';
 import { display } from '@/lib/type';
 import { Aura } from '@/components/Aura';
 import { DEPTHS, depthLevel } from '@/components/DepthDial';
-import { Backdrop } from '@/components/Backdrop';
 import { needsSetup } from '@/lib/setupGate';
 
 let idCounter = 0;
@@ -193,7 +192,6 @@ export default function Chat() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
-      <Backdrop />
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
         <IconButton glyph="✎" label="New chat" onPress={newChat} />

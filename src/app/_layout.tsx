@@ -10,7 +10,6 @@ import { ThemeProvider, useTheme } from '@/lib/theme';
 import SignIn from '@/components/SignIn';
 import { LockGate } from '@/components/LockGate';
 import { SpaceProvider } from '@/lib/spaceContext';
-import { Backdrop } from '@/components/Backdrop';
 
 
 export default function RootLayout() {
@@ -42,7 +41,6 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
   if (!ready)
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Backdrop />
         <ActivityIndicator color={theme.accent} />
       </View>
     );

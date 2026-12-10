@@ -6,7 +6,6 @@ import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { Wordmark } from '@/components/Wordmark';
-import { AccentFill, Backdrop } from '@/components/Backdrop';
 
 export default function SignIn() {
   const { theme } = useTheme();
@@ -34,13 +33,12 @@ export default function SignIn() {
   };
 
   const field = (on: boolean) => ({
-    backgroundColor: on ? theme.raised : theme.surface, color: theme.text, borderRadius: 16, borderWidth: 1,
-    borderColor: on ? theme.accent : theme.edge, paddingHorizontal: 18, paddingVertical: 16, fontSize: 16,
+    backgroundColor: theme.surface, color: theme.text, borderRadius: 16, borderWidth: 1,
+    borderColor: on ? theme.muted : theme.border, paddingHorizontal: 18, paddingVertical: 16, fontSize: 16,
   }) as const;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Backdrop />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 28 }} keyboardShouldPersistTaps="handled">
           <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
@@ -53,9 +51,7 @@ export default function SignIn() {
             </Text>
 
             <View style={{
-              backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: 24, padding: 18, gap: 12,
-              borderWidth: 1, borderColor: theme.edge,
-              shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 24, shadowOffset: { width: 0, height: 12 },
+              gap: 12,
             }}>
               <TextInput style={field(focus === 'email')} placeholder="you@email.com" placeholderTextColor={theme.muted}
                 autoCapitalize="none" autoComplete="email" textContentType="emailAddress" keyboardType="email-address"
@@ -71,11 +67,9 @@ export default function SignIn() {
                 style={({ pressed }) => ({
                   borderRadius: 16, paddingVertical: 17, alignItems: 'center', marginTop: 4,
                   backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentRing,
-                  shadowColor: theme.accent, shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 6 },
                   transform: [{ scale: pressed ? 0.98 : 1 }],
                 })}
               >
-                <AccentFill radius={16} />
                 {busy ? <ActivityIndicator color={theme.onAccent} /> : (
                   <Text style={{ color: theme.onAccent, fontSize: 17, fontWeight: '700', letterSpacing: 0.3 }}>{mode === 'in' ? 'Sign in' : 'Create account'}</Text>
                 )}

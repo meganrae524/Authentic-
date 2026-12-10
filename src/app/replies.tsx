@@ -1,5 +1,4 @@
 // Replies: your texts and emails, answered the way you would.
-import { Backdrop } from '@/components/Backdrop';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -88,7 +87,6 @@ export default function Replies() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-      <Backdrop />
       <ScrollView
         contentContainerStyle={{ padding: 18, paddingBottom: 80, gap: 14, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={theme.accent} />}

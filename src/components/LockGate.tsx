@@ -5,7 +5,6 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { prefs } from '@/lib/localPrefs';
 import { useTheme } from '@/lib/theme';
 import { Wordmark } from '@/components/Wordmark';
-import { Backdrop } from '@/components/Backdrop';
 
 const RELOCK_AFTER_MS = 60_000;
 
@@ -46,7 +45,6 @@ export function LockGate({ children }: { children: ReactNode }) {
   if (!locked) return <>{children}</>;
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
-      <Backdrop />
       <Wordmark size={44} center />
       <Text style={{ color: theme.muted, fontSize: 15 }}>Locked</Text>
       <Pressable

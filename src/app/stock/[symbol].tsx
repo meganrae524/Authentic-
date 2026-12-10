@@ -1,5 +1,4 @@
 // One stock: price, chart, what you own, and deep long-term analysis through Chat.
-import { Backdrop } from '@/components/Backdrop';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,7 +52,6 @@ export default function Stock() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-      <Backdrop />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/invest'))} hitSlop={10}>
           <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>‹ Back</Text>

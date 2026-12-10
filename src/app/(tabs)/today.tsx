@@ -14,7 +14,6 @@ import { useSpace } from '@/lib/spaceContext';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { AddLine, Label } from '@/components/Calm';
-import { Backdrop } from '@/components/Backdrop';
 
 type DeviceEntry = Awaited<ReturnType<typeof todayFromDevice>>[number];
 const KINDS = Object.keys(ITEM_KINDS) as Item['kind'][];
@@ -80,7 +79,6 @@ export default function Today() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
-      <Backdrop />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 18, paddingBottom: 140, maxWidth: 760, width: '100%', alignSelf: 'center', gap: 30 }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={theme.accent} />}

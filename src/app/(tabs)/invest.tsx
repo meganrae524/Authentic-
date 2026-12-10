@@ -1,6 +1,5 @@
 // Invest tab: portfolio, long-term goals, holdings and watchlist, with live prices.
 // Deep analysis goes through Chat, where Authentic researches with real sources.
-import { Backdrop } from '@/components/Backdrop';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -96,7 +95,6 @@ export default function Invest() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
-      <Backdrop />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 18, paddingBottom: 120, gap: 30, maxWidth: 760, width: '100%', alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={theme.accent} />}

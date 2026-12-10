@@ -12,7 +12,6 @@ import { markSetupDone } from '@/lib/setupGate';
 import { buildTheme, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
 import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
 import { display } from '@/lib/type';
-import { AccentFill, Backdrop } from '@/components/Backdrop';
 
 const HARD_NEWS = ['Straight and blunt', 'Gentle first, then the truth', 'Numbers and facts first', 'With a little humor'];
 const TAKE_IN = ['Show me (visuals, examples)', 'Step by step', 'Big picture first', 'Short and to the point', 'Examples from my own life'];
@@ -67,7 +66,6 @@ export default function Setup() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-      <Backdrop />
       {/* Progress + skip */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 8 }}>
         <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.raised }}>
@@ -200,9 +198,7 @@ export default function Setup() {
             </Pressable>
           ) : null}
           <Pressable onPress={next} disabled={saving} accessibilityRole="button"
-            style={{ flex: 1, paddingVertical: 15, borderRadius: 14, alignItems: 'center', backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentRing,
-              shadowColor: theme.accent, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } }}>
-            <AccentFill radius={14} />
+            style={{ flex: 1, paddingVertical: 15, borderRadius: 14, alignItems: 'center', backgroundColor: theme.accent, borderWidth: 1, borderColor: theme.accentRing }}>
             <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '700' }}>
               {saving ? 'Saving…' : step === 0 ? "Let's go" : step === STEPS - 1 ? 'Start chatting' : 'Next'}
             </Text>

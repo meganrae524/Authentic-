@@ -13,7 +13,6 @@ import { REPORT_REASONS, reportAnswer, type ReportReason } from '@/lib/reports';
 import { Markdown } from './Markdown';
 import { Aura } from './Aura';
 import { CheckIcon, CopyIcon, FlagIcon, SelectIcon } from './Icons';
-import { Backdrop } from '@/components/Backdrop';
 
 export type MessageFile = { name: string; type: string; uri?: string };
 
@@ -245,7 +244,6 @@ function SelectText({ visible, text, onClose }: { visible: boolean; text: string
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-        <Backdrop />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 14 }}>
           <Pressable hitSlop={10} onPress={async () => {
             if (await copyText(text)) { setCopied(true); setTimeout(() => setCopied(false), 1500); }

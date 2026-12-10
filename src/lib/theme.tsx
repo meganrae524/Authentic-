@@ -34,7 +34,7 @@ export const ACCENTS = {
   amberOrange:   { c: '#D9762B', on: '#2E1704' },
   burntOrange:   { c: '#C2602A', on: '#FFF3E8' },
   honey:         { c: '#D9A441', on: '#2E1F04' },
-  champagneGold: { c: '#DCC28C', on: '#2A1D0C' },
+  champagneGold: { c: '#D6BE8A', on: '#2A1D0C' },
   cream:         { c: '#EFE6D2', on: '#2B2618' },
   sand:          { c: '#CDB99A', on: '#2B2216' },
   sage:          { c: '#A9B79A', on: '#1E2618' },
@@ -44,12 +44,12 @@ export const ACCENTS = {
   cocoaBrown:    { c: '#9C6A44', on: '#FFF4EA' },
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
-  stoneGrey:     { c: '#C9CBC3', on: '#1F231A' },
-  silver:        { c: '#B8BDB3', on: '#161B12' },
-  fogGrey:       { c: '#DAD9D3', on: '#2A3024' },
-  auburn:        { c: '#B4532F', on: '#FFF2EA' },
-  redOrange:     { c: '#D0583A', on: '#FFF3EC' },
-  tulumClay:     { c: '#C9774F', on: '#FFF4EA' },
+  stoneGrey:     { c: '#BEBFB7', on: '#1F231A' },
+  silver:        { c: '#AEB2A8', on: '#161B12' },
+  fogGrey:       { c: '#CFCEC7', on: '#2A3024' },
+  auburn:        { c: '#9E5A3F', on: '#FFF2EA' },
+  redOrange:     { c: '#B0573D', on: '#FFF3EC' },
+  tulumClay:     { c: '#B57A5C', on: '#FFF4EA' },
   blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
 } as const;
 
@@ -86,27 +86,8 @@ export interface Theme {
   accent: string; onAccent: string; accentSoft: string; accentRing: string;
   /** The underline under the Authentic logo, matching the app icon. */
   logoLine: string;
-  /** Screen backdrop: a soft warm glow at the top fading into a deeper base. */
-  glow: string; deep: string;
-  /** Lighter and deeper ends of the accent, for gradient buttons. */
-  accentHi: string; accentLo: string;
-  /** Thin accent-tinted edge for cards and fields. */
-  edge: string;
 }
 
-// Per-theme backdrop colors (glow at the top, deeper at the bottom).
-const BACKDROP: Record<string, { glow: string; deep: string }> = {
-  espresso: { glow: '#4A3426', deep: '#140E0B' },
-  classic: { glow: '#3F4A33', deep: '#1D2318' },
-  olive: { glow: '#3F4A33', deep: '#1D2318' },
-  oliveStone: { glow: '#465138', deep: '#1E2419' },
-  forestSilver: { glow: '#34402B', deep: '#12160E' },
-  mossFog: { glow: '#56614A', deep: '#262C20' },
-  oliveAuburn: { glow: '#4A4A30', deep: '#1B2016' },
-  forestEmber: { glow: '#3E3A26', deep: '#12160E' },
-  tulum: { glow: '#5A3E2A', deep: '#1A1510' },
-  tulumOlive: { glow: '#4D4A30', deep: '#1A1B12' },
-};
 
 // Underline under the Authentic logo, per theme.
 const LOGO_LINE: Record<string, string> = { oliveStone: '#8F9486', forestSilver: '#7F8578', mossFog: '#9A9E90', oliveAuburn: '#8C5A3C', forestEmber: '#9A4F36', tulum: '#B89A72', tulumOlive: '#B89A72', olive: '#A8865F', classic: '#C4A084', espresso: '#B08A5E', earth: '#6E7A44', forest: '#7A5236' };
@@ -117,15 +98,11 @@ export function buildTheme(id: ThemeId): Theme {
   const a = ACCENTS[t.accent] as { c: string; on: string; ring?: string };
   return {
     id: t.id, ...b,
-    border: hexToRgba(a.c, 0.14),
+    border: 'rgba(243,239,230,0.09)',
     accent: a.c, onAccent: a.on,
     accentSoft: hexToRgba(a.c, 0.16),
     accentRing: a.ring ?? 'transparent',
     logoLine: LOGO_LINE[t.id] ?? '#C4A084',
-    ...(BACKDROP[t.id] ?? { glow: b.raised, deep: b.bg }),
-    accentHi: mix(a.c, '#FFFFFF', 0.22),
-    accentLo: mix(a.c, '#000000', 0.18),
-    edge: hexToRgba(a.c, 0.18),
   };
 }
 
@@ -185,11 +162,6 @@ function hexToRgba(hex: string, alpha: number) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
-function mix(hex: string, with_: string, amt: number) {
-  const a = parseInt(hex.slice(1), 16), b = parseInt(with_.slice(1), 16);
-  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - amt) + ((b >> sh) & 255) * amt);
-  return '#' + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join('');
-}
 
 // Preview builds only (screenshots): ?theme=<id> in the web address shows that look.
 function previewTheme(): ThemeId | null {
