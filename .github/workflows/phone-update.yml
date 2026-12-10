@@ -1,0 +1,50 @@
+# Put the latest app changes on everyone's iPhone/iPad right away (no App Store review needed for
+# JavaScript-only changes), and on the web.
+#
+# Run it: GitHub → Actions → "Phone update" → Run workflow (works from the GitHub app on your phone).
+# Needs the EXPO_TOKEN repository secret (same one the iOS release uses).
+name: Phone update
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: What changed (shows in Expo)
+        type: string
+        default: Latest from main
+
+concurrency:
+  group: phone-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Put it live on the web
+        run: |
+          npm run predeploy
+          git config user.name "Authentic"
+          git config user.email "updates@users.noreply.github.com"
+          npx gh-pages --nojekyll -d dist -m "Phone update: ${{ inputs.message }}" -r "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Instant update to iPhone and iPad
+        run: eas update --channel production --environment production --non-interactive --message "${{ inputs.message }}"
