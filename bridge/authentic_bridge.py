@@ -29,6 +29,7 @@ import os
 import re
 import shutil
 import sqlite3
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -66,11 +67,29 @@ def _write(path: Path, data) -> None:
     os.chmod(path, 0o600)
 
 
+def _ssl_context():
+    # Python from python.org on a Mac ships without certificates ("CERTIFICATE_VERIFY_FAILED").
+    # Use Python's own store when it has one, otherwise the Mac's built-in one.
+    ctx = ssl.create_default_context()
+    if not ctx.get_ca_certs():
+        for cafile in ("/etc/ssl/cert.pem", "/private/etc/ssl/cert.pem"):
+            if os.path.exists(cafile):
+                ctx = ssl.create_default_context(cafile=cafile)
+                break
+    return ctx
+
+
+_SSL = None
+
+
 def _http(method: str, url: str, headers: dict, body=None):
+    global _SSL
+    if _SSL is None:
+        _SSL = _ssl_context()
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json", **headers})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=60, context=_SSL) as r:
             raw = r.read()
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
