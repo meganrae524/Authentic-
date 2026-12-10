@@ -43,6 +43,7 @@ jobs:
         env:
           BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
         run: |
+          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | tr -d '[:space:]"')  # pasted keys can carry a stray newline or quotes
           # Not set up yet (secrets missing): do nothing, quietly.
           if [ -z "$BUILDER_KEY" ]; then echo "count=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" -d '{"action":"approved"}' > approved.json
@@ -100,6 +101,7 @@ jobs:
         env:
           BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
         run: |
+          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | tr -d '[:space:]"')  # pasted keys can carry a stray newline or quotes
           jq -r '.requests[].id' approved.json | while read -r id; do
             curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" \
               -d "$(jq -n --arg id "$id" '{action:"report", id:$id, status:"shipped", summary:"Live now on the web. Phones get it the next time Authentic opens."}')"
@@ -117,6 +119,7 @@ jobs:
         env:
           BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
         run: |
+          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | tr -d '[:space:]"')  # pasted keys can carry a stray newline or quotes
           if [ -z "$BUILDER_KEY" ]; then echo "id=" >> "$GITHUB_OUTPUT"; exit 0; fi
           curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" -d '{"action":"next"}' > next.json
           id=$(jq -r '.request.id // empty' next.json)
@@ -229,6 +232,7 @@ jobs:
           PR: ${{ steps.pr.outputs.url }}
           PREVIEW: ${{ steps.preview.outputs.url }}
         run: |
+          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | tr -d '[:space:]"')  # pasted keys can carry a stray newline or quotes
           id="${{ steps.next.outputs.id }}"
           case "$RESULT" in
             ok)      status=ready;  summary="Built and checked. Changed: $(tail -1 stat.txt 2>/dev/null). Say \"ship it\" to put it live." ;;
