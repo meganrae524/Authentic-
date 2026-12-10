@@ -347,19 +347,19 @@ Authentic is built by someone trained in reading people and studying open-source
 ## Make it yours: three themes
 
 <div align="center">
+<img src="docs/screenshots/theme-classic.png" width="220" alt="Olive + baby pink theme" />&nbsp;
 <img src="docs/screenshots/theme-olive.png" width="220" alt="Olive + champagne theme" />&nbsp;
-<img src="docs/screenshots/theme-espresso.png" width="220" alt="Espresso + champagne gold theme" />&nbsp;
-<img src="docs/screenshots/theme-classic.png" width="220" alt="Olive + baby pink theme" />
-<br/><sub>Olive + champagne · Espresso + champagne gold · Olive + baby pink</sub>
+<img src="docs/screenshots/theme-espresso.png" width="220" alt="Espresso + champagne gold theme" />
+<br/><sub>Olive + baby pink (the Authentic look) · Olive + champagne · Espresso + champagne gold</sub>
 </div>
 
 Every theme is dark, warm and calm on purpose: earthy colors that feel like a quiet room, not a tech dashboard, and easy on your eyes at night. Each theme changes everything together: the background, cards, buttons, the glow behind the question, the Deep / Deeper / Max dial and the line under the Authentic wordmark.
 
 | Theme | Background | Accent | The feel | Who it's for |
 |---|---|---|---|---|
-| **Olive + champagne** | Olive `#2B3324` | Champagne `#D6BE8A` | Grounded and natural. Like a garden at dusk with warm light coming through. | The default for everyone. It works for anyone. |
+| **Olive + baby pink** | Olive `#2B3324` | Baby pink `#F4B6C2` | Soft but confident. Feminine without being loud. | **The Authentic look, for everyone.** Megan's signature. |
+| **Olive + champagne** | Olive `#2B3324` | Champagne `#D6BE8A` | Grounded and natural. Like a garden at dusk with warm light coming through. | Anyone who wants it earthier. |
 | **Espresso + champagne gold** | Espresso `#2A221D` | Champagne gold `#D6BE8A` | Rich and cozy. Coffee-house warmth with a touch of luxury. | Anyone who wants it deeper and warmer. |
-| **Olive + baby pink** | Olive `#2B3324` | Baby pink `#F4B6C2` | Soft but confident. Feminine without being loud. | Megan's own look, and anyone who loves pink. |
 
 Change it anytime: **Settings → Theme**. It switches instantly, with no restart.
 

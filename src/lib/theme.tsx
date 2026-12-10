@@ -1,6 +1,6 @@
 // Authentic themes: 3 choices.
-//   olive    = olive green + champagne (the automatic look for everyone: works for anyone)
-//   classic  = olive + baby pink (Megan's)
+//   classic  = olive + baby pink (the look for everyone, Megan's signature)
+//   olive    = olive green + champagne
 //   espresso = espresso brown + champagne gold
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
@@ -45,12 +45,12 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
+  { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
   { id: 'olive', label: 'Olive + champagne', base: 'olive' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
-  { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
 ] as const;
 
-export const DEFAULT_THEME = 'olive';
+export const DEFAULT_THEME = 'classic';
 // Older saved choices that no longer exist land on today's equivalents.
 const RENAMED: Record<string, string> = { pick: 'olive', amber: 'olive', earth: 'olive', forest: 'olive' };
 
