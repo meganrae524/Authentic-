@@ -56,8 +56,8 @@ async function refusal(label: string, res: Response) {
 export type Depth = "high" | "xhigh" | "max";
 const DEPTH = {
   high: { reasoning: "medium", tokens: 6000, note: "" },
-  xhigh: { reasoning: "high", tokens: 9000, note: "\n\nDEPTH: DEEPER. Go past the obvious answer: look at it from several angles, include what most people miss, the trade-offs and the second-order effects." },
-  max: { reasoning: "high", tokens: 14000, note: "\n\nDEPTH: MAX. Give the most thorough, expert answer you can: every relevant angle, specifics, numbers, examples, risks and a clear recommendation, organized so it's easy to follow." },
+  xhigh: { reasoning: "high", tokens: 9000, note: "\n\nDEPTH: DEEPER. Go past the obvious answer on exactly what they asked: what most people miss, the trade-offs, the second-order effects. Stay on their question and their real situation; never pad with steps or topics they didn't ask about." },
+  max: { reasoning: "high", tokens: 14000, note: "\n\nDEPTH: MAX. Think as hard as you can about exactly what they asked and their real situation, then give the sharpest expert answer: specifics, numbers, examples, risks and a clear recommendation. Depth means insight, not length or extra sections: never add tasks, templates, checklists or topics they didn't ask for (no legal paperwork, press posts or app-store steps unless they asked). If the question is simple, the answer stays simple and just goes deeper. If it's personal or emotional, talk to them like a person, not a framework." },
 } as const;
 
 async function groq(key: string, model: string, system: string, messages: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
