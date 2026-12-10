@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic's emotional layer, server side.
 //  - The app reads the mood of each message on the device and sends only a label
 //    (calm / stressed / excited / low + strength 1-3). Never the reasoning or the words.

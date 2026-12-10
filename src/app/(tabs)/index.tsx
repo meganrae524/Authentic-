@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Main chat screen: answers stream in word by word, every chat is saved to history,
 // photos/files can be attached, and Talk opens voice mode.
 import { useCallback, useEffect, useRef, useState } from 'react';

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic's free brain: answers without paid AI credits.
 //
 //   Groq   (free tier, no card) – main engine. Fast. Groq doesn't train on what's sent.

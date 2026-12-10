@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Today board items (tasks, goals, notes), stored privately per person.
 import { supabase, DEMO } from './supabase';
 import type { ItemKind, SpaceKey } from './spaces';

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Command center: tell Authentic what to get done. It plans the steps on the free engine, your Mac runs the
 // ones you approve (Authentic Mac helper), and it keeps going until it's finished. lib/command.ts + functions/agent.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -7,13 +8,14 @@ import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
+import { BRIDGE_GUIDE_URL } from '@/lib/site';
 import {
   ACTIVE, approveSteps, cancelTask, EXAMPLES, followUp, getAutoSafe, isOnline, listDevices, listTasks, setAutoSafe, skipStep, startTask,
   type Device, type Step, type StepStatus, type Task,
 } from '@/lib/command';
 
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, Menlo, Consolas, monospace' });
-const HELPER_URL = 'https://github.com/meganrae524/Authentic-/blob/main/bridge/README.md';
+const HELPER_URL = BRIDGE_GUIDE_URL;
 
 const STEP_TONE: Record<StepStatus, { dot: string; label: string }> = {
   proposed: { dot: '#E5B567', label: 'Waiting for your OK' },

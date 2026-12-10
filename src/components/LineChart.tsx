@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Price chart: one smooth line with a soft fill, green when up over the range, red when down.
 import { useState } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';

@@ -1,0 +1,62 @@
+# Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
+#
+# Puts the web app (and the public legal/help pages) live at https://authentic.expo.app every time
+# main changes. This keeps the website up with the source repository PRIVATE (GitHub Pages on a free
+# account only serves public repositories; EAS Hosting doesn't care).
+#
+# Needs the EXPO_TOKEN repository secret (expo.dev -> Account settings -> Access tokens). Without it
+# this does nothing and passes.
+name: Web deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: web-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HAS_EXPO: ${{ secrets.EXPO_TOKEN != '' }}
+    steps:
+      - if: env.HAS_EXPO != 'true'
+        run: echo "EXPO_TOKEN isn't set yet, so the web deploy is skipped."
+
+      - if: env.HAS_EXPO == 'true'
+        uses: actions/checkout@v4
+
+      - if: env.HAS_EXPO == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: env.HAS_EXPO == 'true'
+        run: npm ci
+
+      - if: env.HAS_EXPO == 'true'
+        name: Build (minified, no source maps, served from the site root)
+        env:
+          WEB_BASE: ""
+        run: |
+          npx expo export -p web
+          node scripts/web-install.mjs
+          if find dist -name '*.map' | grep -q .; then echo "Source maps found in the build. Stopping."; exit 1; fi
+
+      - if: env.HAS_EXPO == 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - if: env.HAS_EXPO == 'true'
+        name: Put it live at authentic.expo.app
+        run: eas deploy --prod --non-interactive --export-dir dist

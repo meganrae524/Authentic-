@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Let a person flag an Authentic answer that was wrong, harmful, or off.
 // Apple requires a way to report objectionable AI content (App Store Guideline 1.2).
 import { DEMO, supabase } from './supabase';

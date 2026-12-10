@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Pulls the person's live life context for an answer:
 //   Today board items, merged iCloud calendar + reminders (every device), contacts the
 //   question mentions, and iMessages (from the Mac bridge) that relate to the question.

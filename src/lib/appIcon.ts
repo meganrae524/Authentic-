@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // App icon choices. Default = pink with nude line. Alternates need a real build
 // (they're not available in Expo Go), so everything here quietly does nothing there.
 import { Platform, requireOptionalNativeModule } from 'expo';

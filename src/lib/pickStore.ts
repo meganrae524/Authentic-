@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Remembers the last model + thinking depth on this device.
 import 'expo-sqlite/localStorage/install';
 import { EFFORT_OPTIONS, MODEL_OPTIONS, type Effort, type ModelKey } from './ask';

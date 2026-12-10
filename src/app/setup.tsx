@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Step-by-step setup guide. Opens once for every new person, and anytime from Settings → Setup guide.
 // It teaches the app in plain steps and collects the few things Authentic needs to answer
 // the way this person thinks (saved to their own memories, only they can see them).

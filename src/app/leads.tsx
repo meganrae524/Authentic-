@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Lead agents: Finder → Writer → you send → track. Owner plan only (Settings → Lead agents).
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';

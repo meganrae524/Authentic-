@@ -487,3 +487,11 @@ Demo mode (no backend, sample answers; used for these screenshots): `EXPO_PUBLIC
 Designed and built by **Megan**. © 2026, all rights reserved.
 
 </div>
+
+---
+
+## Ownership
+
+© 2026 Megan Ansley. All rights reserved. **Patent pending.**
+
+Authentic is proprietary, confidential software. No license is granted to copy, modify, distribute, reverse engineer, scrape, or use any part of it (including its prompts, emotional-intelligence methods, or design) to build a competing product or train an AI model. See [LICENSE](LICENSE) and the [Terms of Use](https://authentic.expo.app/terms.html). Permission requests: meganraeansley@gmail.com.

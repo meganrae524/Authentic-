@@ -43,3 +43,5 @@ yarn-error.*
 .env
 deno.lock
 dist-eas
+
+__pycache__/

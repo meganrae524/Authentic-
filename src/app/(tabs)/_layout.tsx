@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Real iOS tab bar (Apple's native one, with Liquid Glass on iOS 26).
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useTheme } from '@/lib/theme';

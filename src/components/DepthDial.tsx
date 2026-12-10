@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // How deep Authentic thinks: Deep · Deeper · Max, right in the chat box.
 // Each level really changes the answer (more reasoning, more thorough), and glows brighter as you go deeper.
 import { Pressable, Text, View } from 'react-native';

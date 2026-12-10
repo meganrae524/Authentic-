@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Invest tab: portfolio, long-term goals, holdings and watchlist, with live prices.
 // Deep analysis goes through Chat, where Authentic researches with real sources.
 import { useCallback, useState } from 'react';

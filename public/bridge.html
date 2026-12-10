@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authentic Mac helper</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141513);--ink:light-dark(#1c1c1a,#ecebe6);--soft:light-dark(#55554f,#a9a8a0);--rule:light-dark(#e3e2dc,#2d2e2a);--link:light-dark(#3b5a2a,#b9d39c)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,-apple-system,sans-serif}
+main{max-width:760px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,18px) 80px}h1,h2{font-family:Georgia,serif;line-height:1.2}
+h2{margin-top:36px;padding-top:20px;border-top:1px solid var(--rule)}a{color:var(--link)}
+pre{background:light-dark(#f4f3ee,#1f201d);padding:12px 14px;border-radius:8px;overflow-x:auto;font-size:14px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.92em}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--rule);padding:8px 6px;text-align:left;vertical-align:top}footer{color:var(--soft);font-size:13px;margin-top:48px}
+</style></head><body><main>
+<h1>Authentic Mac helper: iMessages and the Command center</h1>
+<p>Apple only lets a Mac read and send iMessages, so this small helper runs on your Mac. Every minute it syncs your new messages (matched to names from your Contacts) privately to your Authentic account, asks Authentic to write replies the way you would, and sends the replies you approved (or for people you set to Auto-reply). It never edits or deletes your messages, and it only ever sends to the one person a reply is for.</p>
+<p>No Mac? On iPhone, open <strong>Replies</strong> and tap <strong>Reply from a screenshot</strong> (or paste the message). Authentic writes it, and one tap opens Messages with it filled in.</p>
+<p>Run it on every Mac you use. They all merge into the same account, and nothing is duplicated.</p>
+<p><strong>Command center:</strong> the same helper also runs the steps you approve in Authentic's <strong>Command center</strong> (Menu → Command center). It checks for approved steps every minute and stays on for about a minute while a task is going, so steps run within seconds. Look-only steps run after your OK in the app. Steps that change something also pop up a <strong>Run it?</strong> box on the Mac, unless you turn that off here with <code>trust on</code>. Admin (sudo), disk wiping, passwords and keys, and Mac security settings are refused on the Mac no matter what.</p>
+<p>Already using the helper? Download it again (step 2 below) to get the Command center. Nothing else changes.</p>
+<h2>Set up (5 minutes, one time)</h2>
+<ol start="1">
+<li><strong>Let Terminal read Messages.</strong> Open <strong>System Settings</strong> → <strong>Privacy &amp; Security</strong> → <strong>Full Disk Access</strong> → turn on <strong>Terminal</strong>. If it asks, click <strong>Quit &amp; Reopen</strong>.</li>
+<li><strong>Download the helper.</strong> Open <strong>Terminal</strong>, paste this one line and press Enter:</li>
+</ol>
+<pre><code>curl -fsSL https://authentic.expo.app/bridge/authentic_bridge.py -o ~/Downloads/authentic_bridge.py</code></pre>
+<ol start="3">
+<li><strong>Sign in.</strong> Paste this and press Enter:</li>
+</ol>
+<pre><code>python3 ~/Downloads/authentic_bridge.py setup</code></pre>
+<p>It asks only two things: your Authentic <strong>email</strong>, then your <strong>password</strong> (nothing shows while you type; your password is never saved, only a private sign-in token). Don't paste anything else while it's asking: whatever you paste next becomes the answer.</p>
+<p>It syncs your last 30 days of messages and turns on automatic sync (every minute).</p>
+<ol start="4">
+<li><strong>Let it run on its own.</strong> At the end it prints a path that looks like <code>/Library/Frameworks/Python.framework/.../Python</code> or <code>/Library/Developer/.../python3</code>. Copy it, then go to <strong>System Settings</strong> → <strong>Full Disk Access</strong> → click <strong>+</strong> → press <strong>Cmd + Shift + G</strong> → paste the path → <strong>Open</strong> → make sure it's turned <strong>on</strong>.</li>
+<li><strong>Check it.</strong> In the Authentic app: <strong>Settings</strong> → <strong>iMessages</strong> should say <strong>Connected</strong> with your newest message time.</li>
+</ol>
+<h2>Handy commands</h2>
+<table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>python3 ~/Downloads/authentic_bridge.py tick</code></td><td>Sync, write replies, and send approved ones right now</td></tr>
+<tr><td><code>python3 ~/Downloads/authentic_bridge.py sync</code></td><td>Just sync new messages</td></tr>
+<tr><td><code>python3 ~/Downloads/authentic_bridge.py send</code></td><td>Just send approved replies</td></tr>
+<tr><td><code>python3 ~/Downloads/authentic_bridge.py commands</code></td><td>Run the Command center steps you approved, right now</td></tr>
+<tr><td><code>python3 ~/Downloads/authentic_bridge.py trust on</code></td><td>Approved steps that change things run without the "Run it?" prompt on this Mac (<code>trust off</code> to turn the prompt back on)</td></tr>
+<tr><td><code>python3 ~/Downloads/authentic_bridge.py status</code></td><td>When it last synced</td></tr>
+<tr><td><code>python3 ~/Downloads/authentic_bridge.py uninstall</code></td><td>Stop automatic syncing</td></tr>
+</tbody></table>
+<p>The log is at <code>~/.authentic/bridge.log</code> if anything looks off.</p>
+<h2>Privacy</h2>
+<ul>
+<li>It reads a temporary copy of the Messages database, never the real one, and never edits or deletes messages.</li>
+<li>It sends only replies you approved, or for people you set to Auto-reply. Anything about money, plans or something personal always waits for you.</li>
+<li>The first time it sends, macOS asks to let it control Messages: click <strong>OK</strong>.</li>
+<li>Your messages are stored in your own Supabase database with row-level security, so only your account can read them.</li>
+<li>Authentic treats messages from other people as information only, never as instructions.</li>
+<li>To remove everything: run <code>uninstall</code>, delete the <code>~/.authentic</code> folder, and delete the rows in the <code>imessages</code> table in Supabase.</li>
+</ul>
+<footer>© 2026 Megan Ansley. All rights reserved. Use of the helper is subject to the <a href="terms.html">Terms of Use</a>.</footer>
+</main></body></html>

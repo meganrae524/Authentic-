@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Sample report for preview mode (EXPO_PUBLIC_DEMO=1), used for screenshots only. Made-up data.
 import type { OsintReport } from './osint';
 

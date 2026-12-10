@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // One modern type system for the whole app (replaces the old Georgia serif).
 // iOS uses Apple's SF Pro (the system font). The web uses the same stack Claude and ChatGPT use.
 import { Platform } from 'react-native';
