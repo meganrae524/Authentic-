@@ -1,0 +1,616 @@
+// Authentic — OSINT research.
+//
+//   POST { kind, target }
+//     kind = "domain"  website / domain: registration (RDAP), DNS, email security, certificates,
+//                      tech stack, security headers, Wayback history
+//            "url"     link check: redirect chain, lookalike / phishing signs, domain age
+//            "email"   contact check: is the address's domain real, disposable, new, set up for mail.
+//                      If it's YOUR OWN sign-in email, also checks public breach lists.
+//            "ip"      who runs an IP address (network owner, ASN, reverse DNS)
+//            "company" public business registries (GLEIF) + the company's website if given
+//
+// Every check uses free, public, no-key sources (no AI credits). Each result lists its sources.
+//
+// Use policy, enforced here and not just in the app:
+//   - Things, not people: websites, links, addresses, IPs, companies. There is no "search a person"
+//     mode, and personal names / home addresses in registration records are never returned.
+//   - Breach checks only for the signed-in person's own email.
+//   - Public internet only: private / internal addresses are refused (no SSRF).
+//   - Each lookup is logged to osint_log (own rows only) and rate-limited per person per day.
+//
+// Deploy: supabase functions deploy osint --no-verify-jwt   (it checks the user itself)
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const DAILY_LIMIT = Number(Deno.env.get("AUTHENTIC_OSINT_DAILY") ?? "60");
+const UA = "Mozilla/5.0 (compatible; AuthenticResearch/1.0; +https://authentic.expo.app/support.html)";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, status = 200) =>
+  new Response(JSON.stringify(b), { status, headers: { ...CORS, "content-type": "application/json" } });
+
+// ---------- Report shape ----------
+type Level = "good" | "warn" | "bad" | "info";
+interface Signal { level: Level; text: string }
+interface Row { label: string; value: string; href?: string }
+interface Section { title: string; rows: Row[] }
+interface Report {
+  kind: string; target: string; checkedAt: string;
+  verdict: { level: Level; headline: string };
+  signals: Signal[]; sections: Section[]; sources: { label: string; href: string }[];
+}
+
+class Bad extends Error {}
+
+// ---------- Small helpers ----------
+const clip = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice(0, n) : "");
+const day = (d?: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : "");
+const ageDays = (d?: string | null) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000) : null);
+const ageText = (days: number | null) =>
+  days == null ? "" : days < 60 ? `${days} days` : days < 730 ? `${Math.round(days / 30)} months` : `${(days / 365).toFixed(1)} years`;
+
+async function getJson(url: string, ms = 8000, headers: Record<string, string> = {}) {
+  try {
+    const r = await fetch(url, { headers: { "user-agent": UA, accept: "application/json", ...headers }, signal: AbortSignal.timeout(ms) });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
+// Two-part public suffixes we see often, so "shop.example.co.uk" → "example.co.uk".
+const TWO_PART = /\.(co|com|net|org|gov|edu|ac|gob|ltd|plc|me)\.[a-z]{2}$/i;
+function registered(host: string) {
+  const parts = host.toLowerCase().replace(/\.$/, "").split(".");
+  return parts.slice(TWO_PART.test(host) ? -3 : -2).join(".");
+}
+
+function normHost(input: string): string {
+  let s = input.trim().toLowerCase();
+  if (!s) throw new Bad("Type a website or domain.");
+  if (s.includes("@") && !s.includes("/")) s = s.split("@").pop()!;
+  try { s = new URL(s.includes("://") ? s : `https://${s}`).hostname; } catch { throw new Bad("That doesn't look like a website or domain."); }
+  s = s.replace(/^www\./, "").replace(/\.$/, "");
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) || /\.(local|internal|localhost|lan|home|corp)$/.test(s)) throw new Bad("That doesn't look like a public website or domain.");
+  return s;
+}
+
+// ---------- DNS over HTTPS (Cloudflare) ----------
+const DNS_TYPES: Record<number, string> = { 1: "A", 2: "NS", 5: "CNAME", 12: "PTR", 15: "MX", 16: "TXT", 28: "AAAA" };
+async function dns(name: string, type: string): Promise<string[]> {
+  const d = await getJson(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, 6000, { accept: "application/dns-json" });
+  // deno-lint-ignore no-explicit-any
+  return (d?.Answer ?? []).filter((a: any) => DNS_TYPES[a.type] === type).map((a: any) => String(a.data).replace(/^"|"$/g, "").replace(/" "/g, ""));
+}
+
+// ---------- Private / reserved addresses (never fetched, never looked up) ----------
+function privateIp(ip: string): boolean {
+  if (ip.includes(":")) {
+    const v = ip.toLowerCase();
+    return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v.startsWith("::ffff:");
+  }
+  const p = ip.split(".").map(Number);
+  if (p.length !== 4 || p.some((n) => isNaN(n) || n < 0 || n > 255)) return true;
+  const [a, b] = p;
+  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19));
+}
+const isIp = (s: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) || (/^[0-9a-f:]+$/i.test(s) && s.includes(":"));
+
+async function publicHost(host: string): Promise<boolean> {
+  if (isIp(host)) return !privateIp(host);
+  const ips = [...await dns(host, "A"), ...await dns(host, "AAAA")].filter(isIp);
+  return ips.length > 0 && ips.every((ip) => !privateIp(ip));
+}
+
+// ---------- RDAP (modern WHOIS) ----------
+// deno-lint-ignore no-explicit-any
+function rdapEvent(d: any, action: string): string | null {
+  // deno-lint-ignore no-explicit-any
+  return d?.events?.find((e: any) => e.eventAction === action)?.eventDate ?? null;
+}
+// deno-lint-ignore no-explicit-any
+function vcard(entity: any, field: string): string {
+  // deno-lint-ignore no-explicit-any
+  const row = entity?.vcardArray?.[1]?.find((r: any) => r[0] === field);
+  return typeof row?.[3] === "string" ? row[3] : "";
+}
+// deno-lint-ignore no-explicit-any
+function entityWith(d: any, role: string): any {
+  // deno-lint-ignore no-explicit-any
+  const walk = (list: any[]): any => {
+    for (const e of list ?? []) {
+      if (e.roles?.includes(role)) return e;
+      const inner = walk(e.entities);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  return walk(d?.entities);
+}
+const REDACTED = /redact|privacy|private|withheld|proxy|protect|not disclosed|domains by proxy|whoisguard|contact privacy|data protected/i;
+
+async function rdapDomain(domain: string) {
+  // deno-lint-ignore no-explicit-any
+  const d: any = await getJson(`https://rdap.org/domain/${domain}`, 9000, { accept: "application/rdap+json" });
+  if (!d) return null;
+  const registrar = vcard(entityWith(d, "registrar"), "fn");
+  // Only an ORGANIZATION name, never a person's name or address.
+  const regOrg = vcard(entityWith(d, "registrant"), "org");
+  return {
+    created: rdapEvent(d, "registration"),
+    updated: rdapEvent(d, "last changed"),
+    expires: rdapEvent(d, "expiration"),
+    registrar,
+    registrantOrg: regOrg && !REDACTED.test(regOrg) ? regOrg : "",
+    privacy: !regOrg || REDACTED.test(regOrg),
+    status: (d.status ?? []).slice(0, 4) as string[],
+    // deno-lint-ignore no-explicit-any
+    nameservers: (d.nameservers ?? []).map((n: any) => String(n.ldhName ?? "").toLowerCase()).filter(Boolean),
+  };
+}
+
+// ---------- Website: redirect chain, headers, tech stack ----------
+const TECH: [string, RegExp][] = [
+  ["WordPress", /wp-content|wp-includes/i], ["Shopify", /cdn\.shopify\.com|Shopify\.theme/i], ["Wix", /wixstatic\.com|_wixCIDX|wix-code/i],
+  ["Squarespace", /squarespace\.com|static1\.squarespace/i], ["Webflow", /webflow\.(com|io)|data-wf-page/i], ["GoDaddy Website Builder", /img1\.wsimg\.com|godaddy/i],
+  ["Next.js", /__NEXT_DATA__|\/_next\//], ["React", /data-reactroot|react-dom/i], ["Vue", /data-v-[0-9a-f]{6}|vue(\.min)?\.js/i], ["Angular", /ng-version=/i],
+  ["Expo / React Native Web", /expo-router|__expo/i], ["Framer", /framerusercontent\.com/i], ["Carrd", /carrd\.co/i], ["Ghost", /ghost\.(io|org)|content="Ghost/i],
+  ["HubSpot", /js\.hs-scripts\.com|hs-analytics/i], ["Google Analytics", /googletagmanager\.com\/gtag|google-analytics\.com/i], ["Google Tag Manager", /googletagmanager\.com\/gtm/i],
+  ["Meta Pixel", /connect\.facebook\.net\/.*fbevents/i], ["TikTok Pixel", /analytics\.tiktok\.com/i], ["Stripe", /js\.stripe\.com/i], ["PayPal", /paypal\.com\/sdk/i],
+  ["Calendly", /calendly\.com/i], ["Square", /squareup\.com|square\.site/i], ["Vagaro", /vagaro\.com/i], ["GlossGenius", /glossgenius/i], ["Booksy", /booksy\.com/i],
+  ["DealerOn", /dealeron/i], ["Dealer.com", /dealer\.com|ddc-/i], ["DealerInspire", /dealerinspire/i], ["Intercom", /widget\.intercom\.io/i], ["Zendesk", /zdassets\.com/i],
+  ["reCAPTCHA", /recaptcha/i], ["Cloudflare Turnstile", /challenges\.cloudflare\.com/i], ["jQuery", /jquery(\.min)?\.js/i], ["Bootstrap", /bootstrap(\.min)?\.(css|js)/i], ["Tailwind", /tailwind/i],
+];
+const SEC_HEADERS: [string, string][] = [
+  ["strict-transport-security", "HSTS"], ["content-security-policy", "CSP"], ["x-frame-options", "Clickjacking guard"],
+  ["x-content-type-options", "MIME sniffing guard"], ["referrer-policy", "Referrer policy"], ["permissions-policy", "Permissions policy"],
+];
+
+async function visit(start: string, hops = 8) {
+  const chain: { url: string; status: number }[] = [];
+  let url = start;
+  for (let i = 0; i < hops; i++) {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) break;
+    if (!(await publicHost(u.hostname))) { chain.push({ url, status: 0 }); return { chain, blocked: true as const }; }
+    let r: Response;
+    try {
+      r = await fetch(url, { redirect: "manual", headers: { "user-agent": UA, accept: "text/html,*/*" }, signal: AbortSignal.timeout(8000) });
+    } catch { chain.push({ url, status: -1 }); return { chain, blocked: false as const }; }
+    chain.push({ url, status: r.status });
+    const loc = r.headers.get("location");
+    if (r.status >= 300 && r.status < 400 && loc) { await r.body?.cancel(); url = new URL(loc, url).href; continue; }
+    const type = r.headers.get("content-type") ?? "";
+    const html = type.includes("html") ? (await r.text()).slice(0, 600_000) : (await r.body?.cancel(), "");
+    return { chain, blocked: false as const, final: { url, status: r.status, headers: r.headers, html } };
+  }
+  return { chain, blocked: false as const };
+}
+
+function pageFacts(html: string, headers: Headers) {
+  const title = clip(html.match(/<title[^>]*>([^<]{0,300})<\/title>/i)?.[1]?.replace(/\s+/g, " "), 160);
+  const desc = clip(html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{0,400})/i)?.[1], 240);
+  const generator = clip(html.match(/<meta[^>]+name=["']generator["'][^>]+content=["']([^"']{0,120})/i)?.[1], 80);
+  const tech = TECH.filter(([, re]) => re.test(html)).map(([n]) => n);
+  if (generator && !tech.some((t) => generator.toLowerCase().includes(t.toLowerCase()))) tech.unshift(generator);
+  const server = [headers.get("server"), headers.get("x-powered-by")].filter(Boolean).join(" · ");
+  if (headers.get("cf-ray")) tech.push("Cloudflare");
+  if (headers.get("x-vercel-id")) tech.push("Vercel");
+  if (headers.get("x-nf-request-id")) tech.push("Netlify");
+  if (/github\.io|GitHub\.com/i.test(headers.get("server") ?? "")) tech.push("GitHub Pages");
+  const missing = SEC_HEADERS.filter(([h]) => !headers.get(h)).map(([, n]) => n);
+  const socials = [...new Set((html.match(/https?:\/\/(www\.)?(instagram|facebook|tiktok|linkedin|x|twitter|youtube)\.com\/[A-Za-z0-9_.\-/]{2,60}/gi) ?? [])
+    .map((s) => s.replace(/\/$/, "")).filter((s) => !/sharer|share\?|intent\/|plugins|dialog|\/tr\b|\/p\/|\/watch|\/embed/i.test(s)))].slice(0, 8);
+  return { title, desc, tech: [...new Set(tech)], server, missing, socials };
+}
+
+// ---------- Domain report ----------
+async function domainReport(target: string): Promise<Report> {
+  const domain = normHost(target);
+  const signals: Signal[] = [];
+  const sources: Report["sources"] = [];
+  const sections: Section[] = [];
+
+  const [rd, a, aaaa, mx, ns, txt, dmarc, certs, wb, site] = await Promise.all([
+    rdapDomain(registered(domain)),
+    dns(domain, "A"), dns(domain, "AAAA"), dns(domain, "MX"), dns(registered(domain), "NS"), dns(domain, "TXT"), dns(`_dmarc.${domain}`, "TXT"),
+    getJson(`https://crt.sh/?q=${encodeURIComponent("%." + registered(domain))}&output=json&exclude=expired`, 12000),
+    getJson(`https://web.archive.org/cdx/search/cdx?url=${domain}&limit=1&output=json&fl=timestamp`, 8000),
+    visit(`https://${domain}/`),
+  ]);
+
+  // Registration
+  if (rd) {
+    const age = ageDays(rd.created);
+    sections.push({ title: "Registration", rows: [
+      { label: "Registered", value: rd.created ? `${day(rd.created)} (${ageText(age)} ago)` : "Unknown" },
+      { label: "Expires", value: day(rd.expires) || "Unknown" },
+      { label: "Registrar", value: rd.registrar || "Unknown" },
+      { label: "Owner (organization)", value: rd.registrantOrg || (rd.privacy ? "Hidden by privacy service" : "Not listed") },
+      { label: "Name servers", value: rd.nameservers.slice(0, 4).join(", ") || "None listed" },
+    ] });
+    if (age != null && age < 30) signals.push({ level: "bad", text: `Domain is brand new: registered ${ageText(age)} ago. Most scam sites are under a month old.` });
+    else if (age != null && age < 180) signals.push({ level: "warn", text: `Domain is fairly new (${ageText(age)} old).` });
+    else if (age != null) signals.push({ level: "good", text: `Domain has existed for ${ageText(age)}.` });
+    if (rd.expires && (ageDays(rd.expires) ?? 0) > -45) signals.push({ level: "warn", text: `Domain expires soon (${day(rd.expires)}).` });
+    if (rd.status.some((s) => /hold|redemption|pending ?delete/i.test(s))) signals.push({ level: "bad", text: `Registry status: ${rd.status.join(", ")}.` });
+    sources.push({ label: "RDAP registration record", href: `https://rdap.org/domain/${registered(domain)}` });
+  } else {
+    signals.push({ level: "info", text: "Couldn't read the registration record (some country domains don't publish it)." });
+  }
+
+  // DNS + email security
+  const spf = txt.find((t) => /^v=spf1/i.test(t));
+  const dm = dmarc.find((t) => /^v=DMARC1/i.test(t));
+  const policy = dm?.match(/;\s*p=(\w+)/i)?.[1]?.toLowerCase();
+  const verifications = txt.map((t) => t.match(/^([a-z0-9-]+)-(site-)?verification=/i)?.[1]).filter(Boolean) as string[];
+  sections.push({ title: "DNS", rows: [
+    { label: "Website addresses", value: [...a, ...aaaa].slice(0, 4).join(", ") || "None" },
+    { label: "Mail servers", value: mx.map((m) => m.split(" ").pop()!.replace(/\.$/, "")).slice(0, 4).join(", ") || "None (can't receive email)" },
+    { label: "Mail provider", value: mailProvider(mx) },
+    { label: "SPF", value: spf ? "Set" : "Missing" },
+    { label: "DMARC", value: dm ? `Set (policy: ${policy ?? "none"})` : "Missing" },
+    ...(verifications.length ? [{ label: "Verified with", value: [...new Set(verifications)].slice(0, 6).join(", ") }] : []),
+  ] });
+  if (!a.length && !aaaa.length) signals.push({ level: "warn", text: "Domain doesn't point to any website." });
+  if (mx.length && !dm) signals.push({ level: "warn", text: "No DMARC record, so others can more easily send email pretending to be this domain." });
+  if (mx.length && policy === "reject") signals.push({ level: "good", text: "Strict email anti-spoofing (DMARC reject) is on." });
+  sources.push({ label: "DNS (Cloudflare DNS-over-HTTPS)", href: `https://cloudflare-dns.com/dns-query?name=${domain}&type=MX` });
+
+  // Certificates → subdomains
+  if (Array.isArray(certs)) {
+    const names = new Set<string>();
+    let first: string | null = null;
+    for (const c of certs.slice(0, 2000)) {
+      for (const n of String(c.name_value ?? "").split("\n")) if (n && !n.startsWith("*")) names.add(n.toLowerCase());
+      if (c.not_before && (!first || c.not_before < first)) first = c.not_before;
+    }
+    const subs = [...names].filter((n) => n !== registered(domain)).sort();
+    sections.push({ title: "Certificates", rows: [
+      { label: "Active certificates", value: String(certs.length) },
+      { label: "Subdomains seen", value: subs.length ? `${subs.length}: ${subs.slice(0, 15).join(", ")}${subs.length > 15 ? "…" : ""}` : "None" },
+    ] });
+    sources.push({ label: "Certificate Transparency (crt.sh)", href: `https://crt.sh/?q=${encodeURIComponent("%." + registered(domain))}` });
+  }
+
+  // Wayback history
+  const firstSnap = Array.isArray(wb) && wb[1]?.[0] ? String(wb[1][0]) : "";
+  if (firstSnap) {
+    const when = `${firstSnap.slice(0, 4)}-${firstSnap.slice(4, 6)}-${firstSnap.slice(6, 8)}`;
+    sections.push({ title: "History", rows: [{ label: "First archived", value: when, href: `https://web.archive.org/web/${firstSnap}/${domain}` }] });
+    sources.push({ label: "Internet Archive Wayback Machine", href: `https://web.archive.org/web/*/${domain}` });
+    if ((ageDays(when) ?? 0) > 365 * 2) signals.push({ level: "good", text: `Website has public history back to ${when.slice(0, 4)}.` });
+  } else if (wb) {
+    signals.push({ level: "info", text: "The Internet Archive has never saved this site." });
+  }
+
+  // Website
+  if (site.final) {
+    const f = pageFacts(site.final.html, site.final.headers);
+    const https = site.final.url.startsWith("https://");
+    sections.push({ title: "Website", rows: [
+      { label: "Opens at", value: site.final.url, href: site.final.url },
+      { label: "Status", value: String(site.final.status) },
+      ...(f.title ? [{ label: "Title", value: f.title }] : []),
+      ...(f.desc ? [{ label: "Description", value: f.desc }] : []),
+      { label: "Built with", value: f.tech.join(", ") || "Couldn't tell" },
+      ...(f.server ? [{ label: "Server", value: f.server }] : []),
+      { label: "Security headers missing", value: f.missing.length ? f.missing.join(", ") : "None, nice" },
+      ...(f.socials.length ? [{ label: "Linked socials", value: f.socials.join("\n") }] : []),
+    ] });
+    if (!https) signals.push({ level: "warn", text: "Website doesn't use HTTPS." });
+    if (f.missing.length >= 5) signals.push({ level: "info", text: "Website is missing most standard security headers." });
+    if (f.socials.length) signals.push({ level: "good", text: `Website links to ${f.socials.length} social profile${f.socials.length > 1 ? "s" : ""}.` });
+  } else if (site.blocked) {
+    signals.push({ level: "warn", text: "Domain points at a private network address, so it wasn't opened." });
+  } else {
+    signals.push({ level: "warn", text: "Website didn't load." });
+  }
+
+  return finish("domain", domain, signals, sections, sources);
+}
+
+function mailProvider(mx: string[]): string {
+  const s = mx.join(" ").toLowerCase();
+  if (!s) return "None";
+  if (s.includes("google")) return "Google Workspace";
+  if (s.includes("outlook") || s.includes("protection.outlook")) return "Microsoft 365";
+  if (s.includes("zoho")) return "Zoho";
+  if (s.includes("secureserver")) return "GoDaddy";
+  if (s.includes("protonmail")) return "Proton";
+  if (s.includes("icloud")) return "iCloud";
+  if (s.includes("mimecast") || s.includes("pphosted") || s.includes("barracuda")) return "Enterprise filter (Mimecast/Proofpoint/Barracuda)";
+  return "Other / self-hosted";
+}
+
+// ---------- Link check ----------
+const BRANDS = ["paypal", "apple", "icloud", "chase", "wellsfargo", "bankofamerica", "citi", "capitalone", "amex", "amazon", "airbnb", "vrbo", "booking",
+  "zelle", "cashapp", "venmo", "usps", "ups", "fedex", "dhl", "irs", "microsoft", "office365", "outlook", "google", "gmail", "netflix", "facebook",
+  "instagram", "meta", "whatsapp", "coinbase", "binance", "carvana", "carmax", "autotrader", "docusign", "dropbox", "att", "verizon", "tmobile", "geico", "stripe", "square"];
+const SHORTENERS = /^(bit\.ly|tinyurl\.com|t\.co|goo\.gl|ow\.ly|is\.gd|buff\.ly|rebrand\.ly|cutt\.ly|shorturl\.at|rb\.gy|tiny\.cc|t\.ly|lnkd\.in)$/i;
+const RISKY_TLD = /\.(zip|mov|top|xyz|icu|click|link|cfd|rest|gq|tk|ml|cf|ga|sbs|quest|buzz|cyou|lol|work|support|live)$/i;
+
+async function urlReport(target: string): Promise<Report> {
+  let u: URL;
+  try { u = new URL(/^[a-z]+:\/\//i.test(target.trim()) ? target.trim() : `https://${target.trim()}`); } catch { throw new Bad("That doesn't look like a link."); }
+  if (!/^https?:$/.test(u.protocol)) throw new Bad("Only web links (http/https) can be checked.");
+  const signals: Signal[] = [];
+  const sources: Report["sources"] = [];
+  const sections: Section[] = [];
+
+  const flags = (url: URL) => {
+    const host = url.hostname.toLowerCase();
+    const reg = registered(host);
+    if (url.username || url.password || target.includes("@")) signals.push({ level: "bad", text: "Link hides its real destination with an @ sign." });
+    if (isIp(host)) signals.push({ level: "bad", text: "Link goes to a raw IP address instead of a named website." });
+    if (host.includes("xn--")) signals.push({ level: "bad", text: "Domain uses look-alike international characters (punycode)." });
+    if (SHORTENERS.test(host)) signals.push({ level: "info", text: `${host} is a link shortener, so the real destination is hidden until you follow it.` });
+    if (RISKY_TLD.test(host)) signals.push({ level: "warn", text: `The .${host.split(".").pop()} ending is popular with spam and scam sites.` });
+    if ((reg.match(/-/g) ?? []).length >= 2) signals.push({ level: "warn", text: "Domain name has several hyphens, a common look-alike trick." });
+    const regName = reg.split(".")[0].replace(/-/g, "");
+    const tokens = new Set(`${host}${url.pathname}`.toLowerCase().split(/[^a-z0-9]+/));
+    for (const b of BRANDS) {
+      const named = tokens.has(b) || (regName.startsWith(b) && /(secure|login|verify|support|account|help|billing|update|service|alert|pay)/.test(regName.slice(b.length)));
+      if (named && regName !== b) {
+        signals.push({ level: "bad", text: `Mentions "${b}" but the real domain is ${reg}, which isn't ${b}'s.` });
+        break;
+      }
+    }
+  };
+
+  flags(u);
+  const v = await visit(u.href);
+  sections.push({ title: "Where it goes", rows: v.chain.map((h, i) => ({
+    label: i === 0 ? "Start" : `Hop ${i}`,
+    value: `${h.url}  ${h.status > 0 ? `(${h.status})` : h.status === 0 ? "(private address, stopped)" : "(didn't load)"}`,
+  })) });
+  if (v.chain.length > 3) signals.push({ level: "warn", text: `Bounces through ${v.chain.length - 1} redirects before landing.` });
+  if (v.blocked) signals.push({ level: "bad", text: "Link points at a private network address. Don't open it." });
+
+  const final = v.final ? new URL(v.final.url) : u;
+  if (final.hostname !== u.hostname) flags(final);
+  if (v.final) {
+    const f = pageFacts(v.final.html, v.final.headers);
+    if (/<input[^>]+type=["']password/i.test(v.final.html)) signals.push({ level: "warn", text: "Landing page asks for a password. Only sign in if the domain is exactly who you expect." });
+    if (/(verify|confirm|unlock|suspend|update).{0,40}(account|payment|card|identity)/i.test(v.final.html.slice(0, 200_000)))
+      signals.push({ level: "warn", text: "Page uses urgent account-verification wording common in phishing." });
+    sections.push({ title: "Landing page", rows: [
+      { label: "Final URL", value: v.final.url },
+      ...(f.title ? [{ label: "Title", value: f.title }] : []),
+      { label: "Built with", value: f.tech.join(", ") || "Couldn't tell" },
+    ] });
+  }
+
+  const host = final.hostname;
+  if (!isIp(host)) {
+    const [rd, wb] = await Promise.all([
+      rdapDomain(registered(host)),
+      getJson(`https://web.archive.org/cdx/search/cdx?url=${registered(host)}&limit=1&output=json&fl=timestamp`, 8000),
+    ]);
+    const age = ageDays(rd?.created);
+    sections.push({ title: "Domain", rows: [
+      { label: "Real domain", value: registered(host) },
+      { label: "Registered", value: rd?.created ? `${day(rd.created)} (${ageText(age)} ago)` : "Unknown" },
+      { label: "Registrar", value: rd?.registrar || "Unknown" },
+      { label: "First archived", value: Array.isArray(wb) && wb[1]?.[0] ? String(wb[1][0]).slice(0, 4) : "Never" },
+    ] });
+    if (age != null && age < 30) signals.push({ level: "bad", text: `Domain was registered only ${ageText(age)} ago.` });
+    else if (age != null && age < 180) signals.push({ level: "warn", text: `Domain is only ${ageText(age)} old.` });
+    else if (age != null) signals.push({ level: "good", text: `Domain has existed for ${ageText(age)}.` });
+    if (rd) sources.push({ label: "RDAP registration record", href: `https://rdap.org/domain/${registered(host)}` });
+  }
+  if (final.protocol !== "https:") signals.push({ level: "warn", text: "Final page isn't secure (no HTTPS)." });
+  sources.push({ label: "Fetched directly by Authentic (no tracking cookies sent)", href: final.href });
+  return finish("url", u.href, signals, sections, sources);
+}
+
+// ---------- Email / contact check ----------
+const FREE_MAIL = /^(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|aol|icloud|me|mac|proton|protonmail|pm|gmx|zoho|mail|yandex|hey)\.[a-z.]+$/i;
+const DISPOSABLE = /^(mailinator|guerrillamail|10minutemail|tempmail|temp-mail|throwawaymail|yopmail|getnada|sharklasers|trashmail|maildrop|dispostable|fakeinbox|mintemail|mohmal|emailondeck|burnermail|moakt|tempr|tmail|tmpmail|mailnesia|spamgourmet|33mail|anonaddy|simplelogin|duck)\.[a-z.]+$/i;
+const ROLE = /^(info|contact|hello|sales|support|admin|office|team|bookings?|reservations?|service|billing|accounts?|hr|jobs|careers|noreply|no-reply)$/i;
+
+// XposedOrNot answers 404 when an email isn't in any breach, so 404 means "none", not "failed".
+async function breaches(email: string): Promise<unknown> {
+  try {
+    const r = await fetch(`https://api.xposedornot.com/v1/check-email/${encodeURIComponent(email)}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(9000) });
+    if (r.status === 404) return { breaches: [[]] };
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+async function emailReport(target: string, ownEmail: string): Promise<Report> {
+  const email = target.trim().toLowerCase();
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) throw new Bad("That doesn't look like an email address.");
+  const [local, domain] = email.split("@");
+  const signals: Signal[] = [];
+  const sources: Report["sources"] = [];
+  const sections: Section[] = [];
+  const own = !!ownEmail && email === ownEmail.toLowerCase();
+
+  const [mx, rd, dmarc, breach] = await Promise.all([
+    dns(domain, "MX"),
+    FREE_MAIL.test(domain) ? Promise.resolve(null) : rdapDomain(registered(domain)),
+    dns(`_dmarc.${domain}`, "TXT"),
+    own ? breaches(email) : Promise.resolve(undefined),
+  ]);
+
+  const kind = DISPOSABLE.test(domain) ? "Disposable / throwaway" : FREE_MAIL.test(domain) ? "Free personal mailbox" : "Company / custom domain";
+  sections.push({ title: "Address", rows: [
+    { label: "Type", value: kind },
+    { label: "Role address", value: ROLE.test(local) ? "Yes (shared inbox)" : "No" },
+    { label: "Can receive mail", value: mx.length ? `Yes (${mailProvider(mx)})` : "No mail servers found" },
+    { label: "Domain anti-spoofing (DMARC)", value: dmarc.some((t) => /^v=DMARC1/i.test(t)) ? "Set" : "Missing" },
+  ] });
+  if (!mx.length) signals.push({ level: "bad", text: `${domain} has no mail servers, so this address can't receive email. It may be fake.` });
+  if (DISPOSABLE.test(domain)) signals.push({ level: "bad", text: "This is a throwaway / disposable email service." });
+  if (FREE_MAIL.test(domain)) signals.push({ level: "info", text: "Free personal mailbox (Gmail, Yahoo etc.). Normal for people, unusual for an established business." });
+
+  if (rd) {
+    const age = ageDays(rd.created);
+    sections.push({ title: "Domain", rows: [
+      { label: "Registered", value: rd.created ? `${day(rd.created)} (${ageText(age)} ago)` : "Unknown" },
+      { label: "Owner (organization)", value: rd.registrantOrg || "Hidden or not listed" },
+    ] });
+    if (age != null && age < 60) signals.push({ level: "bad", text: `The email's domain is only ${ageText(age)} old. Common with impersonation scams.` });
+    else if (age != null && age > 730) signals.push({ level: "good", text: `The email's domain has existed for ${ageText(age)}.` });
+    sources.push({ label: "RDAP registration record", href: `https://rdap.org/domain/${registered(domain)}` });
+  }
+  sources.push({ label: "DNS (Cloudflare DNS-over-HTTPS)", href: `https://cloudflare-dns.com/dns-query?name=${domain}&type=MX` });
+
+  if (own) {
+    // deno-lint-ignore no-explicit-any
+    const list: string[] = Array.isArray((breach as any)?.breaches?.[0]) ? (breach as any).breaches[0] : [];
+    sections.push({ title: "Your breach exposure", rows: [
+      { label: "Known breaches", value: breach == null ? "Couldn't check right now" : list.length ? `${list.length}: ${list.slice(0, 25).join(", ")}` : "None found" },
+    ] });
+    if (list.length) signals.push({ level: "warn", text: `Your email appears in ${list.length} public breach${list.length > 1 ? "es" : ""}. Change any reused passwords and turn on 2-step sign-in.` });
+    else if (breach !== null) signals.push({ level: "good", text: "Your email wasn't found in known public breaches." });
+    sources.push({ label: "XposedOrNot breach database", href: "https://xposedornot.com" });
+  } else {
+    signals.push({ level: "info", text: "Breach checks are only run for your own sign-in email." });
+  }
+  return finish("email", email, signals, sections, sources);
+}
+
+// ---------- IP ----------
+async function ipReport(target: string): Promise<Report> {
+  const ip = target.trim();
+  if (!isIp(ip)) throw new Bad("That doesn't look like an IP address.");
+  if (privateIp(ip)) throw new Bad("That's a private or reserved address, not something on the public internet.");
+  const signals: Signal[] = [];
+  const sections: Section[] = [];
+  const rev = ip.includes(":") ? "" : ip.split(".").reverse().join(".") + ".in-addr.arpa";
+  // deno-lint-ignore no-explicit-any
+  const [d, ptr]: [any, string[]] = await Promise.all([
+    getJson(`https://rdap.org/ip/${ip}`, 9000, { accept: "application/rdap+json" }),
+    rev ? dns(rev, "PTR") : Promise.resolve([]),
+  ]);
+  const org = vcard(entityWith(d, "registrant"), "fn") || vcard(entityWith(d, "administrative"), "fn");
+  sections.push({ title: "Network", rows: [
+    { label: "Network name", value: d?.name || "Unknown" },
+    { label: "Owner", value: org || "Unknown" },
+    { label: "Range", value: d ? `${d.startAddress ?? ""} – ${d.endAddress ?? ""}` : "Unknown" },
+    { label: "Country (of the network)", value: d?.country || "Unknown" },
+    { label: "Reverse DNS", value: ptr.map((p) => p.replace(/\.$/, "")).join(", ") || "None" },
+  ] });
+  const host = `${org} ${d?.name ?? ""} ${ptr.join(" ")}`.toLowerCase();
+  if (/amazon|aws|google|microsoft|azure|digitalocean|linode|akamai|ovh|hetzner|vultr|oracle|cloudflare|choopa|m247|leaseweb/.test(host))
+    signals.push({ level: "info", text: "This IP belongs to a hosting / cloud provider, so it's a server or VPN, not someone's home connection." });
+  signals.push({ level: "info", text: "IP lookups show who runs the network, never a person or street address." });
+  return finish("ip", ip, signals, sections, [{ label: "RDAP network record", href: `https://rdap.org/ip/${ip}` }]);
+}
+
+// ---------- Company ----------
+async function companyReport(target: string): Promise<Report> {
+  const raw = clip(target, 200);
+  if (raw.length < 2) throw new Bad("Type a company name (and its website, if you know it).");
+  const site = raw.match(/([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?/i)?.[0];
+  const name = raw.replace(site ?? "", "").replace(/[,|·-]+\s*$/, "").trim() || (site ? registered(normHost(site)).split(".")[0] : raw);
+  const signals: Signal[] = [];
+  const sources: Report["sources"] = [];
+  const sections: Section[] = [];
+
+  // deno-lint-ignore no-explicit-any
+  const g: any = await getJson(`https://api.gleif.org/api/v1/lei-records?filter%5Bfulltext%5D=${encodeURIComponent(name)}&page%5Bsize%5D=5`, 9000, { accept: "application/vnd.api+json" });
+  // deno-lint-ignore no-explicit-any
+  const hits = (g?.data ?? []).map((r: any) => {
+    const e = r.attributes?.entity ?? {};
+    const a = e.legalAddress ?? {};
+    return {
+      lei: r.attributes?.lei ?? r.id,
+      name: e.legalName?.name ?? "",
+      status: e.status ?? "",
+      form: e.legalForm?.other ?? "",
+      where: [a.city, a.region, a.country].filter(Boolean).join(", "),
+      since: e.creationDate ?? r.attributes?.registration?.initialRegistrationDate ?? null,
+    };
+  });
+  sections.push({ title: "Global business registry (GLEIF)", rows: hits.length
+    ? hits.map((h: { lei: string; name: string; status: string; where: string; since: string | null }) => ({
+        label: h.name, value: [h.where, h.status && `status ${h.status.toLowerCase()}`, h.since && `since ${day(h.since).slice(0, 4)}`].filter(Boolean).join(" · "),
+        href: `https://search.gleif.org/#/record/${h.lei}`,
+      }))
+    : [{ label: "Matches", value: "None. Normal for small local businesses (GLEIF mostly covers companies that trade, borrow or file with regulators)." }] });
+  sources.push({ label: "GLEIF Legal Entity Identifier registry", href: `https://search.gleif.org/#/search/simpleSearch=${encodeURIComponent(name)}` });
+  if (hits.length) signals.push({ level: "good", text: `Found ${hits.length} registered legal entit${hits.length > 1 ? "ies" : "y"} matching "${name}".` });
+
+  // Where to verify by hand: official registries that don't have an open API.
+  sections.push({ title: "Check by hand (official sources)", rows: [
+    { label: "Georgia Secretary of State", value: "Business search", href: "https://ecorp.sos.ga.gov/BusinessSearch" },
+    { label: "Any US state", value: "OpenCorporates", href: `https://opencorporates.com/companies?q=${encodeURIComponent(name)}` },
+    { label: "SEC filings", value: "EDGAR company search", href: `https://www.sec.gov/cgi-bin/browse-edgar?company=${encodeURIComponent(name)}&type=&dateb=&owner=include&count=40` },
+    { label: "Better Business Bureau", value: "Complaints & rating", href: `https://www.bbb.org/search?find_text=${encodeURIComponent(name)}` },
+    { label: "Court records", value: "CourtListener", href: `https://www.courtlistener.com/?q=${encodeURIComponent(`"${name}"`)}` },
+  ] });
+
+  // Their website, if given
+  if (site) {
+    try {
+      const d = await domainReport(site);
+      signals.push(...d.signals);
+      sections.push(...d.sections.map((s) => ({ ...s, title: `${s.title} · ${d.target}` })));
+      sources.push(...d.sources);
+    } catch { signals.push({ level: "info", text: "Couldn't check the website you gave." }); }
+  } else {
+    signals.push({ level: "info", text: "Add their website after the name (e.g. \"Acme Motors acmemotors.com\") for a much deeper check." });
+  }
+  return finish("company", raw, signals, sections, sources);
+}
+
+// ---------- Verdict ----------
+function finish(kind: string, target: string, signals: Signal[], sections: Section[], sources: Report["sources"]): Report {
+  const bad = signals.filter((s) => s.level === "bad").length;
+  const warn = signals.filter((s) => s.level === "warn").length;
+  const good = signals.filter((s) => s.level === "good").length;
+  const verdict: Report["verdict"] =
+    bad ? { level: "bad", headline: bad > 1 ? "Several red flags. Treat this as unsafe until proven otherwise." : "Red flag found. Be careful." }
+    : warn > good ? { level: "warn", headline: "Some things to double-check." }
+    : good ? { level: "good", headline: "Looks established. No red flags in public records." }
+    : { level: "info", headline: "Not much public information either way." };
+  const order: Level[] = ["bad", "warn", "good", "info"];
+  signals.sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level));
+  return { kind, target, checkedAt: new Date().toISOString(), verdict, signals, sections, sources };
+}
+
+// ---------- Server ----------
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  try {
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+    });
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) return json({ error: "Sign in to use research." }, 401);
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+    const body = await req.json().catch(() => ({}));
+    const kind = clip(body.kind, 20);
+    const target = clip(body.target, 500);
+    if (!target) return json({ error: "Type something to look up." });
+
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const { count } = await admin.from("osint_log").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
+    if ((count ?? 0) >= DAILY_LIMIT) return json({ error: `That's ${DAILY_LIMIT} lookups today. Research resets in 24 hours.` });
+
+    let report: Report;
+    switch (kind) {
+      case "domain": report = await domainReport(target); break;
+      case "url": report = await urlReport(target); break;
+      case "email": report = await emailReport(target, user.email ?? ""); break;
+      case "ip": report = await ipReport(target); break;
+      case "company": report = await companyReport(target); break;
+      default: return json({ error: "Pick what kind of thing to research." }, 400);
+    }
+    await admin.from("osint_log").insert({ user_id: user.id, kind, target: report.target.slice(0, 500), verdict: report.verdict.level });
+    return json(report);
+  } catch (e) {
+    if (e instanceof Bad) return json({ error: e.message });
+    console.error(e);
+    return json({ error: "Research hit a snag. Try again in a moment." }, 500);
+  }
+});

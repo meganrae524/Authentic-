@@ -57,6 +57,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="stock/[symbol]" />
               <Stack.Screen name="leads" />
               <Stack.Screen name="replies" />
+              <Stack.Screen name="osint" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
           </SpaceProvider>

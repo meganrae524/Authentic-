@@ -1,0 +1,59 @@
+// OSINT research: public-source checks on websites, links, email contacts, IPs and companies.
+// The work happens on the server (supabase/functions/osint), using free public sources only.
+import 'expo-sqlite/localStorage/install';
+import { DEMO, supabase } from './supabase';
+import { SAMPLE_REPORT } from './osintSample';
+
+export type OsintKind = 'domain' | 'url' | 'email' | 'ip' | 'company';
+export type Level = 'good' | 'warn' | 'bad' | 'info';
+
+export interface OsintReport {
+  kind: OsintKind; target: string; checkedAt: string;
+  verdict: { level: Level; headline: string };
+  signals: { level: Level; text: string }[];
+  sections: { title: string; rows: { label: string; value: string; href?: string }[] }[];
+  sources: { label: string; href: string }[];
+}
+
+export const KINDS: { key: OsintKind; label: string; hint: string; placeholder: string; example: string }[] = [
+  { key: 'url', label: 'Link check', hint: 'Is this link safe? Follows redirects and spots phishing tricks.', placeholder: 'Paste a link from a text, email or listing', example: 'bit.ly/3xYz…' },
+  { key: 'domain', label: 'Website', hint: 'Who registered it, how old it is, what it runs on, its subdomains and history.', placeholder: 'example.com', example: 'carvana.com' },
+  { key: 'email', label: 'Email', hint: 'Is this contact real? Checks the domain behind it. Your own email also gets a breach check.', placeholder: 'name@company.com', example: 'you@gmail.com' },
+  { key: 'company', label: 'Company', hint: 'Public business registries, plus their website if you add it.', placeholder: 'Business name + website (optional)', example: 'Acme Motors acmemotors.com' },
+  { key: 'ip', label: 'IP address', hint: 'Who runs the network behind an IP. Never a person or street address.', placeholder: '8.8.8.8', example: '8.8.8.8' },
+];
+
+export async function runOsint(kind: OsintKind, target: string): Promise<OsintReport> {
+  if (DEMO) { await new Promise((r) => setTimeout(r, 400)); return SAMPLE_REPORT; }
+  const { data, error } = await supabase.functions.invoke('osint', { body: { kind, target } });
+  if (error) throw new Error("Research couldn't run right now. Try again in a moment.");
+  if (data?.error) throw new Error(data.error);
+  return data as OsintReport;
+}
+
+// Plain-text version of a report, for "Dig deeper in chat", copying, or a report.
+export function reportText(r: OsintReport): string {
+  const lines = [`OSINT check (${r.kind}): ${r.target}`, `Verdict: ${r.verdict.headline}`, '', ...r.signals.map((s) => `- [${s.level}] ${s.text}`)];
+  for (const s of r.sections) {
+    lines.push('', `${s.title}:`);
+    for (const row of s.rows) lines.push(`  ${row.label}: ${row.value}`);
+  }
+  lines.push('', 'Sources:', ...r.sources.map((s) => `  ${s.label}: ${s.href}`));
+  return lines.join('\n');
+}
+
+// Use policy: agreed once per device.
+const AGREED = 'authentic.osintAgreed';
+export const agreedToPolicy = () => { try { return localStorage.getItem(AGREED) === '1'; } catch { return false; } };
+export const agreeToPolicy = () => { try { localStorage.setItem(AGREED, '1'); } catch { /* ignore */ } };
+
+// Recent lookups, on this device only.
+const RECENT = 'authentic.osintRecent';
+export function recentLookups(): { kind: OsintKind; target: string }[] {
+  try { return JSON.parse(localStorage.getItem(RECENT) ?? '[]'); } catch { return []; }
+}
+export function rememberLookup(kind: OsintKind, target: string) {
+  const list = [{ kind, target }, ...recentLookups().filter((x) => !(x.kind === kind && x.target === target))].slice(0, 8);
+  try { localStorage.setItem(RECENT, JSON.stringify(list)); } catch { /* ignore */ }
+}
+export function clearLookups() { try { localStorage.removeItem(RECENT); } catch { /* ignore */ } }
