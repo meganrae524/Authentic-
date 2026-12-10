@@ -1,10 +1,14 @@
-# Authentic Mac helper: iMessages
+# Authentic Mac helper: iMessages and the Command center
 
 Apple only lets a Mac read and send iMessages, so this small helper runs on your Mac. Every minute it syncs your new messages (matched to names from your Contacts) privately to your Authentic account, asks Authentic to write replies the way you would, and sends the replies you approved (or for people you set to Auto-reply). It never edits or deletes your messages, and it only ever sends to the one person a reply is for.
 
 No Mac? On iPhone, open **Replies** and tap **Reply from a screenshot** (or paste the message). Authentic writes it, and one tap opens Messages with it filled in.
 
 Run it on every Mac you use. They all merge into the same account, and nothing is duplicated.
+
+**Command center:** the same helper also runs the steps you approve in Authentic's **Command center** (Menu → Command center). It checks for approved steps every minute and stays on for about a minute while a task is going, so steps run within seconds. Look-only steps run after your OK in the app. Steps that change something also pop up a **Run it?** box on the Mac, unless you turn that off here with `trust on`. Admin (sudo), disk wiping, passwords and keys, and Mac security settings are refused on the Mac no matter what.
+
+Already using the helper? Download it again (step 2 below) to get the Command center. Nothing else changes.
 
 ## Set up (5 minutes, one time)
 
@@ -34,6 +38,8 @@ Run it on every Mac you use. They all merge into the same account, and nothing i
 | `python3 ~/Downloads/authentic_bridge.py tick` | Sync, write replies, and send approved ones right now |
 | `python3 ~/Downloads/authentic_bridge.py sync` | Just sync new messages |
 | `python3 ~/Downloads/authentic_bridge.py send` | Just send approved replies |
+| `python3 ~/Downloads/authentic_bridge.py commands` | Run the Command center steps you approved, right now |
+| `python3 ~/Downloads/authentic_bridge.py trust on` | Approved steps that change things run without the "Run it?" prompt on this Mac (`trust off` to turn the prompt back on) |
 | `python3 ~/Downloads/authentic_bridge.py status` | When it last synced |
 | `python3 ~/Downloads/authentic_bridge.py uninstall` | Stop automatic syncing |
 

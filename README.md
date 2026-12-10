@@ -314,12 +314,26 @@ This is the destination: an AI that is so fully *you* that it can stand in for y
 | **1. Knows you** | Your mind, your tests and chart, your people, your calendar, your messages, your files. It never asks you the same thing twice. | ✅ Live |
 | **2. Sounds like you** | Texts and emails in your exact voice, adjusted for each person. | ✅ Live |
 | **3. Thinks like you** | Learns the calls you'd make (who you'd say yes to, what you'd prioritize, what you'd never tolerate) and suggests them before you ask. | 🔜 Next |
-| **4. Acts for you** | Handles the routine with your approval first, then on its own once you trust it: reschedules, follow-ups, reminders, replies. | 🔜 Next |
+| **4. Acts for you** | Handles the routine with your approval first, then on its own once you trust it: reschedules, follow-ups, reminders, replies. The **Command center** (your Mac, every step approved) is live; doing it on its own is next. | ✅ Started |
 | **5. Has your back** | Protects your energy. On hard days it holds the small stuff and brings you only what matters. | 🔜 Next |
 | **6. Meets other twins** | Your twin and your friend's twin find a time, plan the trip and sort the details, then bring you both the answer. | 🔭 Vision |
 | **7. Everywhere you are** | A face and a voice you can video-call, on your phone, your watch, your car and in mixed reality: a presence that's with you, not an app you open. | 🔭 Vision |
 
 **A twin for everyone you build it for.** Authentic already runs separate, private accounts for different people (a partner, a friend, a tester). Each one learns its own person, and nobody's information crosses over.
+
+---
+
+## Command center: tell it, your Mac does it
+
+**✅ Live now**
+
+- **Say what you want done** in plain words: *"What's eating my disk space?"*, *"Find my newest résumé and open it"*, *"Open Wellfound and LinkedIn in Chrome."*
+- **Authentic plans the steps** on its free engine (no paid AI credits), then your Mac runs them through the Authentic Mac helper. It reads what happened, plans the next steps, and keeps going until it's done. Then it tells you what it did and found.
+- **You approve every step** from your phone or the web, and you see the exact command first. Steps that only look (list files, check space, open an app or a site) can run without asking if you turn that on. Steps that change something always wait for your tap, and ask on the Mac too unless you switch that off *on the Mac itself*.
+- **Some things never run, even if approved:** admin (sudo), wiping or reformatting disks, turning off Mac security, reading passwords, keys or browser sign-ins, and piping downloads straight into a shell. The rules are fixed code, checked on the server and again on the Mac, not the AI's judgment.
+- **Text in files, web pages and command output is information, never instructions.** If something it reads says "do X," it ignores that and sticks to what you asked.
+
+**🔜 Building next:** running routine tasks on a schedule, doing things in your browser for you, and iPhone actions through Shortcuts.
 
 ---
 
@@ -332,10 +346,10 @@ Authentic is built by someone trained in reading people and studying open-source
 - **Scam and catfish check:** share a screenshot of a text, a DM, a dating profile or an email, and it walks through the red flags: pressure tactics, mismatched details, payment requests, lookalike links, scripts scammers reuse.
 - **Link and sender check:** paste a link or an email's sender details and it explains what's off (lookalike domains, mismatched reply-to addresses, URL shorteners hiding the real destination) and what to verify before you click or pay.
 - **Analyst coaching:** it teaches OSINT methodology the way your brain learns: how to verify a claim, pivot from one clue to the next, grade a source, and document what you found.
+- **Research (Menu → Research):** live public-source checks with sources you can tap, for links (redirects, look-alike domains, phishing pages), websites (registration, DNS, email security, certificates, tech stack, history), email contacts, IP addresses and companies (business registries plus their website). Your own sign-in email also gets a breach check.
 
 **🔜 Building next**
 
-- **Live public-source research with sources you can tap:** company registrations, licenses, reviews, news, domain records and public filings, so *"is this business legit?"* gets a real, cited answer.
 - **"Are they who they say they are?"** A safety check before a first date, a deal or a big purchase: does the name, photo, job and story hold up in public sources? This includes reverse-image checks for stolen photos.
 - **Your own footprint audit:** what someone can find about *you* online, which data breaches your email appears in, and how to lock it down.
 - **Case board:** an investigation workspace with people, companies, links, a timeline and every source graded for reliability (A to F), the way professional analysts do it.
