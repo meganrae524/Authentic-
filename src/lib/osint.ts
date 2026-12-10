@@ -31,6 +31,27 @@ export async function runOsint(kind: OsintKind, target: string): Promise<OsintRe
   return data as OsintReport;
 }
 
+// Ask in plain words: Authentic runs the right checks and answers like an analyst, with the reports attached.
+export interface ResearchTurn { role: 'user' | 'assistant'; content: string; reports?: OsintReport[] }
+
+export async function askResearch(question: string, history: ResearchTurn[]): Promise<{ answer: string; reports: OsintReport[] }> {
+  if (DEMO) { await new Promise((r) => setTimeout(r, 400)); return { answer: 'Sample answer: this site looks established.', reports: [SAMPLE_REPORT] }; }
+  const { data, error } = await supabase.functions.invoke('osint', {
+    body: { question, history: history.slice(-8).map((m) => ({ role: m.role, content: m.content })) },
+  });
+  if (error) throw new Error("Research couldn't run right now. Try again in a moment.");
+  if (data?.error) throw new Error(data.error);
+  return { answer: String(data?.answer ?? ''), reports: (data?.reports ?? []) as OsintReport[] };
+}
+
+export const ASK_EXAMPLES = [
+  'Is this link safe? https://bit.ly/…',
+  'Is acmemotors.com a legit dealership?',
+  'Who runs the server at 8.8.8.8?',
+  'Is this guest’s email real: name@company.com',
+  'Has my email been in any breaches?',
+];
+
 // Plain-text version of a report, for "Dig deeper in chat", copying, or a report.
 export function reportText(r: OsintReport): string {
   const lines = [`OSINT check (${r.kind}): ${r.target}`, `Verdict: ${r.verdict.headline}`, '', ...r.signals.map((s) => `- [${s.level}] ${s.text}`)];
