@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+// The native tab bar's own safe area (knows the tab bar's real height on iOS 26).
+import { SafeAreaView as TabSafeArea } from 'react-native-screens/experimental';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useLocalSearchParams } from 'expo-router';
 import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
@@ -46,6 +48,10 @@ export default function Chat() {
   const [busy, setBusy] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
+  // Follow the conversation to the newest message unless they've scrolled up to read.
+  const stick = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+  const toEnd = (animated = false) => { stick.current = true; setAtBottom(true); list.current?.scrollToEnd({ animated }); };
   const firstName = useFirstName();
   const { q, c, fresh } = useLocalSearchParams<{ q?: string; c?: string; fresh?: string }>();
   const lastAsked = useRef<string | null>(null);
@@ -83,6 +89,7 @@ export default function Chat() {
       convRef.current = c;
       setBusy(false);
       setConversationId(c);
+      stick.current = true;
       setMessages(rows.map((r): Message => r.role === 'user'
         ? { id: r.id, role: 'user', content: r.content, files: (r.attachments ?? []).map((a) => ({ name: a.name, type: a.type })) }
         : {
@@ -124,6 +131,7 @@ export default function Chat() {
     const aid = newId('a');
     const mine = ++session.current;
     const live = () => session.current === mine;
+    stick.current = true;
     setMessages((prev) => [
       ...prev,
       { id: newId('u'), role: 'user', content: text, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
@@ -181,7 +189,7 @@ export default function Chat() {
   }, [q]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
         <IconButton glyph="✎" label="New chat" onPress={newChat} />
@@ -192,6 +200,7 @@ export default function Chat() {
         <IconButton glyph="☰" label="Chats and settings" onPress={() => router.push('/menu')} />
       </View>
 
+      <TabSafeArea edges={{ bottom: true }} style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
           {messages.length === 0 ? (
@@ -231,15 +240,37 @@ export default function Chat() {
               </View>
             </ScrollView>
           ) : (
-            <FlatList
-              ref={list}
-              data={messages}
-              keyExtractor={(m) => m.id}
-              renderItem={({ item }) => <MessageView m={item} />}
-              contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 12 }}
-              onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
-              keyboardDismissMode="interactive"
-            />
+            <View style={{ flex: 1 }}>
+              <FlatList
+                ref={list}
+                data={messages}
+                keyExtractor={(m) => m.id}
+                renderItem={({ item }) => <MessageView m={item} />}
+                contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28 }}
+                // Render the whole conversation so "go to the end" really lands at the end.
+                initialNumToRender={Math.max(12, messages.length)}
+                windowSize={41}
+                removeClippedSubviews={false}
+                contentInsetAdjustmentBehavior="never"
+                automaticallyAdjustContentInsets={false}
+                onContentSizeChange={() => { if (stick.current) list.current?.scrollToEnd({ animated: false }); }}
+                onScroll={(e) => {
+                  const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+                  const near = contentOffset.y + layoutMeasurement.height >= contentSize.height - 120;
+                  stick.current = near;
+                  if (near !== atBottom) setAtBottom(near);
+                }}
+                scrollEventThrottle={100}
+                keyboardDismissMode="interactive"
+                keyboardShouldPersistTaps="handled"
+              />
+              {!atBottom ? (
+                <Pressable onPress={() => toEnd(true)} accessibilityRole="button" accessibilityLabel="Go to the latest message"
+                  style={({ pressed }) => ({ position: 'absolute', alignSelf: 'center', bottom: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } })}>
+                  <Text style={{ color: theme.accent, fontSize: 18, fontWeight: '700', marginTop: -1 }}>↓</Text>
+                </Pressable>
+              ) : null}
+            </View>
           )}
 
           <View style={{ paddingHorizontal: 12, paddingBottom: 8, paddingTop: 4 }}>
@@ -254,6 +285,7 @@ export default function Chat() {
           </View>
         </View>
       </KeyboardAvoidingView>
+      </TabSafeArea>
       <VoiceMode visible={voiceOn} onClose={() => setVoiceOn(false)} onAsk={(t) => send(t, [], true)} />
     </SafeAreaView>
   );
