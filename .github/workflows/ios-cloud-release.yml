@@ -1,0 +1,71 @@
+# Build Authentic for iPhone/iPad on Expo's cloud and send it to TestFlight.
+# Use this when "iOS release" sits in the queue because GitHub has no free Mac runners
+# ("The job was not acquired by Runner of type hosted"). This job runs on a Linux runner,
+# which is always available; the Mac build itself happens on Expo's servers.
+# It uses the Expo plan's monthly cloud-build allowance (the other workflow doesn't).
+#
+# Run it: GitHub → Actions → "iOS release (Expo cloud)" → Run workflow.
+# Same secrets as "iOS release": EXPO_TOKEN, ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID.
+name: iOS release (Expo cloud)
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Send the build to Apple (TestFlight)
+        type: boolean
+        default: true
+
+concurrency:
+  group: ios-release-cloud
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build on Expo's cloud (waits until it's done)
+        id: build
+        run: |
+          eas build --platform ios --profile production --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          BUILD_ID=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/build.json")
+          echo "Build: $BUILD_ID"
+          echo "id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Send to Apple
+        if: ${{ inputs.submit }}
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          node -e '
+            const fs = require("fs");
+            const d = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+            Object.assign(d.submit.production.ios, {
+              ascApiKeyPath: process.env.RUNNER_TEMP + "/AuthKey.p8",
+              ascApiKeyId: process.env.ASC_KEY_ID,
+              ascApiKeyIssuerId: process.env.ASC_ISSUER_ID,
+            });
+            fs.writeFileSync("eas.json", JSON.stringify(d, null, 2));
+          '
+          eas submit --platform ios --profile production --id "${{ steps.build.outputs.id }}" --non-interactive --wait
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
