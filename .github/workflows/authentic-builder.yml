@@ -1,0 +1,233 @@
+# Authentic's builder: builds what you ask Authentic for, for free.
+#
+#   1. You ask Authentic to add or change something in the app → it lands on the build list.
+#   2. Every 30 minutes this takes the next request, writes the code with Gemini (free tier),
+#      checks it (TypeScript + lint), opens a pull request and posts a web preview.
+#   3. Authentic tells you it's ready with the preview link. Say "ship it" in Authentic.
+#   4. The next run merges it and puts it live: web right away, phones by instant update.
+#
+# Only app screens and components (src/, assets/) can be changed here. Server code, build
+# settings and secrets are off limits to the builder.
+#
+# Repository secrets: BUILDER_KEY, GEMINI_API_KEY, EXPO_TOKEN
+name: Authentic builder
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: authentic-builder
+  cancel-in-progress: false
+
+env:
+  BUILDER_URL: https://fnjxtrlnvdahcpeqvxcg.supabase.co/functions/v1/builder
+  BUILDER_MODEL: gemini/gemini-flash-latest
+
+jobs:
+  ship:
+    name: Put approved requests live
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Anything approved?
+        id: approved
+        env:
+          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
+        run: |
+          # Not set up yet (secrets missing): do nothing, quietly.
+          if [ -z "$BUILDER_KEY" ]; then echo "count=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" -d '{"action":"approved"}' > approved.json
+          echo "count=$(jq '.requests | length' approved.json)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.approved.outputs.count != '0'
+        uses: actions/checkout@v4
+        with:
+          path: repo
+          fetch-depth: 0
+
+      - if: steps.approved.outputs.count != '0'
+        name: Merge them
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -c '.requests[]' ../approved.json | while read -r row; do
+            pr=$(echo "$row" | jq -r '.pr_url // empty')
+            [ -n "$pr" ] && gh pr merge "$pr" --squash --delete-branch || echo "could not merge $pr"
+          done
+          git pull --ff-only origin main
+
+      - if: steps.approved.outputs.count != '0'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: repo/package-lock.json
+
+      - if: steps.approved.outputs.count != '0'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - if: steps.approved.outputs.count != '0'
+        name: Put it live (web + instant phone update)
+        working-directory: repo
+        run: |
+          npm ci
+          node -e 'const f="app.json",j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:""};require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
+          npx expo export -p web --output-dir dist-eas
+          WEB_BASE='' WEB_DIST=dist-eas node scripts/web-install.mjs
+          git checkout app.json
+          eas deploy --prod --export-dir dist-eas --non-interactive
+          eas update --channel production --environment production --non-interactive --message "Authentic builder: approved requests" || echo "phone update skipped"
+
+      - if: steps.approved.outputs.count != '0'
+        name: Tell Authentic
+        env:
+          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
+        run: |
+          jq -r '.requests[].id' approved.json | while read -r id; do
+            curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" \
+              -d "$(jq -n --arg id "$id" '{action:"report", id:$id, status:"shipped", summary:"Live now on the web. Phones get it the next time Authentic opens."}')"
+          done
+
+  build:
+    name: Build the next request
+    needs: ship
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Take the next request
+        id: next
+        env:
+          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
+        run: |
+          if [ -z "$BUILDER_KEY" ]; then echo "id=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" -d '{"action":"next"}' > next.json
+          id=$(jq -r '.request.id // empty' next.json)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          jq -r '.request.request // empty' next.json > request.txt
+
+      - if: steps.next.outputs.id != ''
+        uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - if: steps.next.outputs.id != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: repo/package-lock.json
+
+      - if: steps.next.outputs.id != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - if: steps.next.outputs.id != ''
+        name: Install
+        working-directory: repo
+        run: |
+          npm ci
+          python -m pip install --quiet aider-chat
+
+      - if: steps.next.outputs.id != ''
+        name: Write the code
+        id: code
+        working-directory: repo
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          {
+            echo "You are building a change to Authentic, an Expo SDK 58 / React Native 0.88 app (Expo Router, TypeScript)."
+            echo "The request, from the app's owner:"
+            echo
+            cat ../request.txt
+            echo
+            echo "Rules:"
+            echo "- Only edit files under src/ or assets/. Never touch supabase/, .github/, app.json, eas.json or package.json, and don't add packages."
+            echo "- Follow the existing style: useTheme() colors (never hard-coded colors), SANS / display() type, calm layouts, no boxes around sections."
+            echo "- Make the smallest change that fully does what was asked. Keep everything else working exactly as it is."
+            echo "- Text the user sees is warm, short and plain English."
+          } > ../prompt.txt
+          aider --model "$BUILDER_MODEL" --yes-always --no-auto-commits --no-check-update --no-show-model-warnings \
+                --no-gitignore --no-analytics --read AGENTS.md --map-tokens 4096 \
+                --chat-history-file ../aider.chat.md --input-history-file ../aider.input \
+                --message-file ../prompt.txt > ../aider.log 2>&1 || true
+          tail -40 ../aider.log
+          git status --porcelain | grep -v '\.aider' > ../changed.txt || true
+          if [ ! -s ../changed.txt ]; then echo "result=nothing" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if grep -vE '^.. (src|assets)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if npx tsc --noEmit > ../check.log 2>&1 && npx expo lint >> ../check.log 2>&1; then
+            echo "result=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=broken" >> "$GITHUB_OUTPUT"; tail -30 ../check.log
+          fi
+
+      - if: steps.code.outputs.result == 'ok'
+        name: Open a pull request
+        id: pr
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id="${{ steps.next.outputs.id }}"
+          branch="build/${id:0:8}"
+          title="Build list: $(head -c 72 ../request.txt | tr '\n' ' ')"
+          git config user.name "Authentic builder"
+          git config user.email "builder@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A src assets
+          git commit -q -m "$title"
+          git push -q origin "$branch"
+          url=$(gh pr create --title "$title" --body-file ../request.txt --base main --head "$branch")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          git diff --stat HEAD~1 > ../stat.txt
+
+      - if: steps.code.outputs.result == 'ok'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - if: steps.code.outputs.result == 'ok'
+        name: Web preview
+        id: preview
+        working-directory: repo
+        run: |
+          node -e 'const f="app.json",j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:""};require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
+          npx expo export -p web --output-dir dist-eas
+          WEB_BASE='' WEB_DIST=dist-eas node scripts/web-install.mjs
+          git checkout app.json
+          eas deploy --export-dir dist-eas --non-interactive > ../deploy.log 2>&1 || true
+          url=$(grep -oE 'https://[a-z0-9-]+\.expo\.app[^ ]*' ../deploy.log | grep -v '^https://authentic\.expo\.app' | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - if: always() && steps.next.outputs.id != ''
+        name: Tell Authentic
+        env:
+          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
+          RESULT: ${{ steps.code.outputs.result }}
+          PR: ${{ steps.pr.outputs.url }}
+          PREVIEW: ${{ steps.preview.outputs.url }}
+        run: |
+          id="${{ steps.next.outputs.id }}"
+          case "$RESULT" in
+            ok)      status=ready;  summary="Built and checked. Changed: $(tail -1 stat.txt 2>/dev/null). Look at the preview, then say \"ship it\"." ;;
+            nothing) status=failed; summary="The builder couldn't work out what to change. Try asking again with a bit more detail (which screen, what it should do)." ;;
+            outside) status=failed; summary="This one needs changes outside the app screens (server or build settings), so it's been passed to a human builder." ;;
+            broken)  status=failed; summary="The builder's first try broke a check, so nothing was changed. It's been passed to a human builder." ;;
+            *)       status=failed; summary="The builder hit a problem before finishing. It's been passed to a human builder." ;;
+          esac
+          curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" \
+            -d "$(jq -n --arg id "$id" --arg s "$status" --arg sum "$summary" --arg pr "$PR" --arg pv "$PREVIEW" \
+                 '{action:"report", id:$id, status:$s, summary:$sum} + (if $pr != "" then {pr_url:$pr} else {} end) + (if $pv != "" then {preview_url:$pv} else {} end)')"
