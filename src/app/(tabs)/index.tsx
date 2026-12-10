@@ -10,7 +10,7 @@ import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useLocalSearchParams } from 'expo-router';
 import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { saveToFiles } from '@/lib/attach';
-import { listConversations, loadMessages } from '@/lib/chats';
+import { listConversations, loadMessages, setConversationSpace } from '@/lib/chats';
 import { loadPick } from '@/lib/pickStore';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
@@ -176,7 +176,14 @@ export default function Chat() {
       const reply: AuthenticReply = await streamAuthentic(text, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null }, {
         delta: (t) => { pending += t; },
         status: setStatus,
-        conversation: (id) => { if (live()) { convRef.current = id; setConversationId(id); } },
+        conversation: (id) => {
+          if (!live()) return;
+          const isNew = convRef.current !== id;
+          convRef.current = id;
+          setConversationId(id);
+          // A new chat started inside a Space belongs to that Space.
+          if (isNew && space !== 'all') setConversationSpace(id, space).catch(() => {});
+        },
       });
       clearInterval(timer);
       pending = '';
