@@ -455,7 +455,7 @@ async function userContent(message: string, attachments: AskBody["attachments"])
 // deno-lint-ignore no-explicit-any
 async function learnFrom(apiKey: string, db: any, userId: string, message: string, known: Memory[]) {
   if (message.trim().length < 25) { if (APP_ASK.test(message)) await saveAppRequest(db, userId, message, ""); return; }
-  const LEARN_SYSTEM = `You maintain a person's memory for their personal AI. From the person's message, pull out only DURABLE facts they stated about themselves: who they are, people in their life, goals, projects, preferences, how they like to be talked to, what matters to them. Not passing moods, not questions, not facts about the world, not guesses. Never save passwords, card/bank/ID numbers, or anything about self-harm. Skip anything already known. Write each fact in third person, short. Separately, if the message asks to add, fix or change something in the Authentic app itself (its screens, buttons, tabs, features, look or behavior), put a one-sentence description of exactly what they want in "app_request"; otherwise leave it empty. Reply with ONLY JSON: {"facts":[{"category":"personal|communication|emotional|values|build","content":"..."}],"app_request":""} (empty list if none, at most 3).`;
+  const LEARN_SYSTEM = `You maintain a person's memory for their personal AI. From the person's message, pull out only DURABLE facts they stated about themselves: who they are, people in their life, goals, projects, preferences, how they like to be talked to, what matters to them. Not passing moods, not questions, not facts about the world, not guesses. Never save passwords, card/bank/ID numbers, or anything about self-harm. Skip anything already known. Write each fact in third person, short. Separately, if the message clearly asks to add, fix or change something in the Authentic app itself (its screens, buttons, tabs, features, look or behavior), put a one-sentence description of exactly what they want in "app_request". Leave it empty for questions about whether something is ready or done, "ship it", feedback with no change asked for, and anything about other apps or websites. Reply with ONLY JSON: {"facts":[{"category":"personal|communication|emotional|values|build","content":"..."}],"app_request":""} (empty list if none, at most 3).`;
   const LEARN_USER = `ALREADY KNOWN:\n${known.map((k) => "- " + k.content).join("\n").slice(0, 6000)}\n\nTHEIR MESSAGE:\n${message.slice(0, 4000)}`;
   let text = "";
   if (freeAvailable()) text = await freeComplete(LEARN_SYSTEM, LEARN_USER);
@@ -487,7 +487,7 @@ async function buildList(db: any, userId: string, message: string): Promise<stri
 // Requests to change Authentic itself go to the build list (public.app_requests), where the
 // people building Authentic pick them up. If the AI step didn't catch it, a clear "change the
 // app" message is still saved word for word.
-const APP_ASK = /\b(add|fix|change|make|build|remove|move|put|redesign|update)\b[\s\S]{0,80}\b(authentic|the app|this app|button|tab|screen|feature|menu|chat|theme|icon|setting|scroll|keyboard|copy|paste)\b/i;
+const APP_ASK = /^(?!\s*(is|are|did|does|has|have|when|what|why|how|ship)\b)[\s\S]*?\b(add|fix|change|make|build|remove|move|put|redesign|update)\b[\s\S]{0,80}\b(authentic|the app|this app|button|tab|screen|feature|menu|chat|theme|icon|setting|scroll|keyboard|copy|paste)\b/i;
 // deno-lint-ignore no-explicit-any
 async function saveAppRequest(db: any, userId: string, message: string, aiText: string) {
   let req = "";
