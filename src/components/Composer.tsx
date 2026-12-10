@@ -3,13 +3,16 @@
 // The + menu is a bottom sheet: Camera / Photos / Files tiles, then Paste and Talk.
 // On the web you can also paste a screenshot or drag and drop files right into the chat.
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Attachment, Effort, ModelKey } from '@/lib/ask';
 import { fromWebFile, MAX_TOTAL_BASE64, pasteFromClipboard, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { ModelPicker } from './ModelPicker';
 import { DepthDial } from './DepthDial';
+import { Breathing, Ripple } from './Feel';
+import { FEEL, VOICE_STYLES, type VoiceStyle } from '@/lib/feel';
+import { SANS } from '@/lib/type';
 import { CameraIcon, ChevronIcon, ClipboardIcon, FileIcon, MicIcon, PhotosIcon, PlusIcon } from './Icons';
 
 // The model menu only makes sense when people pick between paid models; the free engine picks for them.
@@ -26,6 +29,13 @@ export function Composer(props: {
   onSend: (text: string, attachments: Attachment[]) => void;
   /** Opens voice mode (shown when the box is empty, like ChatGPT). */
   onVoice?: () => void;
+  /** The accent, nudged toward their mood (emotional layer). */
+  tint?: string;
+  /** Deep Focus: the box fades back until you tap into it. */
+  focus?: boolean;
+  /** Auto / Sweet / Straight talk. */
+  voiceStyle?: VoiceStyle;
+  onVoiceStyle?: (v: VoiceStyle) => void;
 }) {
   const { theme } = useTheme();
   const [text, setText] = useState('');
@@ -33,6 +43,14 @@ export function Composer(props: {
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const tint = props.tint ?? theme.accent;
+  // Deep Focus: fade to 10% until they tap in to write.
+  const [fade] = useState(() => new Animated.Value(1));
+  const faded = !!props.focus && !focused && !text;
+  useEffect(() => {
+    Animated.timing(fade, { toValue: faded ? 0.1 : 1, duration: 700, useNativeDriver: true }).start();
+  }, [faded, fade]);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const hasContent = text.trim().length > 0 || files.length > 0;
   const canSend = hasContent && !props.busy;
@@ -147,9 +165,12 @@ export function Composer(props: {
   ];
 
   return (
+    <Animated.View style={{ opacity: fade }}>
+    <Breathing active={FEEL && (focused || text.length > 0) && !props.busy}>
     <View
       style={{
-        backgroundColor: theme.surface, borderRadius: 22, borderWidth: 1, borderColor: dragging ? theme.accent : theme.border,
+        backgroundColor: theme.surface, borderRadius: 22, borderWidth: 1,
+        borderColor: dragging ? theme.accent : FEEL && focused ? `${tint}66` : theme.border,
         paddingTop: 12, paddingHorizontal: 14, paddingBottom: 8,
       }}
     >
@@ -182,11 +203,13 @@ export function Composer(props: {
         ref={input}
         value={text}
         onChangeText={setText}
-        placeholder={files.length ? 'Ask about this…' : 'Ask Authentic'}
+        placeholder={files.length ? 'Ask about this…' : FEEL && props.voiceStyle && props.voiceStyle !== 'auto' ? `Ask Authentic · ${VOICE_STYLES.find((v) => v.key === props.voiceStyle)?.label}` : 'Ask Authentic'}
         placeholderTextColor={theme.muted}
         multiline
         contextMenuHidden={false}
-        style={[{ color: theme.text, fontSize: 16, maxHeight: 160, minHeight: 24, paddingVertical: 4 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[{ color: theme.text, fontSize: 16, maxHeight: 160, minHeight: 24, paddingVertical: 4, fontFamily: SANS }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
         selectionColor={theme.accent}
         // Enter sends (Shift+Enter for a new line on a keyboard). iPhone: the return key says Send.
         onSubmitEditing={send}
@@ -237,7 +260,7 @@ export function Composer(props: {
           }}
         >
           {props.busy ? (
-            <ActivityIndicator size="small" color={theme.onAccent} />
+            FEEL ? <Ripple size={26} color={theme.onAccent} /> : <ActivityIndicator size="small" color={theme.onAccent} />
           ) : (
             <Text style={{ color: canSend ? theme.onAccent : theme.muted, fontSize: 18, fontWeight: '700', marginTop: -2 }}>↑</Text>
           )}
@@ -275,6 +298,25 @@ export function Composer(props: {
               Photos, PDFs, Word, Excel, PowerPoint and text · up to {MAX_FILES}
             </Text>
 
+            {FEEL && props.onVoiceStyle ? (
+              <View style={{ marginTop: 16 }}>
+                <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', marginLeft: 4, marginBottom: 8, fontFamily: SANS }}>How it talks to you</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {VOICE_STYLES.map((v) => {
+                    const on = (props.voiceStyle ?? 'auto') === v.key;
+                    return (
+                      <Pressable key={v.key} onPress={() => { Haptics.selectionAsync().catch(() => {}); props.onVoiceStyle?.(v.key); setMenu(false); }}
+                        accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${v.label}: ${v.hint}`}
+                        style={({ pressed }) => ({ flex: 1, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: on ? theme.accent : theme.border, backgroundColor: pressed ? theme.raised : on ? theme.accentSoft : theme.surface })}>
+                        <Text style={{ color: on ? theme.accent : theme.text, fontSize: 14, fontWeight: '600', fontFamily: SANS }}>{v.label}</Text>
+                        <Text style={{ color: theme.muted, fontSize: 11.5, fontFamily: SANS, marginTop: 2 }}>{v.hint}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+
             <View style={{ marginTop: 14, backgroundColor: theme.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.border, overflow: 'hidden' }}>
               {rows.map(({ key, label, sub, Icon }, i) => (
                 <Pressable key={key} onPress={() => choose(key)} accessibilityRole="button" accessibilityLabel={label}
@@ -296,6 +338,8 @@ export function Composer(props: {
         </Pressable>
       </Modal>
     </View>
+    </Breathing>
+    </Animated.View>
   );
 }
 

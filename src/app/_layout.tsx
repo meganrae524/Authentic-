@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useFonts, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
+import { Lora_400Regular } from '@expo-google-fonts/lora';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
@@ -16,7 +17,8 @@ export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   // The serif used in the Authentic logo (same look as the app icon).
-  const [fontsLoaded, fontError] = useFonts({ PlayfairDisplay_700Bold });
+  // Lora: the reading serif for Authentic's answers.
+  const [fontsLoaded, fontError] = useFonts({ PlayfairDisplay_700Bold, Lora_400Regular });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -58,6 +60,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="leads" />
               <Stack.Screen name="replies" />
               <Stack.Screen name="osint" />
+              <Stack.Screen name="command" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
           </SpaceProvider>
