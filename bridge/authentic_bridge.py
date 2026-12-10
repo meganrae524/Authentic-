@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 """
 Authentic Mac bridge: syncs your iMessages into your private Authentic account,
 sends the replies you approve in Authentic through the Messages app, and runs the

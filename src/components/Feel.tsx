@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // The emotional layer's visuals: motion that feels alive, memory chips, "Did that land?",
 // and a soft 7-day mood wave. Every color comes from the active theme; mood only tints it a little.
 import { useEffect, useId, useState, type ReactNode } from 'react';

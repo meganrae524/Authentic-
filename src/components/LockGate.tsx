@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Face ID lock: asks for Face ID when the app opens and when you come back after a minute away.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';

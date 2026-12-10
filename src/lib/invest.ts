@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Invest tab data: live quotes and charts (public market data), plus each person's
 // private watchlist, holdings and long-term goals.
 import { DEMO, supabase, supabaseUrl, supabasePublishableKey } from './supabase';

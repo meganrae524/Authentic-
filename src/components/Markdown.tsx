@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Answers, beautifully: turns the AI's markdown into calm, readable typography.
 // Paragraphs, editorial headings, accent bullets and numbers, quotes, tables as cards,
 // code in rounded panels. Nothing raw (no **, |, ---, ``` ever shows).

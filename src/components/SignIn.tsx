@@ -1,10 +1,12 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Email + password sign-in / sign-up. One screen, no friction.
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { Wordmark } from '@/components/Wordmark';
+import { PRIVACY_URL, TERMS_URL } from '@/lib/site';
 
 export default function SignIn() {
   const { theme } = useTheme();
@@ -60,6 +62,12 @@ export default function SignIn() {
               {mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'}
             </Text>
           </Pressable>
+          <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
+            By continuing you agree to the{' '}
+            <Text accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} style={{ color: theme.accent }}>Terms of Use</Text>
+            {' '}and{' '}
+            <Text accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} style={{ color: theme.accent }}>Privacy Policy</Text>.
+          </Text>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

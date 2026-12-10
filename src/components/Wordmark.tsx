@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // The "Authentic" logo, drawn the same way as the app icon:
 // spaced-out serif capitals in the accent color with a short rounded line underneath.
 import { Platform, Text, View } from 'react-native';

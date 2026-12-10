@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Lead agents: find businesses, write each one a personal email, send from your own mail app, track replies.
 import { Linking } from 'react-native';
 import 'expo-sqlite/localStorage/install';

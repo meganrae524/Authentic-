@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic — Command center.
 //
 // You tell Authentic what you want done. It plans the steps on the FREE engine (Groq; no paid credits),

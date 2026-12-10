@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Talks to the Supabase "ask" brain (supabase/functions/ask).
 import { fetch as streamFetch } from 'expo/fetch';
 import { DEMO, supabase, supabaseUrl, supabasePublishableKey } from './supabase';

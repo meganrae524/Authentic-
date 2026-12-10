@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Attachments for chat: take a photo, pick photos, pick files (PDF, Word, Excel, PowerPoint, CSV,
 // text, images), paste from the clipboard, or (web) paste / drag and drop straight into the chat.
 // Everything is turned into base64 for the AI, and also saved to the person's private Files.

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic — Stripe webhook: turns payments into plans.
 //
 // Flow: Settings → "Get Plus" opens a Stripe Payment Link with ?client_reference_id=<user id>.

@@ -16,7 +16,7 @@ Already using the helper? Download it again (step 2 below) to get the Command ce
 
 2. **Download the helper.** Open **Terminal**, paste this one line and press Enter:
    ```
-   curl -fsSL https://raw.githubusercontent.com/meganrae524/Authentic-/main/bridge/authentic_bridge.py -o ~/Downloads/authentic_bridge.py
+   curl -fsSL https://authentic.expo.app/bridge/authentic_bridge.py -o ~/Downloads/authentic_bridge.py
    ```
 
 3. **Sign in.** Paste this and press Enter:

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Authentic — "market": stock quotes and price history for the Invest tab.
 // Public market data only (no personal data), so it needs no sign-in.
 // Sources: Yahoo Finance chart data, with Stooq as a fallback. Prices may be delayed.

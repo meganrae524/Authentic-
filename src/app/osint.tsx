@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // OSINT research. Two ways in:
 //   Ask         – a conversation: ask in plain words, Authentic runs the right public-source checks and answers
 //                 like an analyst, with each check's full report and sources one tap away.

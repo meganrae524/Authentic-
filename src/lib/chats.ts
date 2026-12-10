@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Chat history: saved conversations and their messages (each person only sees their own).
 import { DEMO, supabase } from './supabase';
 import type { AuthenticReply, ModelKey, Effort } from './ask';

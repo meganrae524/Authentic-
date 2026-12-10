@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Chat box like Claude's: rounded card, attachments on top, text field, then the + menu,
 // thinking depth and send (or Talk when the box is empty).
 // The + menu is a bottom sheet: Camera / Photos / Files tiles, then Paste and Talk.
