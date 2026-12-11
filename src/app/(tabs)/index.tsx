@@ -32,6 +32,7 @@ import { STAGE, codeBlocks, detectStage, stageFromAnswer, useStageMachine, type 
 import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
+import { isOwner } from '@/lib/plan';
 import { imageAnswer, imageRequest } from '@/lib/imageGen';
 
 let idCounter = 0;
@@ -60,6 +61,8 @@ export default function Chat() {
   const list = useRef<FlatList<Message>>(null);
   // Follow the conversation to the newest message unless they've scrolled up to read.
   const stick = useRef(true);
+  const ownerRef = useRef(false);
+  useEffect(() => { isOwner().then((o) => { ownerRef.current = o; }); }, []);
   const [atBottom, setAtBottom] = useState(true);
   const toEnd = (animated = false) => { stick.current = true; setAtBottom(true); list.current?.scrollToEnd({ animated }); };
   const firstName = useFirstName();
@@ -189,7 +192,7 @@ export default function Chat() {
   // Returns the answer text (voice mode reads it out loud), or null if it failed.
   const send = async (text: string, files: Attachment[] = [], voice = false, quote: ReplyQuote | null = null): Promise<string | null> => {
     // "/addbuild …" (or "addbuild: …") goes straight onto Authentic's build list, no AI needed.
-    const build = !files.length ? addbuildCommand(text) : null;
+    const build = !files.length && ownerRef.current ? addbuildCommand(text) : null;
     if (build !== null) {
       const ack = newId('a');
       stick.current = true;

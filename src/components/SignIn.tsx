@@ -23,13 +23,22 @@ export default function SignIn() {
     }
     setBusy(true);
     setMsg(null);
-    const { error } =
+    let { error } =
       mode === 'in'
         ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
         : await supabase.auth.signUp({ email: email.trim(), password });
+    // No friction: after creating an account, go straight in. The project doesn't require email
+    // confirmation, so signing in works right away. Only if it refuses do we mention the email.
+    let needsConfirm = false;
+    if (mode === 'up' && !error) {
+      const again = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (again.error) needsConfirm = /confirm/i.test(again.error.message);
+      else error = null;
+      if (again.error && !needsConfirm) error = again.error;
+    }
     setBusy(false);
     if (error) setMsg(error.message);
-    else if (mode === 'up') setMsg('Check your email to confirm, then sign in.');
+    else if (needsConfirm) setMsg('Check your email to confirm, then sign in.');
   };
 
   const field = {
