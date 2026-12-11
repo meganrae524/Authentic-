@@ -36,7 +36,9 @@
         "EXPO_PUBLIC_FEEL_IOS": "1",
         "EXPO_PUBLIC_OSINT_IOS": "1",
         "EXPO_PUBLIC_WORK_IOS": "1",
-        "EXPO_PUBLIC_STAGE_IOS": "1"
+        "EXPO_PUBLIC_STAGE_IOS": "1",
+        "EXPO_PUBLIC_IMPORT_IOS": "1",
+        "EXPO_PUBLIC_AI_CONSENT_IOS": "1"
       }
     }
   },
