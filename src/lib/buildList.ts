@@ -21,3 +21,14 @@ export async function addBuild(description: string): Promise<{ id: string }> {
   if (error || !data) throw new Error("Couldn't add that to the build list. Try again in a moment.");
   return { id: data.id as string };
 }
+
+export type BuildItem = { id: string; request: string; status: string; summary: string | null; pr_url: string | null; created_at: string };
+
+/** The signed-in person's own build list (newest first). RLS keeps it to their rows. */
+export async function listBuilds(): Promise<BuildItem[]> {
+  if (DEMO) return [];
+  const { data, error } = await supabase.from('app_requests')
+    .select('id, request, status, summary, pr_url, created_at').order('created_at', { ascending: false }).limit(100);
+  if (error) throw new Error("Couldn't load your build list. Try again in a moment.");
+  return (data ?? []) as BuildItem[];
+}
