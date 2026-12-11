@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="popup.css">
+  <title>Authentic</title>
+</head>
+<body>
+  <header><span class="logo">A</span><h1>Authentic</h1><button id="signOut" class="link hidden">Sign out</button></header>
+
+  <section id="signedOut" class="hidden">
+    <p class="muted">Sign in with your Authentic account.</p>
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="signIn" class="primary">Sign in</button>
+  </section>
+
+  <section id="signedIn" class="hidden">
+    <textarea id="question" rows="3" placeholder="Ask Authentic anything…" autofocus></textarea>
+    <button id="ask" class="primary">Ask</button>
+
+    <div class="row">
+      <button id="summarize">Summarize this page</button>
+      <button id="save">Save to notes</button>
+    </div>
+    <p class="warn" id="warn">Heads up: Summarize sends this page's text, and Ask sends only what you type, to your own Authentic account (nowhere else). Save to notes stores only the page's title and link. Nothing is read until you press a button.</p>
+
+    <div id="status" class="muted" role="status"></div>
+    <div id="answer" class="answer hidden"></div>
+    <ul id="sources" class="sources"></ul>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>
