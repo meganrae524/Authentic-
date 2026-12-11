@@ -24,21 +24,8 @@ jobs:
             echo "== offset $off addr 0x$addr"
             nm -n $BIN 2>/dev/null | awk -v t="$addr" 'BEGIN{t=strtonum("0x" t)} {a=strtonum("0x"$1); if(a<=t){l=$0}else{print l; exit}}' 2>/dev/null || true
           done
-          echo "--- objc methods near"
-          otool -ov $BIN > objc.txt 2>/dev/null; wc -l objc.txt
-          python3 - <<'PY'
-          import re
-          lines=open('objc.txt',errors='ignore').read().split('\n')
-          items=[]
-          cls=None
-          for i,l in enumerate(lines):
-              m=re.match(r'\s+name 0x[0-9a-f]+ (\S+)',l)
-              imp=re.match(r'\s+imp 0x([0-9a-f]+)(?: (.*))?',l)
-              if m: last=m.group(1)
-              if imp and imp.group(1)!='0': items.append((int(imp.group(1),16),last))
-          items.sort()
-          for off in (0x4ec28,0x4db38,0x4d8fc,0x16cd4):
-              t=0x100000000+off
-              prev=[x for x in items if x[0]<=t][-1:]
-              print(hex(t),prev)
-          PY
+          otool -ov $BIN > objc.txt 2>/dev/null
+          grep -n "imp 0x1000[0-9a-f]\{5\}" objc.txt | head -5
+          for a in 10004e 10004d 100016; do echo "== near $a"; grep -B3 "imp 0x$a" objc.txt | grep -E "name|imp" | head -30; done
+          otool -l $BIN | grep -A4 "__TEXT" | head -12
+          strings -a $BIN | grep -i "dispatch_queue\|raise\|exception" | head -5
