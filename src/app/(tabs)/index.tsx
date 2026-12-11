@@ -27,6 +27,8 @@ import { needsSetup } from '@/lib/setupGate';
 import { MoodWave } from '@/components/Feel';
 import { FEEL, feelPrefs, moodTint, readMood, smoothMood, touchFor, type MoodRead, type VoiceStyle } from '@/lib/feel';
 import { loadWeek, logMood, type MoodDay } from '@/lib/moodData';
+import { STAGE, codeBlocks, detectStage, stageFromAnswer, useStageMachine, type StageKind } from '@/lib/stage';
+import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
 
@@ -83,6 +85,17 @@ export default function Chat() {
     Animated.timing(chrome, { toValue: focus ? 0.1 : 1, duration: 700, useNativeDriver: true }).start();
   }, [focus, chrome]);
   const onHome = messages.length === 0;
+
+  // Contextual screen: the tool an ask calls for (code studio, calendar, checklist, canvas) takes
+  // part or all of the screen. State machine lives in lib/stage.ts.
+  const [stage, stageDo] = useStageMachine();
+  const [stageTick, setStageTick] = useState(0);
+  const [colH, setColH] = useState(0);
+  const [composerH, setComposerH] = useState(0);
+  const wide = useWide();
+  let latest: Message | undefined;
+  for (let k = messages.length - 1; k >= 0; k--) if (messages[k].role === 'assistant') { latest = messages[k]; break; }
+  const latestStreaming = !!(latest && latest.role === 'assistant' && latest.streaming);
   useEffect(() => { if (onHome && FEEL && feelPrefs.moodRead()) loadWeek().then(setWeek).catch(() => {}); }, [onHome]);
   // Always the latest messages and chat id, so voice mode's back-and-forth keeps the whole conversation.
   const messagesRef = useRef<Message[]>([]);
@@ -102,8 +115,9 @@ export default function Chat() {
     setMessages([]);
     setConversationId(null);
     setBusy(false);
+    stageDo({ type: 'reset' });
     setReplyTo(null);
-  }, []);
+  }, [stageDo]);
 
   // Opened from chat history: load that conversation.
   useEffect(() => {
@@ -116,10 +130,13 @@ export default function Chat() {
       session.current++;
       convRef.current = c;
       setBusy(false);
+      const lastA = [...rows].reverse().find((r) => r.role === 'assistant');
+      const tool = STAGE && lastA ? stageFromAnswer(lastA.content, 'chat') : null;
+      stageDo({ type: 'restore', tool });
       setConversationId(c);
       stick.current = true;
       setMessages(rows.map((r): Message => r.role === 'user'
-        ? { id: r.id, role: 'user', content: r.content, files: (r.attachments ?? []).map((a) => ({ name: a.name, type: a.type })) }
+        ? { id: r.id, role: 'user', content: r.content, files: (r.attachments ?? []).map((a) => ({ name: a.name, type: a.type, path: a.path ?? null })) }
         : {
             id: r.id, role: 'assistant', content: r.content,
             reply: r.meta?.knowledge ? {
@@ -129,7 +146,7 @@ export default function Chat() {
             } : undefined,
           }));
     }).catch(() => {});
-  }, [c]);
+  }, [c, stageDo]);
 
   // Pick up where you left off: reopen the last chat if it was used in the last 12 hours.
   useEffect(() => {
@@ -176,15 +193,19 @@ export default function Chat() {
       .filter((m) => !(m.role === 'assistant' && (m.error || m.streaming)) && m.content)
       .map((m) => ({ role: m.role, content: m.content }));
     const aid = newId('a');
+    const uid = newId('u');
     // Read how this message feels, on this device. Only the label is sent and saved, never why.
     const read = FEEL && feelPrefs.moodRead() && text ? smoothMood(readMood(text)) : null;
     if (read) { setMood(read); logMood(read.mood, read.strength); }
+    const asked: StageKind = STAGE ? detectStage(text) : 'chat';
+    if (asked !== 'chat' && !voice) stageDo({ type: 'ask', tool: asked, ask: text });
+    let sofar = '';
     const mine = ++session.current;
     const live = () => session.current === mine;
     stick.current = true;
     setMessages((prev) => [
       ...prev,
-      { id: newId('u'), role: 'user', content, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
+      { id: uid, role: 'user', content, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
       { id: aid, role: 'assistant', content: '', streaming: true, status: depthLevel(effort) === 2 ? 'Going all the way in…' : depthLevel(effort) === 1 ? 'Thinking deeper…' : 'Thinking…', depth: depthLevel(effort) },
     ]);
     setBusy(true);
@@ -195,6 +216,9 @@ export default function Chat() {
       if (!pending || !live()) return;
       const add = pending;
       pending = '';
+      // Code starts arriving mid-answer: the studio slides up right then and fills as it's written.
+      sofar += add;
+      if (STAGE && !voice && asked !== 'code' && add.includes('`') && codeBlocks(sofar).length) stageDo({ type: 'answer', tool: 'code', answerId: aid });
       setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, content: m.content + add } : m)));
     };
     const timer = setInterval(flush, 60);
@@ -202,6 +226,11 @@ export default function Chat() {
 
     try {
       const withPaths = files.length ? await saveToFiles(files).catch(() => files) : files;
+      // Remember where each file was saved, so tapping it in the chat opens it.
+      if (withPaths.some((f) => f.path) && live()) {
+        setMessages((prev) => prev.map((m) => (m.id === uid && m.role === 'user'
+          ? { ...m, files: withPaths.map((f) => ({ name: f.name, type: f.type, uri: f.uri, path: f.path ?? null })) } : m)));
+      }
       const reply: AuthenticReply = await streamAuthentic(content, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null }, {
         delta: (t) => { pending += t; },
         status: setStatus,
@@ -212,6 +241,9 @@ export default function Chat() {
       if (live()) {
         setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: reply.answer, reply } : m)));
         if (FEEL) touchFor(reply.answer, read, text);
+        const tool = STAGE && !voice ? stageFromAnswer(reply.answer, asked) : null;
+        if (tool) stageDo({ type: 'answer', tool, answerId: aid });
+        setStageTick((t) => t + 1);
       }
       return reply.answer;
     } catch (e) {
@@ -256,6 +288,14 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
+  const stageProps = {
+    state: stage, dispatch: stageDo, hidden: focus,
+    answer: latest?.content ?? '', answerId: latest?.id ?? 'none', streaming: latestStreaming,
+    refreshKey: stageTick, space, tint, room: colH && composerH ? colH - composerH - 8 : undefined,
+    onAsk: (t: string) => { if (!busy) send(t); },
+  };
+  const stagePanel = STAGE ? <StagePanel {...stageProps} /> : null;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
@@ -283,7 +323,9 @@ export default function Chat() {
       <TabSafeArea edges={{ bottom: true }} style={{ flex: 1 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'height' : undefined} enabled={Platform.OS === 'android'}>
         <View ref={chatArea} collapsable={false} style={{ flex: 1, paddingBottom: iosKb }}>
-        <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+        <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', justifyContent: 'center' }}>
+        <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: wide ? 'stretch' : 'center' }}
+          onLayout={(e) => setColH(e.nativeEvent.layout.height)}>
           {messages.length === 0 ? (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 }} keyboardShouldPersistTaps="handled">
               {/* The aura breathes behind the greeting, brighter the deeper it's set to think */}
@@ -371,10 +413,15 @@ export default function Chat() {
                   <Text style={{ color: theme.onAccent, fontSize: 22, fontWeight: '700', marginTop: -1 }}>↓</Text>
                 </Pressable>
               ) : null}
+              {STAGE ? <StageFloat {...stageProps} /> : null}
             </View>
           )}
 
-          <View style={{ paddingHorizontal: 12, paddingBottom: 8 + webKb, paddingTop: 4 }}>
+          {!wide && !onHome ? stagePanel : null}
+          {STAGE && !onHome && stage.lastTool && stage.currentView === 'chat' && !focus ? (
+            <StageChip kind={stage.lastTool} tint={tint} onPress={() => stageDo({ type: 'reopen' })} />
+          ) : null}
+          <View style={{ paddingHorizontal: 12, paddingBottom: 8 + webKb, paddingTop: 4 }} onLayout={(e) => setComposerH(e.nativeEvent.layout.height)}>
             <Composer
               busy={busy}
               model={model}
@@ -390,6 +437,8 @@ export default function Chat() {
               onVoiceStyle={(v) => { setVoiceStyle(v); feelPrefs.setVoiceStyle(v); }}
             />
           </View>
+        </View>
+        {wide && !onHome ? stagePanel : null}
         </View>
         </View>
       </KeyboardAvoidingView>
