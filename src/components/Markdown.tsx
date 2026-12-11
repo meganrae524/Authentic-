@@ -2,7 +2,8 @@
 // Answers, beautifully: turns the AI's markdown into calm, readable typography.
 // Paragraphs, editorial headings, accent bullets and numbers, quotes, tables as cards,
 // code in rounded panels. Nothing raw (no **, |, ---, ``` ever shows).
-import { Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '@/lib/theme';
 import { SANS } from '@/lib/type';
 
@@ -74,6 +75,7 @@ type Block =
   | { k: 'quote'; lines: string[] }
   | { k: 'code'; text: string }
   | { k: 'table'; head: string[]; rows: string[][] }
+  | { k: 'img'; alt: string; url: string }
   | { k: 'hr' };
 
 const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
@@ -94,6 +96,10 @@ function parse(src: string): Block[] {
     const raw = lines[i];
     const line = raw.trimEnd();
     if (!line.trim()) { i++; continue; }
+
+    // Image: ![alt](https://…)
+    const im = line.match(/^\s*!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)\s*$/);
+    if (im) { out.push({ k: 'img', alt: im[1], url: im[2] }); i++; continue; }
 
     // Code fence
     if (/^\s*```/.test(line)) {
@@ -227,10 +233,48 @@ export function Markdown({ text, serif = false }: { text: string; serif?: boolea
             );
           case 'table':
             return <Table key={i} head={b.head} rows={b.rows} />;
+          case 'img':
+            return <GeneratedImage key={i} alt={b.alt} url={b.url} />;
           case 'hr':
             return <View key={i} style={{ height: 1, backgroundColor: theme.border, marginVertical: 6 }} />;
         }
       })}
+    </View>
+  );
+}
+
+// A real picture (generated or linked), with a calm loading state and a friendly retry.
+function GeneratedImage({ alt, url }: { alt: string; url: string }) {
+  const { theme } = useTheme();
+  const [tries, setTries] = useState(0);
+  const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
+  const src = tries ? `${url}${url.includes('?') ? '&' : '?'}retry=${tries}` : url;
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable onPress={() => state === 'ok' && Linking.openURL(url)} accessibilityRole="imagebutton" accessibilityLabel={alt || 'Image'}
+        style={{ width: '100%', maxWidth: 420, aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.raised, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center' }}>
+        {state !== 'failed' ? (
+          <Image source={{ uri: src }} accessibilityLabel={alt} resizeMode="cover" style={{ width: '100%', height: '100%', position: 'absolute' }}
+            onLoad={() => setState('ok')} onError={() => setState('failed')} />
+        ) : null}
+        {state === 'loading' ? (
+          <View style={{ alignItems: 'center', gap: 10 }}>
+            <ActivityIndicator color={theme.accent} />
+            <Text style={{ color: theme.soft, fontSize: 14, fontFamily: SANS }}>Painting your image…</Text>
+          </View>
+        ) : null}
+        {state === 'failed' ? (
+          <View style={{ alignItems: 'center', gap: 10, padding: 20 }}>
+            <Text style={{ color: theme.soft, fontSize: 14, lineHeight: 20, textAlign: 'center', fontFamily: SANS }}>
+              The image didn&apos;t come through. The free engine is sometimes busy.
+            </Text>
+            <Pressable onPress={() => { setState('loading'); setTries((n) => n + 1); }} accessibilityRole="button"
+              style={{ backgroundColor: theme.accent, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 9 }}>
+              <Text style={{ color: theme.onAccent, fontWeight: '700', fontFamily: SANS }}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </Pressable>
     </View>
   );
 }
