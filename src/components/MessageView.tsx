@@ -16,6 +16,7 @@ import { Aura } from './Aura';
 import { FlowLine, LandCheck, MemoryChips, Ripple } from './Feel';
 import { FEEL } from '@/lib/feel';
 import { SANS } from '@/lib/type';
+import { splitQuote } from '@/lib/replyQuote';
 import { CheckIcon, CopyIcon, FlagIcon, SelectIcon } from './Icons';
 
 export type MessageFile = { name: string; type: string; uri?: string };
@@ -24,7 +25,7 @@ export type Message =
   | { id: string; role: 'user'; content: string; files?: MessageFile[] }
   | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number };
 
-export function MessageView({ m, latest = false, focus = false, tint }: {
+export function MessageView({ m, latest = false, focus = false, tint, onReply, onQuotePress }: {
   m: Message;
   /** The newest answer gets "Did that land?". */
   latest?: boolean;
@@ -32,13 +33,19 @@ export function MessageView({ m, latest = false, focus = false, tint }: {
   focus?: boolean;
   /** The accent, nudged toward their mood. */
   tint?: string;
+  /** Reply to this specific message. */
+  onReply?: () => void;
+  /** Tapping the quote on a reply jumps back to the message it answers. */
+  onQuotePress?: (quote: string) => void;
 }) {
   const { theme } = useTheme();
   const [sheet, setSheet] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [copied, setCopied] = useState(false);
-  const text = m.role === 'assistant' ? plainText(m.content) : m.content;
+  const { quote, body } = m.role === 'user' ? splitQuote(m.content) : { quote: null, body: m.content };
+  const text = m.role === 'assistant' ? plainText(m.content) : body;
+  const accent = tint ?? theme.accent;
 
   const doCopy = async () => {
     const ok = await copyText(text);
@@ -58,6 +65,7 @@ export function MessageView({ m, latest = false, focus = false, tint }: {
       <HoldMenu visible={sheet} onClose={() => setSheet(false)}
         onCopy={() => { setSheet(false); doCopy(); }}
         onSelect={() => { setSheet(false); setSelecting(true); }}
+        onReply={onReply ? () => { setSheet(false); onReply(); } : undefined}
         onReport={m.role === 'assistant' ? () => { setSheet(false); setReporting(true); } : undefined} />
       <SelectText visible={selecting} text={text} onClose={() => setSelecting(false)} />
       <ReportSheet visible={reporting} text={text} onClose={() => setReporting(false)} />
@@ -79,15 +87,22 @@ export function MessageView({ m, latest = false, focus = false, tint }: {
             ))}
           </View>
         ) : null}
-        {m.content ? (
-          <Pressable onLongPress={hold} delayLongPress={350} accessibilityHint="Press and hold to copy"
+        {quote ? (
+          <Pressable onPress={() => onQuotePress?.(quote.text)} accessibilityRole="button" accessibilityLabel={`Reply to ${quote.who}: ${quote.text}`}
+            style={{ maxWidth: '80%', paddingLeft: 10, paddingVertical: 2, borderLeftWidth: 3, borderLeftColor: accent, marginBottom: -2 }}>
+            <Text style={{ color: accent, fontSize: 12, fontWeight: '700', fontFamily: SANS }}>↳ {quote.who}</Text>
+            <Text numberOfLines={2} style={{ color: theme.muted, fontSize: 13, lineHeight: 18, fontFamily: SANS }}>{quote.text}</Text>
+          </Pressable>
+        ) : null}
+        {body ? (
+          <Pressable onLongPress={hold} delayLongPress={350} accessibilityHint="Press and hold to copy or reply"
             style={{
               backgroundColor: theme.accent, borderRadius: 20, borderBottomRightRadius: 6,
               paddingHorizontal: 14, paddingVertical: 10, maxWidth: '85%',
               borderWidth: 1, borderColor: theme.accentRing,
             }}
           >
-            <Text selectable={Platform.OS === 'web'} style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{m.content}</Text>
+            <Text selectable={Platform.OS === 'web'} style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{body}</Text>
           </Pressable>
         ) : null}
         {copied ? <Text style={{ color: theme.muted, fontSize: 12 }}>Copied</Text> : null}
@@ -130,6 +145,7 @@ export function MessageView({ m, latest = false, focus = false, tint }: {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <ActionChip label={copied ? 'Copied' : 'Copy'} onPress={doCopy}
               icon={copied ? <CheckIcon color={theme.accent} /> : <CopyIcon color={theme.soft} />} active={copied} />
+            {onReply ? <ActionChip label="Reply" onPress={onReply} icon={<Text style={{ color: theme.soft, fontSize: 14, fontWeight: '700', marginTop: -1 }}>↩</Text>} /> : null}
             <ActionChip label="Select text" onPress={() => setSelecting(true)} icon={<SelectIcon color={theme.soft} />} />
             <ActionChip label="Report" onPress={() => setReporting(true)} icon={<FlagIcon color={theme.soft} />} />
             {r ? <Text style={{ color: theme.muted, fontSize: 12, flexShrink: 1 }}>{knowledgeLabel(r)}</Text> : null}
@@ -175,12 +191,18 @@ function MenuRow({ label, icon, onPress }: { label: string; icon: React.ReactNod
 }
 
 // Press-and-hold menu (iPhone/iPad).
-function HoldMenu({ visible, onClose, onCopy, onSelect, onReport }: { visible: boolean; onClose: () => void; onCopy: () => void; onSelect: () => void; onReport?: () => void }) {
+function HoldMenu({ visible, onClose, onCopy, onSelect, onReport, onReply }: { visible: boolean; onClose: () => void; onCopy: () => void; onSelect: () => void; onReport?: () => void; onReply?: () => void }) {
   const { theme } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }} onPress={onClose}>
         <Pressable style={{ margin: 12, marginBottom: 34, backgroundColor: theme.raised, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: theme.border }}>
+          {onReply ? (
+            <>
+              <MenuRow label="Reply" icon={<Text style={{ color: theme.text, fontSize: 20, width: 20, textAlign: 'center' }}>↩</Text>} onPress={onReply} />
+              <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
+            </>
+          ) : null}
           <MenuRow label="Copy" icon={<CopyIcon size={20} color={theme.text} />} onPress={onCopy} />
           <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
           <MenuRow label="Select text" icon={<SelectIcon size={20} color={theme.text} />} onPress={onSelect} />
