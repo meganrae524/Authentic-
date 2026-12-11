@@ -319,11 +319,22 @@ Deno.serve(async (req) => {
     // ---------- Sign-in callback from Slack / Microsoft ----------
     if (req.method === "GET") {
       const u = new URL(req.url);
+      // Link-preview bots (iMessage / Slack / Facebook previews) open the same URL and would use up the
+      // one-time sign-in code. Never let them touch it.
+      if (/bot|facebookexternalhit|preview|crawler|spider|embedly|whatsapp/i.test(req.headers.get("user-agent") ?? "")) {
+        return new Response("Authentic sign-in", { status: 200, headers: { "content-type": "text/plain" } });
+      }
       const state = u.searchParams.get("state") ?? "";
-      const { data: st } = await admin.from("work_oauth_states").select("*").eq("nonce", state).maybeSingle();
-      if (!st) return new Response("This sign-in link expired. Go back to Authentic and tap Connect again.", { status: 400 });
-      await admin.from("work_oauth_states").delete().eq("nonce", state);
+      // Claim the sign-in request in one step, so if the browser opens this twice only one goes through.
+      const { data: st } = await admin.from("work_oauth_states").delete().eq("nonce", state).select("*").maybeSingle();
+      if (!st) return new Response("This sign-in link was already used or expired. Go back to Authentic: if Slack or Teams doesn't show as connected, tap Connect again.", { status: 400 });
       const back = st.return_to as string;
+      // If another copy of this request already finished the sign-in, just say it's connected.
+      const justConnected = async () => {
+        const { data } = await admin.from("work_connections").select("id").eq("user_id", st.user_id).eq("provider", st.provider)
+          .gte("updated_at", new Date(Date.now() - 5 * 60_000).toISOString()).limit(1);
+        return !!data?.length;
+      };
       if (Date.now() - Date.parse(st.created_at) > 15 * 60_000) return redirect(withParam(back, "work_error", "That took too long. Try connecting again."));
       const code = u.searchParams.get("code");
       if (!code) return redirect(withParam(back, "work_error", u.searchParams.get("error") === "access_denied" ? "Connection cancelled." : "Couldn't connect. Try again."));
@@ -333,7 +344,11 @@ Deno.serve(async (req) => {
         const r = await fetch("https://slack.com/api/oauth.v2.access", { method: "POST", body: new URLSearchParams({ client_id: KEYS.SLACK_CLIENT_ID!, client_secret: KEYS.SLACK_CLIENT_SECRET!, code, redirect_uri: REDIRECT_URI }) });
         const d = await r.json();
         const au = d.authed_user;
-        if (!d.ok || !au?.access_token) { console.error("slack oauth", d.error); return redirect(withParam(back, "work_error", "Slack didn't finish connecting. Try again.")); }
+        if (!d.ok || !au?.access_token) {
+          console.error("slack oauth", d.error);
+          if (await justConnected()) return redirect(withParam(back, "connected", "slack"));
+          return redirect(withParam(back, "work_error", "Slack didn't finish connecting. Try again."));
+        }
         const who = await slack(au.access_token, "users.info", { user: au.id });
         row = {
           provider: "slack", team_id: d.team?.id ?? "slack", team_name: d.team?.name ?? null, account_id: au.id,
@@ -344,6 +359,7 @@ Deno.serve(async (req) => {
       } else {
         const r = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", { method: "POST", body: new URLSearchParams({ client_id: KEYS.MS_CLIENT_ID!, client_secret: KEYS.MS_CLIENT_SECRET!, code, grant_type: "authorization_code", redirect_uri: REDIRECT_URI, scope: MS_SCOPES }) });
         const d = await r.json();
+        if (!d.access_token && await justConnected()) return redirect(withParam(back, "connected", "teams"));
         if (!d.access_token) { console.error("ms oauth", d.error, d.error_description); return redirect(withParam(back, "work_error", "Microsoft didn't finish connecting. Teams needs a work or school account.")); }
         const me = await graph(d.access_token, "/me?$select=id,displayName,userPrincipalName");
         const tid = (() => { try { return JSON.parse(atob(d.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).tid; } catch { return null; } })();

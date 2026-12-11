@@ -138,7 +138,7 @@ export default function Chat() {
       setConversationId(c);
       stick.current = true;
       setMessages(rows.map((r): Message => r.role === 'user'
-        ? { id: r.id, role: 'user', content: r.content, files: (r.attachments ?? []).map((a) => ({ name: a.name, type: a.type })) }
+        ? { id: r.id, role: 'user', content: r.content, files: (r.attachments ?? []).map((a) => ({ name: a.name, type: a.type, path: a.path ?? null })) }
         : {
             id: r.id, role: 'assistant', content: r.content,
             reply: r.meta?.knowledge ? {
@@ -195,6 +195,7 @@ export default function Chat() {
       .filter((m) => !(m.role === 'assistant' && (m.error || m.streaming)) && m.content)
       .map((m) => ({ role: m.role, content: m.content }));
     const aid = newId('a');
+    const uid = newId('u');
     // Read how this message feels, on this device. Only the label is sent and saved, never why.
     const read = FEEL && feelPrefs.moodRead() && text ? smoothMood(readMood(text)) : null;
     if (read) { setMood(read); logMood(read.mood, read.strength); }
@@ -206,7 +207,7 @@ export default function Chat() {
     stick.current = true;
     setMessages((prev) => [
       ...prev,
-      { id: newId('u'), role: 'user', content, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
+      { id: uid, role: 'user', content, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
       { id: aid, role: 'assistant', content: '', streaming: true, status: depthLevel(effort) === 2 ? 'Going all the way in…' : depthLevel(effort) === 1 ? 'Thinking deeper…' : 'Thinking…', depth: depthLevel(effort) },
     ]);
     setBusy(true);
@@ -227,6 +228,11 @@ export default function Chat() {
 
     try {
       const withPaths = files.length ? await saveToFiles(files).catch(() => files) : files;
+      // Remember where each file was saved, so tapping it in the chat opens it.
+      if (withPaths.some((f) => f.path) && live()) {
+        setMessages((prev) => prev.map((m) => (m.id === uid && m.role === 'user'
+          ? { ...m, files: withPaths.map((f) => ({ name: f.name, type: f.type, uri: f.uri, path: f.path ?? null })) } : m)));
+      }
       const reply: AuthenticReply = await streamAuthentic(content, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null }, {
         delta: (t) => { pending += t; },
         status: setStatus,

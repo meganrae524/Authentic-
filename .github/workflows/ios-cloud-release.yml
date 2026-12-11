@@ -3,6 +3,8 @@
 # ("The job was not acquired by Runner of type hosted"). This job runs on a Linux runner,
 # which is always available; the Mac build itself happens on Expo's servers.
 # It uses the Expo plan's monthly cloud-build allowance (the other workflow doesn't).
+# Expo's Mac uses Xcode 27.1 / the iOS 27 SDK (pinned by "image" in eas.json), which Apple
+# requires for every upload from April 2027 (ITMS-90725).
 #
 # Run it: GitHub → Actions → "iOS release (Expo cloud)" → Run workflow.
 # Same secrets as "iOS release": EXPO_TOKEN, ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID.

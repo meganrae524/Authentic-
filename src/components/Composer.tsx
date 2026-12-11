@@ -3,7 +3,8 @@
 // thinking depth and send (or Talk when the box is empty).
 // The + menu is a bottom sheet: Camera / Photos / Files tiles, then Paste and Talk.
 // On the web you can also paste a screenshot or drag and drop files right into the chat.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Attachment, Effort, ModelKey } from '@/lib/ask';
@@ -49,6 +50,7 @@ export function Composer(props: {
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [adding, setAdding] = useState(0); // files being read after a drop or paste (web)
   const [focused, setFocused] = useState(false);
   const tint = props.tint ?? theme.accent;
   // Deep Focus: fade to 10% until they tap in to write.
@@ -135,6 +137,10 @@ export function Composer(props: {
     if (how) run(how);
   };
 
+  // Only listen while the chat is the screen in front (not under Setup, Settings or another page).
+  const onScreen = useRef(false);
+  useFocusEffect(useCallback(() => { onScreen.current = true; return () => { onScreen.current = false; }; }, []));
+
   // Web: paste a screenshot / file into the box, or drag and drop files anywhere on the chat.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -142,42 +148,66 @@ export function Composer(props: {
       const all = Array.from(list ?? []);
       if (!all.length) return false;
       setNote('');
+      const some = all.slice(0, MAX_FILES);
+      setAdding(some.length);
       const got: Attachment[] = [];
-      for (const f of all.slice(0, MAX_FILES)) {
+      const problems: string[] = [];
+      for (const f of some) {
         try {
           const a = await fromWebFile(f);
           if (a) got.push(a);
         } catch (e) {
-          setNote(e instanceof Error ? e.message : 'Could not add that file.');
+          problems.push(e instanceof Error ? e.message : `Could not add ${f.name || 'that file'}.`);
         }
       }
+      setAdding(0);
+      if (all.length > MAX_FILES) problems.push(`Up to ${MAX_FILES} files per message, so the first ${MAX_FILES} were added.`);
       addFiles(got);
+      if (problems.length) setNote(problems.join(' '));
       return true;
     };
     const onPaste = (e: ClipboardEvent) => {
+      if (!onScreen.current) return;
       const items = Array.from(e.clipboardData?.items ?? []).filter((i) => i.kind === 'file');
       if (!items.length) return; // plain text pastes normally
       e.preventDefault();
       take(items.map((i) => i.getAsFile()).filter(Boolean) as File[]);
     };
-    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
-    const onOver = (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); setDragging(true); } };
-    const onLeave = (e: DragEvent) => { if (!e.relatedTarget) setDragging(false); };
-    const onDrop = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
+    // Count enters and leaves: the browser fires a leave for every child the drag passes over,
+    // so a plain "leave" would make the drop zone flicker.
+    let depth = 0;
+    const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const hasFiles = (e: DragEvent) => onScreen.current && carriesFiles(e);
+    const reset = () => { depth = 0; setDragging(false); };
+    const onEnter = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; setDragging(true); };
+    const onOver = (e: DragEvent) => {
+      if (!carriesFiles(e)) return;
+      // Always stop the browser from opening a dropped file in place of the app.
       e.preventDefault();
-      setDragging(false);
-      take(e.dataTransfer?.files);
+      if (e.dataTransfer) e.dataTransfer.dropEffect = onScreen.current ? 'copy' : 'none';
+    };
+    const onLeave = (e: DragEvent) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) setDragging(false); };
+    const onDrop = (e: DragEvent) => {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      reset();
+      if (onScreen.current) take(e.dataTransfer?.files);
     };
     window.addEventListener('paste', onPaste);
+    window.addEventListener('dragenter', onEnter);
     window.addEventListener('dragover', onOver);
     window.addEventListener('dragleave', onLeave);
     window.addEventListener('drop', onDrop);
+    window.addEventListener('dragend', reset);
+    window.addEventListener('blur', reset);
     return () => {
       window.removeEventListener('paste', onPaste);
+      window.removeEventListener('dragenter', onEnter);
       window.removeEventListener('dragover', onOver);
       window.removeEventListener('dragleave', onLeave);
       window.removeEventListener('drop', onDrop);
+      window.removeEventListener('dragend', reset);
+      window.removeEventListener('blur', reset);
     };
   }, []);
 
@@ -201,7 +231,13 @@ export function Composer(props: {
         paddingTop: 12, paddingHorizontal: 14, paddingBottom: 8,
       }}
     >
-      {dragging ? <Text style={{ color: theme.accent, fontSize: 13, marginBottom: 6 }}>Drop to attach</Text> : null}
+      {dragging ? <DropZone /> : null}
+      {adding ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <ActivityIndicator size="small" color={theme.accent} />
+          <Text style={{ color: theme.muted, fontSize: 13, fontFamily: SANS }}>Adding {adding === 1 ? 'your file' : `${adding} files`}…</Text>
+        </View>
+      ) : null}
       {files.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
           {files.map((f, i) => (
@@ -335,6 +371,7 @@ export function Composer(props: {
             </View>
             <Text style={{ color: theme.muted, fontSize: 12, marginTop: 10, marginLeft: 4 }}>
               Photos, PDFs, Word, Excel, PowerPoint and text · up to {MAX_FILES}
+              {Platform.OS === 'web' ? '. On a computer you can also drag files onto the chat.' : ''}
             </Text>
 
             {FEEL && props.onVoiceStyle ? (
@@ -379,6 +416,32 @@ export function Composer(props: {
     </View>
     </Breathing>
     </Animated.View>
+  );
+}
+
+// Web only: while files are dragged over the window, the whole chat becomes a drop target.
+function DropZone() {
+  const { theme } = useTheme();
+  return (
+    // A Modal so it covers the whole window (the chat box sits inside a moving, scaled view).
+    <Modal visible transparent animationType="none">
+    <View pointerEvents="none" accessibilityLiveRegion="polite"
+      style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <View style={{
+        width: '100%', maxWidth: 520, paddingVertical: 44, paddingHorizontal: 24, borderRadius: 28,
+        borderWidth: 2, borderStyle: 'dashed', borderColor: theme.accent, backgroundColor: theme.bg,
+        alignItems: 'center', gap: 12,
+      }}>
+        <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: theme.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <FileIcon size={30} color={theme.accent} />
+        </View>
+        <Text style={{ color: theme.text, fontSize: 19, fontWeight: '700', fontFamily: SANS }}>Drop to add to your message</Text>
+        <Text style={{ color: theme.muted, fontSize: 13.5, textAlign: 'center', fontFamily: SANS }}>
+          Photos, PDFs, Word, Excel, PowerPoint and text · up to {MAX_FILES} · 10 MB each
+        </Text>
+      </View>
+    </View>
+    </Modal>
   );
 }
 
