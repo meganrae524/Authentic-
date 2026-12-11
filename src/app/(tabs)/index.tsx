@@ -33,6 +33,7 @@ import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
 import { isOwner } from '@/lib/plan';
+import { ideasCommand, ideasSummary, triageIdeas } from '@/lib/ideas';
 import { imageAnswer, imageRequest } from '@/lib/imageGen';
 
 let idCounter = 0;
@@ -204,6 +205,22 @@ export default function Chat() {
         answer = `Added to your build list: **${build}**\n\nClaude builds from this list, in order. Check Menu → Build list to see its real status.`;
       } catch (e) {
         answer = e instanceof Error ? e.message : "Couldn't add that to the build list.";
+      }
+      setMessages((prev) => prev.map((m) => (m.id === ack ? { id: ack, role: 'assistant', content: answer } : m)));
+      return answer;
+    }
+    // "/ideas …": sort a brain dump, queue what the builder can really build, and say what needs a person.
+    const dump = !files.length && ownerRef.current ? ideasCommand(text) : null;
+    if (dump !== null) {
+      const ack = newId('a');
+      stick.current = true;
+      setMessages((prev) => [...prev, { id: newId('u'), role: 'user', content: text }, { id: ack, role: 'assistant', content: '', streaming: true, status: 'Sorting your ideas…' }]);
+      let answer: string;
+      try {
+        if (!dump) throw new Error('Type your ideas after /ideas, like: /ideas a friends list, a dark mode, email sync');
+        answer = ideasSummary(await triageIdeas(dump));
+      } catch (e) {
+        answer = e instanceof Error ? e.message : "Couldn't sort those.";
       }
       setMessages((prev) => prev.map((m) => (m.id === ack ? { id: ack, role: 'assistant', content: answer } : m)));
       return answer;
