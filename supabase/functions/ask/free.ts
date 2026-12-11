@@ -280,21 +280,21 @@ export async function streamFree(
     },
   }] : [];
 
-  // Server-side search (Brave/Tavily key if set, else keyless), results handed to the free Groq models.
+  // Server-side search (Google via Gemini grounding first, then Brave/Tavily if set, else keyless), results handed to the free Groq models.
   // Only the cleaned search query leaves; their context never goes to the search provider.
   let fetched: Awaited<ReturnType<typeof webSearch>> | null = null;
-  const searchedSteps: Step[] = groqKey && web ? GROQ_MODELS.slice(0, 2).map((m) => ({
+  const searchedSteps: Step[] = groqKey && web && !media ? GROQ_MODELS.slice(0, 2).map((m) => ({
     name: `groq+web:${m}`,
     run: async () => {
-      if (!fetched) { opts.onStatus("Searching the web…"); fetched = await webSearch(textOf(messages[messages.length - 1]?.content)); }
+      if (!fetched) { opts.onStatus("Searching the web…"); fetched = await webSearch(textOf(messages[messages.length - 1]?.content), { google: geminiKey }); }
       if (!fetched.hits.length) throw new RateLimited("no web results");
       const text = await groq(groqKey, m, S() + deep + resultsBlock(fetched.hits), M(), opts.voice, emit, depth);
-      return { text, sources: fetched.hits.map((h) => ({ title: h.title, url: h.url, cited: true })), usedWeb: true };
+      return { text, sources: fetched.hits.filter((h) => !h.summary).map((h) => ({ title: h.title, url: h.url, cited: true })), usedWeb: true };
     },
   })) : [];
 
   // Photos/PDFs and live-fact questions: Gemini first. Everything else: Groq first.
-  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...geminiSteps, ...webSteps, ...searchedSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
+  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   let wait = Infinity;
   for (let pass = 0; pass < 2; pass++) {
