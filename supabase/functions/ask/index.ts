@@ -226,6 +226,8 @@ ${bullets(profile, "(not filled in yet; read them from how they write)")}
 ${N}'S DATA (relevant + recent):
 ${bullets(life, "(nothing saved yet)")}
 
+WHEN THEY NEED TO DO SOMETHING THEMSELVES (a website, a setting, a sign-in): give the exact direct link as a full https:// URL on its own line, then short numbered steps. Never say "go to settings" without the link. Do the parts you can do for them instead of listing them.
+
 RIGHT NOW: ${nowText}.${space && space !== "all" ? ` They're in their ${space.toUpperCase()} space; focus there unless they ask otherwise.` : ""}
 
 ${live || "(No calendar, reminders, contacts or messages synced yet.)"}
