@@ -22,13 +22,25 @@ export async function addBuild(description: string): Promise<{ id: string }> {
   return { id: data.id as string };
 }
 
-export type BuildItem = { id: string; request: string; status: string; summary: string | null; pr_url: string | null; created_at: string };
+export type BuildRow = { id: string; request: string; status: string; summary: string | null; preview_url: string | null; pr_url: string | null; created_at: string };
 
-/** The signed-in person's own build list (newest first). RLS keeps it to their rows. */
-export async function listBuilds(): Promise<BuildItem[]> {
+/** Your build list, newest first, with the real status of each request (RLS: only your own rows). */
+export async function listBuilds(): Promise<BuildRow[]> {
   if (DEMO) return [];
   const { data, error } = await supabase.from('app_requests')
-    .select('id, request, status, summary, pr_url, created_at').order('created_at', { ascending: false }).limit(100);
-  if (error) throw new Error("Couldn't load your build list. Try again in a moment.");
-  return (data ?? []) as BuildItem[];
+    .select('id, request, status, summary, preview_url, pr_url, created_at')
+    .order('created_at', { ascending: false }).limit(100);
+  if (error) throw new Error("Couldn't load your build list. Pull down to try again.");
+  return (data ?? []) as BuildRow[];
 }
+
+export const BUILD_STATUS: Record<string, { label: string; hint: string }> = {
+  new: { label: 'Waiting', hint: 'In line. Claude builds these in order.' },
+  building: { label: 'Building', hint: 'Being built right now.' },
+  ready: { label: 'Preview ready', hint: 'Open the preview, then say "ship it" in chat.' },
+  approved: { label: 'Going live', hint: 'Approved. It goes live on the next release.' },
+  shipped: { label: 'Live', hint: 'Built and in the app.' },
+  done: { label: 'Live', hint: 'Built and in the app.' },
+  failed: { label: "Couldn't build", hint: "That one didn't work. It needs another try." },
+  declined: { label: 'Not building', hint: 'Skipped on purpose. See the note.' },
+};

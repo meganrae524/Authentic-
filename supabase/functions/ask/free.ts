@@ -9,6 +9,8 @@
 // When one model hits its free daily limit, the next one answers. Free tiers return a
 // "rate limit" error when used up; they never charge.
 
+import { NEEDS_FRESH, webSearch, resultsBlock } from "./web.ts";
+
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GEMINI_URL = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
 
@@ -25,7 +27,8 @@ export type FreeResult = { text: string; sources: Source[]; usedWeb: boolean; en
 type AnyMsg = { role: string; content: any };
 
 // Questions about the world right now go to the engine that can search the web.
-const NEEDS_WEB = /\b(today|tonight|tomorrow|yesterday|this week|latest|current|currently|right now|news|price|prices|cost|costs|stock|stocks|weather|score|election|who is|who won|open now|hours|near me|2025|2026|2027|look up|search|update[sd]?|release[sd]?)\b/i;
+
+const NEEDS_WEB = NEEDS_FRESH;
 
 function hasMedia(messages: AnyMsg[]) {
   const last = messages[messages.length - 1];
@@ -275,8 +278,21 @@ export async function streamFree(
     },
   }] : [];
 
+  // Server-side search (Brave/Tavily key if set, else keyless), results handed to the free Groq models.
+  // Only the cleaned search query leaves; their context never goes to the search provider.
+  let fetched: Awaited<ReturnType<typeof webSearch>> | null = null;
+  const searchedSteps: Step[] = groqKey && web ? GROQ_MODELS.slice(0, 2).map((m) => ({
+    name: `groq+web:${m}`,
+    run: async () => {
+      if (!fetched) { opts.onStatus("Searching the web…"); fetched = await webSearch(textOf(messages[messages.length - 1]?.content)); }
+      if (!fetched.hits.length) throw new RateLimited("no web results");
+      const text = await groq(groqKey, m, S() + deep + resultsBlock(fetched.hits), M(), opts.voice, emit, depth);
+      return { text, sources: fetched.hits.map((h) => ({ title: h.title, url: h.url, cited: true })), usedWeb: true };
+    },
+  })) : [];
+
   // Photos/PDFs and live-fact questions: Gemini first. Everything else: Groq first.
-  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...geminiSteps, ...webSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
+  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...geminiSteps, ...webSteps, ...searchedSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   let wait = Infinity;
   for (let pass = 0; pass < 2; pass++) {
