@@ -17,6 +17,11 @@ const GEMINI_URL = (model: string) => `https://generativelanguage.googleapis.com
 
 // Best first. Each model has its own free daily allowance, so falling through multiplies the free answers.
 const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+// Extra free engines (OpenAI-style, no card): Cerebras and OpenRouter's free models. Used only when keys are saved.
+const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"];
+const OPENROUTER_MODELS = ["openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"];
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 // Groq model tried with photos when Gemini isn't set up or is busy (falls through if it can't see them).
 const GROQ_VISION = "qwen/qwen3.8-27b";
@@ -99,6 +104,31 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
     let ev: any;
     try { ev = JSON.parse(data); } catch { return; }
     if (ev.error) throw new RateLimited(`groq stream: ${JSON.stringify(ev.error).slice(0, 300)}`);
+    const t = ev.choices?.[0]?.delta?.content;
+    if (t) { text += t; onText(t); }
+  });
+  return text.trim();
+}
+
+// ---------- Cerebras / OpenRouter (OpenAI-style streaming, text only) ----------
+async function oaiFree(label: string, url: string, key: string, model: string, system: string, messages: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model, stream: true, temperature: 0.6,
+      max_tokens: voice ? 600 : DEPTH[depth].tokens,
+      messages: [{ role: "system", content: system }, ...messages.map((m) => ({ role: m.role, content: textOf(m.content) }))],
+    }),
+  });
+  if (!res.ok || !res.body) throw await refusal(`${label} ${model}`, res);
+  let text = "";
+  await readSSE(res.body, (data) => {
+    if (data === "[DONE]") return;
+    // deno-lint-ignore no-explicit-any
+    let ev: any;
+    try { ev = JSON.parse(data); } catch { return; }
+    if (ev.error) throw new RateLimited(`${label} stream: ${JSON.stringify(ev.error).slice(0, 300)}`);
     const t = ev.choices?.[0]?.delta?.content;
     if (t) { text += t; onText(t); }
   });
@@ -197,7 +227,7 @@ async function readSSE(body: ReadableStream<Uint8Array>, onData: (data: string) 
 
 // Keys come from the function's secrets, or from the server-only vault (private.app_secrets,
 // read through get_app_secret, which only the service role can call). Never from the app.
-const KEYS: { groq?: string; gemini?: string; loadedAt?: number } = {};
+const KEYS: { groq?: string; gemini?: string; cerebras?: string; openrouter?: string; loadedAt?: number } = {};
 // deno-lint-ignore no-explicit-any
 export async function loadFreeKeys(admin: any) {
   if (KEYS.loadedAt && Date.now() - KEYS.loadedAt < 5 * 60_000) return;
@@ -207,11 +237,13 @@ export async function loadFreeKeys(admin: any) {
   };
   KEYS.groq = Deno.env.get("GROQ_API_KEY") || await fromVault("GROQ_API_KEY");
   KEYS.gemini = Deno.env.get("GEMINI_API_KEY") || await fromVault("GEMINI_API_KEY");
+  KEYS.cerebras = Deno.env.get("CEREBRAS_API_KEY") || await fromVault("CEREBRAS_API_KEY");
+  KEYS.openrouter = Deno.env.get("OPENROUTER_API_KEY") || await fromVault("OPENROUTER_API_KEY");
   KEYS.loadedAt = Date.now();
 }
 
 export function freeAvailable() {
-  return !!(KEYS.groq || KEYS.gemini);
+  return !!(KEYS.groq || KEYS.gemini || KEYS.cerebras || KEYS.openrouter);
 }
 
 /**
@@ -229,7 +261,7 @@ export async function streamFree(
 ): Promise<FreeResult> {
   // Start slim if the full request is clearly bigger than the free tier allows (~4 characters per token).
   const size = (sys: string, msgs: AnyMsg[]) => sys.length + msgs.reduce((n, m) => n + textOf(m.content).length, 0);
-  let slim = !!opts.slim && size(system, messages) > 22000;
+  let slim = !!opts.slim && size(system, messages) > 14000;
   const S = () => (slim && opts.slim ? opts.slim.system : system);
   const SP = () => (slim && opts.slim ? opts.slim.systemPrivate : systemPrivate);
   const M = () => (slim && opts.slim ? opts.slim.messages : messages);
@@ -264,6 +296,17 @@ export async function streamFree(
     },
   })) : [];
 
+  const extraSteps: Step[] = [
+    ...(KEYS.cerebras ? CEREBRAS_MODELS.map((m) => ({
+      name: `cerebras:${m}`,
+      run: async () => ({ text: await oaiFree("cerebras", CEREBRAS_URL, KEYS.cerebras!, m, S() + deep + NO_WEB + NO_EYES, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
+    })) : []),
+    ...(KEYS.openrouter ? OPENROUTER_MODELS.map((m) => ({
+      name: `openrouter:${m}`,
+      run: async () => ({ text: await oaiFree("openrouter", OPENROUTER_URL, KEYS.openrouter!, m, S() + deep + NO_WEB + NO_EYES, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
+    })) : []),
+  ];
+
   // Photos: Groq's photo model as a backup to Gemini.
   const visionSteps: Step[] = groqKey && media ? [{
     name: `groq:${GROQ_VISION}`,
@@ -294,7 +337,11 @@ export async function streamFree(
   })) : [];
 
   // Photos/PDFs and live-fact questions: Gemini first. Everything else: Groq first.
-  const order = media ? [...geminiSteps, ...visionSteps, ...groqSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqSteps] : [...groqSteps, ...geminiSteps];
+  // Small everyday asks go to the small model first: it has its own daily allowance, so the big one lasts longer.
+  const lastText = textOf(messages[messages.length - 1]?.content);
+  const small = !media && !web && depth === "high" && lastText.length < 240;
+  const groqOrdered = small ? [...groqSteps].sort((a, b) => Number(b.name.endsWith("gpt-oss-20b")) - Number(a.name.endsWith("gpt-oss-20b"))) : groqSteps;
+  const order = media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...groqOrdered, ...extraSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   let wait = Infinity;
   for (let pass = 0; pass < 2; pass++) {
@@ -320,7 +367,7 @@ export async function streamFree(
       wait = Infinity;
     } else break;
   }
-  throw lastErr instanceof RateLimited ? new Error("free-limit: " + (lastErr as Error).message) : lastErr;
+  throw lastErr instanceof RateLimited ? new Error("free-limit: " + (lastErr as Error).message + (Number.isFinite(wait) ? ` | try again in ${Math.ceil(wait)}s` : "")) : lastErr;
 }
 
 /** One short non-streamed answer (used for learning about the person). */

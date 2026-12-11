@@ -554,7 +554,12 @@ VOICE MODE: This answer will be spoken out loud, in a live back-and-forth conver
 function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/Anthropic 401|invalid x-api-key|authentication_error/i.test(m)) return "Authentic's AI connection is down right now. It's being fixed, please try again soon.";
-  if (/^free-limit|no engine|No free AI engine/i.test(m)) return "Authentic is very busy right now. Try again in a few minutes.";
+  if (/^free-limit|no engine|No free AI engine/i.test(m)) {
+    // "try again in 27m24.6s" / "26s" from the provider tells us when the free allowance comes back.
+    const t = m.match(/try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)?s?/i);
+    const mins = t ? Math.max(1, Math.ceil(((Number(t[1] || 0) * 60) + Number(t[2] || 0)) + (Number(t[3] || 0) / 60))) : 0;
+    return mins ? `Authentic's AI is resting after a busy day. It should be back in about ${mins} minute${mins === 1 ? "" : "s"}.` : "Authentic's AI is resting for a bit. Please try again in a few minutes.";
+  }
   if (/credit balance|billing/i.test(m)) return "Authentic is temporarily out of AI capacity. Please try again soon.";
   if (/Anthropic 429|rate_limit|overloaded|Anthropic 529/i.test(m)) return "Lots of people are asking right now. Try again in a moment.";
   return "Something went wrong getting your answer. Please try again.";
