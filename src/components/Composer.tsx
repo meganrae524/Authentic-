@@ -14,6 +14,8 @@ import { DepthDial } from './DepthDial';
 import { Breathing, Ripple } from './Feel';
 import { FEEL, VOICE_STYLES, type VoiceStyle } from '@/lib/feel';
 import { SANS } from '@/lib/type';
+import { cleanChange, cleanPaste } from '@/lib/cleanPaste';
+import type { ReplyQuote } from '@/lib/replyQuote';
 import { CameraIcon, ChevronIcon, ClipboardIcon, FileIcon, MicIcon, PhotosIcon, PlusIcon } from './Icons';
 
 // The model menu only makes sense when people pick between paid models; the free engine picks for them.
@@ -37,6 +39,9 @@ export function Composer(props: {
   /** Auto / Sweet / Straight talk. */
   voiceStyle?: VoiceStyle;
   onVoiceStyle?: (v: VoiceStyle) => void;
+  /** The message they're replying to (shown above the text box), and how to cancel it. */
+  replyTo?: ReplyQuote | null;
+  onCancelReply?: () => void;
 }) {
   const { theme } = useTheme();
   const [text, setText] = useState('');
@@ -53,6 +58,26 @@ export function Composer(props: {
     Animated.timing(fade, { toValue: faded ? 0.1 : 1, duration: 700, useNativeDriver: true }).start();
   }, [faded, fade]);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  // Tapping Reply on a message puts the cursor straight in the box.
+  useEffect(() => {
+    if (props.replyTo) setTimeout(() => input.current?.focus(), 60);
+  }, [props.replyTo]);
+
+  // Pasted text comes in plain: strip **bold** / <b> markup from whatever was just pasted.
+  // iPhone can also carry bold *styling* over from Notes or Safari; re-setting the text from here
+  // (one invisible character, then back) makes the box redraw it in its own plain font.
+  const onChangeText = (raw: string) => {
+    const prev = text.replace(/\u200B/g, '');
+    const { text: clean, pasted } = cleanChange(prev, raw.replace(/\u200B/g, ''));
+    const big = pasted && (clean.length - prev.length >= 12 || /\n/.test(clean.slice(prev.length)));
+    if (Platform.OS === 'ios' && big) {
+      setText(`${clean}\u200B`);
+      requestAnimationFrame(() => setText((cur) => cur.replace(/\u200B/g, '')));
+    } else {
+      setText(clean);
+    }
+  };
   const hasContent = text.trim().length > 0 || files.length > 0;
   const canSend = hasContent && !props.busy;
   const showVoice = !!props.onVoice && !props.busy && !hasContent;
@@ -60,7 +85,7 @@ export function Composer(props: {
   const send = () => {
     if (!canSend) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    props.onSend(text.trim(), files);
+    props.onSend(text.replace(/\u200B/g, '').trim(), files);
     setText('');
     setFiles([]);
   };
@@ -84,7 +109,8 @@ export function Composer(props: {
       if (how === 'paste') {
         const got = await pasteFromClipboard();
         addFiles(got.files);
-        if (got.text) setText((t) => (t ? `${t}${t.endsWith(' ') || t.endsWith('\n') ? '' : ' '}${got.text}` : got.text));
+        const pastedText = got.text ? cleanPaste(got.text) : '';
+        if (pastedText) setText((t) => (t ? `${t}${t.endsWith(' ') || t.endsWith('\n') ? '' : ' '}${pastedText}` : pastedText));
         setTimeout(() => input.current?.focus(), 50);
         return;
       }
@@ -200,11 +226,23 @@ export function Composer(props: {
         </ScrollView>
       ) : null}
       {note ? <Text style={{ color: '#F0A3A3', fontSize: 13, marginBottom: 6 }}>{note}</Text> : null}
+      {props.replyTo ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 8, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: tint }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: tint, fontSize: 12.5, fontWeight: '700', fontFamily: SANS }}>↳ Replying to {props.replyTo.who}</Text>
+            <Text numberOfLines={2} style={{ color: theme.soft, fontSize: 13.5, lineHeight: 18, marginTop: 2, fontFamily: SANS }}>{props.replyTo.text}</Text>
+          </View>
+          <Pressable onPress={props.onCancelReply} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel reply"
+            style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: theme.raised, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: theme.soft, fontSize: 11, fontWeight: '700' }}>✕</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <TextInput
         ref={input}
         value={text}
-        onChangeText={setText}
-        placeholder={files.length ? 'Ask about this…' : FEEL && props.voiceStyle && props.voiceStyle !== 'auto' ? `Ask Authentic · ${VOICE_STYLES.find((v) => v.key === props.voiceStyle)?.label}` : 'Ask Authentic'}
+        onChangeText={onChangeText}
+        placeholder={props.replyTo ? 'Reply…' : files.length ? 'Ask about this…' : FEEL && props.voiceStyle && props.voiceStyle !== 'auto' ? `Ask Authentic · ${VOICE_STYLES.find((v) => v.key === props.voiceStyle)?.label}` : 'Ask Authentic'}
         placeholderTextColor={theme.muted}
         multiline
         contextMenuHidden={false}
