@@ -8,7 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { deleteConversation, listConversations, renameConversation, when, type Conversation } from '@/lib/chats';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
-import { IMPORT_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 import { isOwner } from '@/lib/plan';
 import { AddBuildSheet } from '@/components/AddBuildSheet';
 
@@ -90,7 +90,7 @@ export default function Menu() {
         {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
-        <Row theme={theme} icon="✦" label="Know yourself: quick tests" onPress={() => { router.back(); router.push('/know'); }} />
+        {KNOW_ENABLED ? <Row theme={theme} icon="✦" label="Know yourself: quick tests" onPress={() => { router.back(); router.push('/know'); }} /> : null}
         {owner ? <Row theme={theme} icon="✚" label="Add to build list" onPress={() => setAdding(true)} /> : null}
         {owner ? <Row theme={theme} icon="☰" label="Build list" onPress={() => { router.back(); router.push('/buildlist'); }} /> : null}
         {owner ? <Row theme={theme} icon="⎇" label="Repo visibility checker" onPress={() => { router.back(); router.push('/repocheck'); }} /> : null}
