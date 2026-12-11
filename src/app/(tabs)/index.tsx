@@ -197,7 +197,7 @@ export default function Chat() {
       try {
         if (!build) throw new Error('Type what you want built after addbuild, like: /addbuild make the send button bigger');
         await addBuild(build);
-        answer = `Added to your build list: **${build}**\n\nThe builder picks up new requests from the list and sends a preview when it's ready.`;
+        answer = `Added to your build list: **${build}**\n\nClaude builds from this list, in order. Check Menu → Build list to see its real status.`;
       } catch (e) {
         answer = e instanceof Error ? e.message : "Couldn't add that to the build list.";
       }
