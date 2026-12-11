@@ -3,7 +3,7 @@
 // Authentic's: open text on the left (like Claude), streaming in as it's written,
 // with Copy / Select text, a small label and tappable sources underneath.
 // Press and hold any message (yours or Authentic's) to copy it or select part of it.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -12,6 +12,7 @@ import { copyText, plainText } from '@/lib/copy';
 import { useTheme } from '@/lib/theme';
 import { REPORT_REASONS, reportAnswer, type ReportReason } from '@/lib/reports';
 import { Markdown } from './Markdown';
+import { openFileUrl } from '@/lib/attach';
 import { Aura } from './Aura';
 import { FlowLine, LandCheck, MemoryChips, Ripple } from './Feel';
 import { FEEL } from '@/lib/feel';
@@ -19,7 +20,8 @@ import { SANS } from '@/lib/type';
 import { splitQuote } from '@/lib/replyQuote';
 import { CheckIcon, CopyIcon, FlagIcon, SelectIcon } from './Icons';
 
-export type MessageFile = { name: string; type: string; uri?: string };
+/** uri: a local preview (this session). path: where it's saved in their private Files, so it opens again later. */
+export type MessageFile = { name: string; type: string; uri?: string; path?: string | null };
 
 export type Message =
   | { id: string; role: 'user'; content: string; files?: MessageFile[] }
@@ -77,14 +79,7 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
       <View style={{ alignItems: 'flex-end', marginVertical: 8, gap: 6 }}>
         {m.files?.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end', maxWidth: '85%' }}>
-            {m.files.map((f, i) => f.type.startsWith('image/') && f.uri ? (
-              <Image key={i} source={{ uri: f.uri }} style={{ width: 120, height: 120, borderRadius: 14 }} />
-            ) : (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.surface, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: theme.border }}>
-                <Text style={{ fontSize: 16 }}>📄</Text>
-                <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, maxWidth: 160 }}>{f.name}</Text>
-              </View>
-            ))}
+            {m.files.map((f, i) => <SentFile key={`${f.name}${i}`} f={f} />)}
           </View>
         ) : null}
         {quote ? (
@@ -313,5 +308,45 @@ function SelectText({ visible, text, onClose }: { visible: boolean; text: string
         />
       </SafeAreaView>
     </Modal>
+  );
+}
+
+// A photo or file you sent. Tap to open it full size (from your private Files, so it still works
+// when you come back to the chat later).
+function SentFile({ f }: { f: MessageFile }) {
+  const { theme } = useTheme();
+  const image = f.type.startsWith('image/');
+  const [src, setSrc] = useState(f.uri ?? '');
+  useEffect(() => {
+    if (!image || f.uri || !f.path) return;
+    let on = true;
+    openFileUrl(f.path).then((u) => { if (on) setSrc(u); }).catch(() => {});
+    return () => { on = false; };
+  }, [image, f.uri, f.path]);
+
+  const open = async () => {
+    try {
+      // A saved copy opens anywhere; a local preview only opens if the browser/phone can show it directly.
+      const url = f.path ? await openFileUrl(f.path) : src && !src.startsWith('data:') ? src : '';
+      if (!url) return;
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
+      else await Linking.openURL(url);
+    } catch {}
+  };
+  const canOpen = !!f.path || (!!src && !src.startsWith('data:'));
+
+  if (image && src) {
+    return (
+      <Pressable onPress={open} disabled={!canOpen} accessibilityRole={canOpen ? 'button' : 'image'} accessibilityLabel={canOpen ? `Open ${f.name}` : f.name}>
+        <Image source={{ uri: src }} style={{ width: 120, height: 120, borderRadius: 14 }} />
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable onPress={open} disabled={!canOpen} accessibilityRole={canOpen ? 'button' : 'text'} accessibilityLabel={canOpen ? `Open ${f.name}` : f.name}
+      style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? theme.raised : theme.surface, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: theme.border })}>
+      <Text style={{ fontSize: 16 }}>{image ? '🖼️' : '📄'}</Text>
+      <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, maxWidth: 160 }}>{f.name}</Text>
+    </Pressable>
   );
 }
