@@ -64,6 +64,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="replies" />
               <Stack.Screen name="osint" />
               <Stack.Screen name="work" />
+              <Stack.Screen name="workspace" />
               <Stack.Screen name="import" />
               <Stack.Screen name="command" />
               <Stack.Screen name="buildlist" />
