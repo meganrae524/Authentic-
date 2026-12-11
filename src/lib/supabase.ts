@@ -2,6 +2,7 @@
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
+import { sessionStorage } from './secureSession';
 
 // Your Authentic Supabase project. These are the public, safe-to-share values
 // (row-level security protects the data). Override with EXPO_PUBLIC_* in .env if needed.
@@ -14,7 +15,7 @@ export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 
 export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
   auth: {
-    storage: localStorage,
+    storage: sessionStorage, // Keychain on iPhone, see secureSession.ts
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

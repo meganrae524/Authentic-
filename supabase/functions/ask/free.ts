@@ -4,7 +4,8 @@
 //   Groq   (free tier, no card) – main engine. Fast. Groq doesn't train on what's sent.
 //   Gemini (free tier, no card) – photos, PDFs and questions that need live web facts (Google Search).
 //                                  Google's free tier may use content to improve its products, so it
-//                                  gets the version of the prompt WITHOUT their texts/calendar/contacts.
+//                                  gets the bare prompt (no profile, memories, texts, calendar or contacts)
+//                                  and only the newest message, never the chat history.
 //
 // When one model hits its free daily limit, the next one answers. Free tiers return a
 // "rate limit" error when used up; they never charge.
@@ -257,7 +258,8 @@ export async function streamFree(
     name: `gemini:${m}`,
     run: async () => {
       if (web) opts.onStatus("Searching the web…");
-      const r = await gemini(geminiKey, m, SP() + deep + (web ? "" : NO_WEB), M(), web, opts.voice, emit, depth);
+      // Only the newest message (plus its photo/file) goes to Google's free tier, never the chat history.
+      const r = await gemini(geminiKey, m, SP() + deep + (web ? "" : NO_WEB), M().slice(-1), web, opts.voice, emit, depth);
       return { ...r, usedWeb: web && r.sources.length > 0 };
     },
   })) : [];

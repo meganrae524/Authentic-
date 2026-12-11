@@ -652,6 +652,9 @@ Deno.serve(async (req) => {
     // A slimmer version, used automatically if a request is still too big for the free tier.
     const slimSys = systemPrompt(name, fitMemories(profile, 2200), fitMemories(life, 600), fitText(live.text, 1200), space, nowText, q, build, curse) + voiceRules;
     const slimPrivate = systemPrompt(name, fitMemories(profile, 2200), fitMemories(life, 600), "", space, nowText, q, build, curse) + voiceRules;
+    // For Google's free Gemini tier, which may keep and human-review what it's sent: no saved profile,
+    // memories, texts, calendar, contacts or build list. Just who they are and how to talk to them.
+    const systemBare = systemPrompt(name, [], [], "", "", nowText, q, "", curse) + voiceRules;
     const userId: string = user.id;
     const anthropicKey: string = apiKey;
 
@@ -682,9 +685,9 @@ Deno.serve(async (req) => {
         if (sent) return { text: sent.trim(), sources: [], usedWeb: false, cost: 0, model: modelKey };
       }
       const slimConvo = [...fitHistory(rawHistory, 1200), convo[convo.length - 1]];
-      const f = await streamFree(system, systemPrivate, convo, {
+      const f = await streamFree(system, systemBare, convo, {
         voice: !!body.voice, depth: effort, onText: out, onStatus,
-        slim: { system: slimSys, systemPrivate: slimPrivate, messages: slimConvo },
+        slim: { system: slimSys, systemPrivate: systemBare, messages: slimConvo },
       });
       return { text: f.text.replace(KEYCAP, ""), sources: f.sources, usedWeb: f.usedWeb, cost: 0, model: `free:${f.engine}` };
     };

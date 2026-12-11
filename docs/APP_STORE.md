@@ -91,8 +91,12 @@ Data used to track you: **No**.
 | Identifiers → User ID | Yes | Yes | App functionality |
 | Other data (calendar events, reminders) | Yes | Yes | App functionality |
 | Purchases → Purchase history (which plan you're on) | Yes | Yes | App functionality |
+| User Content → Photos or Videos (photos you attach to ask about) | Yes | Yes | App functionality |
+| Usage Data → Product interaction (per-answer usage counts for plan limits) | Yes | Yes | App functionality |
 
-Not collected: location, health, financial info (cards are handled by Stripe, never by Authentic), browsing history, search history, diagnostics, usage data.
+AI sharing: your messages, attachments and saved context are sent to third-party AI providers (Groq, Google Gemini, Anthropic) to write answers. The app shows an agreement screen before first use (AI_CONSENT_ENABLED in `src/lib/flags.ts`). Apple's 2025 rule 5.1.2(i) requires this.
+
+Not collected: location, health, financial info (cards are handled by Stripe, never by Authentic), browsing history, search history, diagnostics.
 
 ## Screenshots
 

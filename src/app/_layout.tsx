@@ -11,6 +11,7 @@ import { supabase, DEMO } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import SignIn from '@/components/SignIn';
 import { LockGate } from '@/components/LockGate';
+import { AiConsentGate } from '@/components/AiConsentGate';
 import { SpaceProvider } from '@/lib/spaceContext';
 
 
@@ -52,6 +53,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
       <StatusBar style="light" />
       {signedIn ? (
         <LockGate>
+          <AiConsentGate>
           <SpaceProvider>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
               <Stack.Screen name="(tabs)" />
@@ -68,6 +70,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
           </SpaceProvider>
+          </AiConsentGate>
         </LockGate>
       ) : (
         <SignIn />
