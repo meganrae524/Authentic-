@@ -70,6 +70,9 @@ export function Composer(props: {
   // iPhone can also carry bold *styling* over from Notes or Safari; re-setting the text from here
   // (one invisible character, then back) makes the box redraw it in its own plain font.
   const onChangeText = (raw: string) => {
+    // Ordinary typing (spaces included) goes straight in, untouched. Only text that arrives with
+    // bold markup in it gets cleaned.
+    if (Platform.OS !== 'ios' && !/[*_<]/.test(raw)) { setText(raw); return; }
     const prev = text.replace(/\u200B/g, '');
     const { text: clean, pasted } = cleanChange(prev, raw.replace(/\u200B/g, ''));
     const big = pasted && (clean.length - prev.length >= 12 || /\n/.test(clean.slice(prev.length)));

@@ -2,8 +2,8 @@
 // Main chat screen: answers stream in word by word, every chat is saved to history,
 // photos/files can be attached, and Talk opens voice mode.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, FlatList, Keyboard, KeyboardAvoidingView, LayoutAnimation, Platform, Pressable, ScrollView, Text, View, type KeyboardEvent } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 // The native tab bar's own safe area (knows the tab bar's real height on iOS 26).
 import { SafeAreaView as TabSafeArea } from 'react-native-screens/experimental';
 import { WEB_TAB_INSET } from '@/lib/layout';
@@ -68,12 +68,10 @@ export default function Chat() {
   // Reply to a specific message: the one they picked, shown above the chat box until they send or cancel.
   const [replyTo, setReplyTo] = useState<ReplyQuote | null>(null);
 
-  // Keyboard. iPhone: the keyboard-avoiding view only knows where it sits inside its parent, not on the
-  // screen, so tell it how much sits above it (status bar + top bar). Otherwise it under-lifts by that
-  // much and the keyboard covers the chat box.
-  const insets = useSafeAreaInsets();
-  const [headerH, setHeaderH] = useState(56);
-  const kbOffset = Platform.OS === 'ios' ? insets.top + headerH : 0;
+  // Keyboard. iPhone: measure where the chat area really ends on screen and lift it by exactly the part
+  // the keyboard covers (no guessing about top bars or tab bars). Phone browsers: same idea.
+  const chatArea = useRef<React.ComponentRef<typeof View>>(null);
+  const iosKb = useIosKeyboardLift(chatArea);
   const webKb = useWebKeyboard();
 
   // Emotional layer: their mood right now (smoothed), how they want it to talk, Deep Focus, their week.
@@ -301,7 +299,7 @@ export default function Chat() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
-      <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)} onTouchStart={() => Keyboard.dismiss()}
+      <View onTouchStart={Platform.OS === 'web' ? undefined : () => Keyboard.dismiss()}
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
         <Animated.View style={{ flexDirection: 'row', gap: 8, opacity: chrome }}>
           <IconButton glyph="✎" label="New chat" onPress={newChat} />
@@ -323,7 +321,8 @@ export default function Chat() {
       </View>
 
       <TabSafeArea edges={{ bottom: true }} style={{ flex: 1 }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined} keyboardVerticalOffset={kbOffset}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'height' : undefined} enabled={Platform.OS === 'android'}>
+        <View ref={chatArea} collapsable={false} style={{ flex: 1, paddingBottom: iosKb }}>
         <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', justifyContent: 'center' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: wide ? 'stretch' : 'center' }}
           onLayout={(e) => setColH(e.nativeEvent.layout.height)}>
@@ -441,6 +440,7 @@ export default function Chat() {
         </View>
         {wide && !onHome ? stagePanel : null}
         </View>
+        </View>
       </KeyboardAvoidingView>
       </TabSafeArea>
       <VoiceMode visible={voiceOn} onClose={() => setVoiceOn(false)} onAsk={(t) => send(t, [], true)} />
@@ -471,16 +471,39 @@ function useFirstName() {
 
 // Phone browsers (the website on an iPhone): the keyboard shrinks the visible area without resizing the
 // page, so lift the chat box by however much the keyboard covers.
+// iPhone: when the keyboard comes up, find how far it overlaps the bottom of the chat area (measured on
+// screen) and pad by that much, animated with the keyboard.
+function useIosKeyboardLift(area: React.RefObject<React.ComponentRef<typeof View> | null>) {
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const animate = (e: KeyboardEvent) => {
+      if (e.duration) LayoutAnimation.configureNext({ duration: e.duration, update: { type: LayoutAnimation.Types.keyboard } });
+    };
+    const show = Keyboard.addListener('keyboardWillChangeFrame', (e) => {
+      area.current?.measureInWindow((_x, y, _w, h) => {
+        // paddingBottom is inside the view, so y + h is the same with or without the lift.
+        const covered = Math.max(0, Math.round(y + h - e.endCoordinates.screenY));
+        animate(e);
+        setLift(covered);
+      });
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', (e) => { animate(e); setLift(0); });
+    return () => { show.remove(); hide.remove(); };
+  }, [area]);
+  return lift;
+}
+
 function useWebKeyboard() {
   const [pad, setPad] = useState(0);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const vv = window.visualViewport;
-    if (!vv) return;
+    // Only phones/tablets have an on-screen keyboard; leave computers alone.
+    if (!vv || !window.matchMedia?.('(pointer: coarse)').matches) return;
     const update = () => {
       const covered = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       setPad(covered > 80 ? covered : 0);
-      if (covered > 80 && window.scrollY) window.scrollTo(0, 0);
     };
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
