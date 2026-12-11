@@ -69,3 +69,19 @@ export async function removeItem(id: string): Promise<void> {
   const { error } = await supabase.from('items').delete().eq('id', id);
   if (error) throw error;
 }
+
+/** Dated items between two times (the contextual calendar's week view). */
+export async function listRange(start: Date, end: Date): Promise<Item[]> {
+  if (DEMO) {
+    return demoItems.filter((i) => i.starts_at && new Date(i.starts_at) >= start && new Date(i.starts_at) < end);
+  }
+  const { data, error } = await supabase
+    .from('items')
+    .select('id, space, kind, title, detail, starts_at, status')
+    .gte('starts_at', start.toISOString())
+    .lt('starts_at', end.toISOString())
+    .order('starts_at', { ascending: true })
+    .limit(300);
+  if (error) throw error;
+  return (data ?? []) as Item[];
+}

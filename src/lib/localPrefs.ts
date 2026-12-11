@@ -38,6 +38,10 @@ export const prefs = {
   curse: () => read<boolean>('authentic.curse', true),
   setCurse: (on: boolean) => write('authentic.curse', on),
 
+  // True once this account agreed to Authentic sending its messages to the AI providers (saved per account).
+  aiConsentFor: (userId: string) => read<boolean>(`authentic.aiConsent.${userId}`, false),
+  setAiConsentFor: (userId: string) => write(`authentic.aiConsent.${userId}`, true),
+
   lastSync: () => read<number>('authentic.lastSync', 0),
   setLastSync: (t: number) => write('authentic.lastSync', t),
 

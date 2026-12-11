@@ -1,0 +1,19 @@
+# Deploys the "ask" edge function (full files) whenever it changes on main, or on demand.
+# Needs one repo secret: SUPABASE_ACCESS_TOKEN (https://supabase.com/dashboard/account/tokens)
+name: Deploy ask function
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/ask/**"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase functions deploy ask --project-ref fnjxtrlnvdahcpeqvxcg --use-api --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

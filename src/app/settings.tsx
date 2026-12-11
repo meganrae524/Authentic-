@@ -14,6 +14,8 @@ import { PlanCard } from '@/components/PlanCard';
 import { FEEL, feelPrefs } from '@/lib/feel';
 import { clearMoodHistory } from '@/lib/moodData';
 import { confirm } from '@/components/Calm';
+import { EXPORT_ENABLED } from '@/lib/flags';
+import { runCopy, runExport } from '@/lib/exportData';
 import { BRIDGE_GUIDE_URL, PRIVACY_URL, TERMS_URL } from '@/lib/site';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
@@ -32,6 +34,7 @@ export default function Settings() {
   const [lock, setLock] = useState(prefs.faceIdLock());
   const [curse, setCurse] = useState(prefs.curse());
   const [moodOn, setMoodOn] = useState(feelPrefs.moodRead());
+  const [ringOn, setRingOn] = useState(feelPrefs.moodRing());
   const [hapticsOn, setHapticsOn] = useState(feelPrefs.haptics());
   const [cleared, setCleared] = useState<string | null>(null);
   const [icon, setIconState] = useState<IconId>(currentIcon());
@@ -39,6 +42,11 @@ export default function Settings() {
   const [callMe, setCallMe] = useState('');
   const [fullName, setFullName] = useState('');
   const [nameMsg, setNameMsg] = useState('');
+  const [expChats, setExpChats] = useState(true);
+  const [expMem, setExpMem] = useState(true);
+  const [expBuild, setExpBuild] = useState(false);
+  const [expBusy, setExpBusy] = useState(false);
+  const [expMsg, setExpMsg] = useState('');
 
   useFocusEffect(useCallback(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -70,6 +78,20 @@ export default function Settings() {
     } finally {
       setSyncing(false);
     }
+  };
+
+  const doExport = async () => {
+    setExpBusy(true); setExpMsg('');
+    try { setExpMsg(await runExport({ chats: expChats ? 'all' : 'none', memories: expMem, buildList: expBuild })); }
+    catch (e) { setExpMsg(e instanceof Error ? e.message : "Couldn't export. Try again."); }
+    finally { setExpBusy(false); }
+  };
+
+  const doCopy = async () => {
+    setExpBusy(true); setExpMsg('');
+    try { setExpMsg(await runCopy({ chats: expChats ? 'all' : 'none', memories: expMem, buildList: expBuild })); }
+    catch (e) { setExpMsg(e instanceof Error ? e.message : "Couldn't copy. Try again."); }
+    finally { setExpBusy(false); }
   };
 
   const last = prefs.lastSync();
@@ -213,6 +235,13 @@ export default function Settings() {
                 </View>
                 <Switch value={moodOn} onValueChange={(v) => { setMoodOn(v); feelPrefs.setMoodRead(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
               </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.text, fontSize: 16 }}>Mood ring header</Text>
+                  <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>The top bar softly shifts color with your mood: pink when calm, olive when focused, golden when excited. Off keeps it plain.</Text>
+                </View>
+                <Switch value={ringOn} onValueChange={(v) => { setRingOn(v); feelPrefs.setMoodRing(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+              </View>
               {Platform.OS !== 'web' ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
                   <View style={{ flex: 1 }}>
@@ -229,6 +258,32 @@ export default function Settings() {
                 <Text style={{ color: theme.accent, fontSize: 15, fontWeight: '600' }}>Clear mood history</Text>
                 {cleared ? <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>{cleared}</Text> : null}
               </Pressable>
+            </Card>
+          </>
+        ) : null}
+
+        {/* Export */}
+        {EXPORT_ENABLED ? (
+          <>
+            <Label theme={theme}>Export my data</Label>
+            <Card theme={theme}>
+              <Text style={{ color: theme.muted, fontSize: 13 }}>Saves a zip with a readable file for each chat (who said what, dates, attached file names) plus one JSON file with everything. Built on this device. Nothing is sent to an AI or anyone else.</Text>
+              {([['All my chats', expChats, setExpChats], ['My memories', expMem, setExpMem], ['My build list', expBuild, setExpBuild]] as const).map(([label, v, set]) => (
+                <View key={label} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+                  <Text style={{ flex: 1, color: theme.text, fontSize: 16 }}>{label}</Text>
+                  <Switch value={v} onValueChange={set} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+                </View>
+              ))}
+              <Text style={{ color: theme.muted, fontSize: 12, marginTop: 10 }}>This file holds your private conversations. Only share it with people and places you trust. To export one chat, use Export on that chat in the Chats list.</Text>
+              <Pressable accessibilityRole="button" disabled={expBusy || !(expChats || expMem || expBuild)} onPress={doExport}
+                style={{ marginTop: 12, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.accent, opacity: expBusy || !(expChats || expMem || expBuild) ? 0.5 : 1 }}>
+                {expBusy ? <ActivityIndicator color={theme.onAccent} /> : <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '600' }}>Export</Text>}
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={expBusy || !(expChats || expMem || expBuild)} onPress={doCopy}
+                style={{ marginTop: 8, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.raised, opacity: expBusy || !(expChats || expMem || expBuild) ? 0.5 : 1 }}>
+                <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>Copy as text</Text>
+              </Pressable>
+              {expMsg ? <Text style={{ color: theme.muted, fontSize: 13, marginTop: 8 }}>{expMsg}</Text> : null}
             </Card>
           </>
         ) : null}

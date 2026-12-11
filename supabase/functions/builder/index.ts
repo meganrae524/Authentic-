@@ -29,7 +29,11 @@ Deno.serve(async (req) => {
   if (body.action === "next") {
     // Anything stuck in "building" for over 2 hours goes back on the list.
     await admin.from("app_requests").update({ status: "new", updated_at: now }).eq("status", "building").lt("updated_at", new Date(Date.now() - 2 * 3600_000).toISOString());
-    const { data: next } = await admin.from("app_requests").select("id, request, source_message").eq("status", "new").order("created_at").limit(1).maybeSingle();
+    // Only the OWNER account's requests are built (they go live automatically once every check passes).
+    const { data: owners } = await admin.from("plans").select("user_id").eq("tier", "owner");
+    const ownerIds = (owners ?? []).map((o) => o.user_id as string);
+    if (!ownerIds.length) return json({ request: null });
+    const { data: next } = await admin.from("app_requests").select("id, request, source_message").eq("status", "new").in("user_id", ownerIds).order("created_at").limit(1).maybeSingle();
     if (!next) return json({ request: null });
     const { data: claimed } = await admin.from("app_requests").update({ status: "building", updated_at: now }).eq("id", next.id).eq("status", "new").select("id").maybeSingle();
     return json({ request: claimed ? next : null });

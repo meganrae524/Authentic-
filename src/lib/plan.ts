@@ -60,3 +60,8 @@ export async function upgrade(t: 'go' | 'plus' | 'max') {
 export async function manage() {
   if (LINKS.manage) await Linking.openURL(LINKS.manage);
 }
+
+/** True only for the owner account (plans.tier = 'owner'). Used to hide builder tools from everyone else. */
+export async function isOwner(): Promise<boolean> {
+  try { return (await loadPlan()).tier === 'owner'; } catch { return false; }
+}

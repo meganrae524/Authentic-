@@ -10,7 +10,10 @@ import { SPACES, spaceName, type SpaceKey } from '@/lib/spaces';
 import { useSpace } from '@/lib/spaceContext';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
-import { OSINT_ENABLED } from '@/lib/flags';
+import { isOwner } from '@/lib/plan';
+import { runCopy, runExport } from '@/lib/exportData';
+import { EXPORT_ENABLED, IMPORT_ENABLED, DAY_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { AddBuildSheet } from '@/components/AddBuildSheet';
 
 function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
   return (
@@ -30,6 +33,10 @@ export default function Menu() {
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   // Spaces are a lens: the list opens on the Space you're in, and picking one here moves the whole app there.
   const { space, setSpace } = useSpace();
+  const [adding, setAdding] = useState(false);
+  const [owner, setOwner] = useState(false);
+  useEffect(() => { isOwner().then(setOwner); }, []);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback((s: string, sp: SpaceKey) => {
     listConversations(s, sp).then((c) => { setChats(c); setError(''); }).catch(() => setError("Couldn't load your chats. Pull down or reopen to try again."));
@@ -78,12 +85,43 @@ export default function Menu() {
     Alert.alert('Delete this chat?', c.title, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]);
   };
 
+  const exportChat = (c: Conversation) => {
+    const go = async () => {
+      try { setNotice(await runExport({ chats: c.id, memories: false, buildList: false }, c.title)); setError(''); }
+      catch (e) { setError(e instanceof Error ? e.message : "Couldn't export that chat."); }
+    };
+    const msg = 'This file holds your private conversation. Only share it with people and places you trust.';
+    if (Platform.OS === 'web') { if (globalThis.confirm?.(`Export "${c.title}"?\n\n${msg}`)) go(); return; }
+    Alert.alert('Export this chat?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Export', onPress: go }]);
+  };
+
+  const copyChat = async (c: Conversation) => {
+    try { setNotice(await runCopy({ chats: c.id, memories: false, buildList: false })); setError(''); }
+    catch (e) { setError(e instanceof Error ? e.message : "Couldn't copy that chat."); }
+  };
+
   const actions = (c: Conversation) => {
-    if (Platform.OS === 'web') { remove(c); return; }
+    if (Platform.OS === 'web') {
+      // Web has no action sheet, so offer the same choices as a numbered prompt.
+      const picks: [string, () => void][] = [
+        ['Rename', () => setRenaming({ id: c.id, title: c.title })],
+        ['Move to a Space', () => {
+          const sp = SPACES.filter((x) => x.key !== 'all');
+          const n = Number(globalThis.prompt?.(`Move "${c.title}" to which Space?\n\n${sp.map((x, i) => `${i + 1}. ${x.name}`).join('\n')}\n0. No Space`));
+          if (n === 0) moveTo(c, 'all'); else if (n >= 1 && n <= sp.length) moveTo(c, sp[n - 1].key);
+        }],
+        ...(EXPORT_ENABLED ? ([['Copy as text', () => copyChat(c)], ['Export', () => exportChat(c)]] as [string, () => void][]) : []),
+        ['Delete', () => remove(c)],
+      ];
+      const n = Number(globalThis.prompt?.(`${c.title}\n\n${picks.map(([l], i) => `${i + 1}. ${l}`).join('\n')}\n\nType a number`));
+      if (n >= 1 && n <= picks.length) picks[n - 1][1]();
+      return;
+    }
     Alert.alert(c.title, c.space ? `In ${spaceName(c.space)}` : undefined, [
       { text: 'Rename', onPress: () => setRenaming({ id: c.id, title: c.title }) },
       { text: 'Move to a Space', onPress: () => chooseSpace(c) },
-      { text: 'Delete', style: 'destructive', onPress: () => remove(c) },
+      ...(EXPORT_ENABLED ? [{ text: 'Copy as text', onPress: () => copyChat(c) }, { text: 'Export', onPress: () => exportChat(c) }] : []),
+      { text: 'Delete', style: 'destructive' as const, onPress: () => remove(c) },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
@@ -110,7 +148,15 @@ export default function Menu() {
         <Row theme={theme} icon="◎" label="You: memories & files" onPress={() => { router.back(); router.navigate('/you'); }} />
         <Row theme={theme} icon="⌘" label="Command center" onPress={() => { router.back(); router.push('/command'); }} />
         <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
+        <Row theme={theme} icon="#" label="Workspace: your team" onPress={() => { router.back(); router.push('/workspace'); }} />
+        {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
+        {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
+        {DAY_ENABLED ? <Row theme={theme} icon="☾" label="Your day: daily read & getting started" onPress={() => { router.back(); router.push('/day'); }} /> : null}
+        {KNOW_ENABLED ? <Row theme={theme} icon="✦" label="Know yourself: quick tests" onPress={() => { router.back(); router.push('/know'); }} /> : null}
+        {owner ? <Row theme={theme} icon="✚" label="Add to build list" onPress={() => setAdding(true)} /> : null}
+        {owner ? <Row theme={theme} icon="☰" label="Build list" onPress={() => { router.back(); router.push('/buildlist'); }} /> : null}
+        {owner ? <Row theme={theme} icon="⎇" label="Repo visibility checker" onPress={() => { router.back(); router.push('/repocheck'); }} /> : null}
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 4, paddingTop: 10 }}
           accessibilityRole="tablist" accessibilityLabel="Filter chats by Space">
@@ -129,6 +175,7 @@ export default function Menu() {
         <TextInput value={search} onChangeText={setSearch} placeholder="Search chats" placeholderTextColor={theme.muted}
           style={{ marginTop: 8, marginHorizontal: 4, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10 }} />
         {error ? <Text style={{ color: '#F0A3A3', fontSize: 14, marginTop: 8, marginHorizontal: 6 }}>{error}</Text> : null}
+        {notice ? <Text style={{ color: theme.muted, fontSize: 14, marginTop: 8, marginHorizontal: 6 }}>{notice}</Text> : null}
         {renaming ? (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginHorizontal: 4 }}>
             <TextInput value={renaming.title} onChangeText={(t) => setRenaming({ ...renaming, title: t })} autoFocus onSubmitEditing={saveRename}
@@ -138,6 +185,7 @@ export default function Menu() {
             </Pressable>
           </View>
         ) : null}
+        <AddBuildSheet visible={adding} onClose={() => setAdding(false)} />
       </View>
 
       {chats === null ? (
@@ -165,6 +213,11 @@ export default function Menu() {
               ) : null}
               <Text numberOfLines={1} style={{ flex: 1, color: theme.text, fontSize: 16 }}>{item.title}</Text>
               <Text style={{ color: theme.muted, fontSize: 12 }}>{when(item.updated_at)}</Text>
+              {EXPORT_ENABLED ? (
+                <Pressable onPress={() => exportChat(item)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Export ${item.title}`}>
+                  <Text style={{ color: theme.muted, fontSize: 16, paddingHorizontal: 4 }}>⤓</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={() => actions(item)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Options for ${item.title}`}>
                 <Text style={{ color: theme.muted, fontSize: 18, paddingHorizontal: 4 }}>⋯</Text>
               </Pressable>

@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
-// Authentic themes: 5 choices.
-//   classic        = olive + baby pink (the look for everyone, Megan's signature)
-//   sageSky        = sage olive + sky blue
-//   greyOliveDusty = grey olive + dusty blue
-//   forestSteel    = deep forest + steel (guys' look)
-//   charcoalSage   = charcoal olive + sage (guys' look)
+// Authentic themes: 4 choices.
+//   classic      = olive + baby pink (the look for everyone, Megan's signature)
+//   espresso     = espresso brown + champagne gold
+//   sageSky      = sage olive + sky blue (the one blue option)
+//   charcoalSage = charcoal olive + sage (guys' look)
 // A person's own choice wins. Choices are saved to their profile and follow them to every device.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -55,15 +54,14 @@ type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
+  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'sageSky', label: 'Sage olive + sky blue', base: 'sageOlive' as BaseKey, accent: 'skyBlue' as AccentKey },
-  { id: 'greyOliveDusty', label: 'Grey olive + dusty blue', base: 'greyOlive' as BaseKey, accent: 'dustyBlue' as AccentKey },
-  { id: 'forestSteel', label: 'Deep forest + steel', base: 'deepOlive' as BaseKey, accent: 'steel' as AccentKey },
   { id: 'charcoalSage', label: 'Charcoal olive + sage', base: 'charcoal' as BaseKey, accent: 'sageGlow' as AccentKey },
 ] as const;
 
 export const DEFAULT_THEME = 'classic';
 // Older saved choices that no longer exist land on today's equivalents.
-const RENAMED: Record<string, string> = { pick: 'classic', amber: 'classic', earth: 'classic', forest: 'classic', olive: 'classic', espresso: 'classic' };
+const RENAMED: Record<string, string> = { pick: 'classic', amber: 'classic', earth: 'classic', forest: 'classic', olive: 'classic', greyOliveDusty: 'sageSky', forestSteel: 'charcoalSage' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 
@@ -78,7 +76,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { classic: '#C4A084', sageSky: '#7398B5', greyOliveDusty: '#74879A', forestSteel: '#7D8892', charcoalSage: '#7F9472' };
+const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', sageSky: '#7398B5', charcoalSage: '#7F9472' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];

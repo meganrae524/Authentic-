@@ -1,8 +1,14 @@
 # Build Authentic for iPhone/iPad on GitHub's free Mac and send it to TestFlight / the App Store.
+# Uses Xcode 27 / the iOS 27 SDK, which Apple requires for every upload from April 2027
+# (ITMS-90725). The build stops early if the Mac somehow only has an older Xcode.
 # Free for public repos, and it doesn't use Expo's monthly cloud-build allowance
 # (the build runs here; Expo is only asked for the signing certificates).
 #
 # Run it: GitHub → Actions → "iOS release" → Run workflow (works from your phone too).
+# Pick profile "testflight" for a build with every new feature switched on (mood/feel, OSINT,
+# Work: Slack & Teams, screen takeover). It uploads to TestFlight only; it isn't attached to any
+# App Store version, and it listens on its own update channel so "Phone update" can't switch the
+# features back off.
 #
 # Needs four repository secrets (Settings → Secrets and variables → Actions):
 #   EXPO_TOKEN     an Expo access token (expo.dev → Account settings → Access tokens)
@@ -21,6 +27,13 @@ on:
         description: Send the build to Apple (TestFlight)
         type: boolean
         default: true
+      profile:
+        description: "production = what Apple reviews. testflight = every new feature switched on, for testing on your own iPhone (never sent for review)."
+        type: choice
+        options:
+          - production
+          - testflight
+        default: production
 
 concurrency:
   group: ios-release
@@ -28,7 +41,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -37,11 +50,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Use the newest Xcode on the runner
+      - name: Use Xcode 27 (iOS 27 SDK, required by Apple)
         run: |
-          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          XC=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK: $SDK"
+          if [ "${SDK%%.*}" -lt 27 ]; then
+            echo "::error::This Mac only has the iOS $SDK SDK. Apple needs iOS 27 or newer (ITMS-90725)."
+            exit 1
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -56,7 +75,7 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build the app on this Mac (not Expo's cloud)
-        run: eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/Authentic.ipa"
+        run: eas build --platform ios --profile ${{ inputs.profile || 'production' }} --local --non-interactive --output "$RUNNER_TEMP/Authentic.ipa"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -68,7 +68,7 @@ export async function streamAuthentic(
   on: { delta: (t: string) => void; status?: (s: string) => void; conversation?: (id: string) => void },
 ): Promise<AuthenticReply> {
   if (DEMO) {
-    const r = await demoReply(opts);
+    const r = await demoReply({ ...opts, message });
     for (const w of r.answer.split(/(\s+)/)) { on.delta(w); await new Promise((x) => setTimeout(x, process.env.EXPO_PUBLIC_DEMO_SLOW === '1' ? 90 : 12)); }
     return r;
   }
@@ -135,7 +135,7 @@ export function knowledgeLabel(r: AuthenticReply): string {
   const parts = ['Deep'];
   if (r.knowledge.emotionalProfile) parts.push('Knows you');
   if (r.knowledge.yourData) parts.push('Your data');
-  if (r.knowledge.realSources) parts.push('Real sources');
+  if (r.knowledge.realSources) parts.push('Searched the web');
   if (r.plan?.requested) {
     const used = MODEL_OPTIONS.find((m) => m.key === r.model)?.name ?? r.model;
     parts.push(`Answered by ${used} · upgrade in Settings for more`);
@@ -144,8 +144,18 @@ export function knowledgeLabel(r: AuthenticReply): string {
 }
 
 // Sample answer for demo mode (screenshots), never used in the real app.
-async function demoReply(opts: { model: ModelKey; effort: Effort; mood?: MoodRead | null }): Promise<AuthenticReply> {
+async function demoReply(opts: { model: ModelKey; effort: Effort; mood?: MoodRead | null; message?: string }): Promise<AuthenticReply> {
   await new Promise((r) => setTimeout(r, process.env.EXPO_PUBLIC_DEMO_SLOW === '1' ? 4000 : 600));
+  const base = { knowledge: { emotionalProfile: true, yourData: false, realSources: false }, sources: [], model: opts.model, effort: opts.effort };
+  if (/\b(code|script|function)\b/i.test(opts.message ?? '')) {
+    return { ...base, answer: "Here's a small script that renames every photo in a folder by the date it was taken.\n\n```python\nimport os\nfrom datetime import datetime\n\nfolder = \"photos\"\n\nfor name in sorted(os.listdir(folder)):\n    path = os.path.join(folder, name)\n    if not name.lower().endswith((\".jpg\", \".png\")):\n        continue\n    taken = datetime.fromtimestamp(os.path.getmtime(path))\n    new = taken.strftime(\"%Y-%m-%d_%H%M%S\") + os.path.splitext(name)[1]\n    os.rename(path, os.path.join(folder, new))\n    print(f\"{name} -> {new}\")\n```\n\nRun it from the folder above `photos`. Want it to skip files it already renamed?" };
+  }
+  if (/\b(list|packing)\b/i.test(opts.message ?? '')) {
+    return { ...base, answer: "Here's your Tulum list:\n\n- Passport and a copy of it\n- Reef safe sunscreen\n- Two swimsuits\n- Linen cover up\n- Sandals you can walk in\n- Cash in pesos for the cenotes\n- Bug spray\n\nTick them off as you pack." };
+  }
+  if (/\b(toast|write)\b/i.test(opts.message ?? '')) {
+    return { ...base, answer: "To my sister, who has always been the calm in every storm I made.\n\nI watched you grow from the girl who lent me her favorite sweater, and never got it back, into a woman who gives without keeping score. Tonight you married someone who sees that in you too.\n\nSo raise a glass: to love that feels like coming home. To my sister and her person." };
+  }
   if (opts.mood && opts.mood.mood !== 'calm') {
     return {
       answer: "That sounds like a lot landing on you at once, and you're still showing up for all of it.\n\nLet's make the next hour lighter. **One thing first:** send the short update you've been putting off. Two lines is enough, and it takes the biggest weight off.\n\nEverything else can wait until that's done. What would make the rest of today easier for you?",

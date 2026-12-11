@@ -9,7 +9,7 @@ const SERIF = Platform.select({
   default: 'PlayfairDisplay_700Bold',
 });
 
-export function Wordmark({ size = 26, center = false }: { size?: number; center?: boolean }) {
+export function Wordmark({ size = 26, center = false, color, line }: { size?: number; center?: boolean; color?: string; line?: string }) {
   const { theme } = useTheme();
   const letters = size * 0.72;
   return (
@@ -18,7 +18,7 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
         accessibilityRole="header"
         accessibilityLabel="Authentic"
         style={{
-          color: theme.accent,
+          color: color ?? theme.accent,
           fontFamily: SERIF,
           fontSize: letters,
           lineHeight: letters * 1.2,
@@ -34,7 +34,7 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
           width: letters * 2.9,
           height: Math.max(2, letters * 0.1),
           borderRadius: 999,
-          backgroundColor: theme.logoLine,
+          backgroundColor: line ?? theme.logoLine,
         }}
       />
     </View>

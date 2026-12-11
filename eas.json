@@ -6,15 +6,43 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "channel": "preview"
+      "channel": "preview",
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      }
     },
     "production": {
       "autoIncrement": true,
-      "channel": "production"
+      "channel": "production",
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      },
+      "env": {
+        "EXPO_PUBLIC_AI_CONSENT_IOS": "1"
+      }
+    },
+    "testflight": {
+      "extends": "production",
+      "channel": "testflight",
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_FEEL_IOS": "1",
+        "EXPO_PUBLIC_OSINT_IOS": "1",
+        "EXPO_PUBLIC_WORK_IOS": "1",
+        "EXPO_PUBLIC_STAGE_IOS": "1",
+        "EXPO_PUBLIC_IMPORT_IOS": "1",
+        "EXPO_PUBLIC_EXPORT_IOS": "1",
+        "EXPO_PUBLIC_KNOW_IOS": "1",
+        "EXPO_PUBLIC_DAY_IOS": "1",
+        "EXPO_PUBLIC_AI_CONSENT_IOS": "1"
+      }
     }
   },
   "submit": {

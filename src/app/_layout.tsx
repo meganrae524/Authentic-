@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
+import { clearLastError, lastError, onCrash } from '@/lib/crashGuard';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useFonts, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
 import { Lora_400Regular } from '@expo-google-fonts/lora';
@@ -11,6 +12,7 @@ import { supabase, DEMO } from '@/lib/supabase';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import SignIn from '@/components/SignIn';
 import { LockGate } from '@/components/LockGate';
+import { AiConsentGate } from '@/components/AiConsentGate';
 import { SpaceProvider } from '@/lib/spaceContext';
 
 
@@ -29,6 +31,20 @@ export default function RootLayout() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  const [crash, setCrash] = useState<string | null>(() => lastError());
+  useEffect(() => onCrash(setCrash), []);
+  if (crash)
+    return (
+      <View style={{ flex: 1, backgroundColor: '#1d2216', padding: 24, paddingTop: 70 }}>
+        <Text style={{ color: '#f2e6df', fontSize: 20, fontWeight: '600' }}>Authentic hit a problem</Text>
+        <Text style={{ color: '#c9c3b8', fontSize: 14, marginTop: 8 }}>Take a screenshot of this and send it to Claude. Then tap Try again.</Text>
+        <ScrollView style={{ marginTop: 16 }}><Text selectable style={{ color: '#f2e6df', fontSize: 12 }}>{crash}</Text></ScrollView>
+        <Pressable onPress={clearLastError} style={{ backgroundColor: '#e8b4b8', padding: 14, borderRadius: 12, alignItems: 'center', marginBottom: 30 }}>
+          <Text style={{ color: '#1d2216', fontWeight: '600' }}>Try again</Text>
+        </Pressable>
+      </View>
+    );
 
   return (
     <SafeAreaProvider>
@@ -52,6 +68,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
       <StatusBar style="light" />
       {signedIn ? (
         <LockGate>
+          <AiConsentGate>
           <SpaceProvider>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
               <Stack.Screen name="(tabs)" />
@@ -61,10 +78,18 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="leads" />
               <Stack.Screen name="replies" />
               <Stack.Screen name="osint" />
+              <Stack.Screen name="work" />
+              <Stack.Screen name="workspace" />
+              <Stack.Screen name="import" />
               <Stack.Screen name="command" />
+              <Stack.Screen name="buildlist" />
+              <Stack.Screen name="repocheck" />
+              <Stack.Screen name="know" />
+              <Stack.Screen name="day" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
           </SpaceProvider>
+          </AiConsentGate>
         </LockGate>
       ) : (
         <SignIn />
