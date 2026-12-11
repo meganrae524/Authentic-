@@ -8,8 +8,9 @@ import * as Haptics from 'expo-haptics';
 import { deleteConversation, listConversations, renameConversation, when, type Conversation } from '@/lib/chats';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
-import { IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 import { isOwner } from '@/lib/plan';
+import { runExport } from '@/lib/exportData';
+import { EXPORT_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 import { AddBuildSheet } from '@/components/AddBuildSheet';
 
 function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
@@ -31,6 +32,7 @@ export default function Menu() {
   const [adding, setAdding] = useState(false);
   const [owner, setOwner] = useState(false);
   useEffect(() => { isOwner().then(setOwner); }, []);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback((s: string) => {
     listConversations(s).then((c) => { setChats(c); setError(''); }).catch(() => setError("Couldn't load your chats. Pull down or reopen to try again."));
@@ -55,11 +57,22 @@ export default function Menu() {
     Alert.alert('Delete this chat?', c.title, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]);
   };
 
+  const exportChat = (c: Conversation) => {
+    const go = async () => {
+      try { setNotice(await runExport({ chats: c.id, memories: false, buildList: false }, c.title)); setError(''); }
+      catch (e) { setError(e instanceof Error ? e.message : "Couldn't export that chat."); }
+    };
+    const msg = 'This file holds your private conversation. Only share it with people and places you trust.';
+    if (Platform.OS === 'web') { if (globalThis.confirm?.(`Export "${c.title}"?\n\n${msg}`)) go(); return; }
+    Alert.alert('Export this chat?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Export', onPress: go }]);
+  };
+
   const actions = (c: Conversation) => {
     if (Platform.OS === 'web') { remove(c); return; }
     Alert.alert(c.title, undefined, [
       { text: 'Rename', onPress: () => setRenaming({ id: c.id, title: c.title }) },
-      { text: 'Delete', style: 'destructive', onPress: () => remove(c) },
+      ...(EXPORT_ENABLED ? [{ text: 'Export', onPress: () => exportChat(c) }] : []),
+      { text: 'Delete', style: 'destructive' as const, onPress: () => remove(c) },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
@@ -98,6 +111,7 @@ export default function Menu() {
         <TextInput value={search} onChangeText={setSearch} placeholder="Search chats" placeholderTextColor={theme.muted}
           style={{ marginTop: 8, marginHorizontal: 4, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10 }} />
         {error ? <Text style={{ color: '#F0A3A3', fontSize: 14, marginTop: 8, marginHorizontal: 6 }}>{error}</Text> : null}
+        {notice ? <Text style={{ color: theme.muted, fontSize: 14, marginTop: 8, marginHorizontal: 6 }}>{notice}</Text> : null}
         {renaming ? (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginHorizontal: 4 }}>
             <TextInput value={renaming.title} onChangeText={(t) => setRenaming({ ...renaming, title: t })} autoFocus onSubmitEditing={saveRename}
@@ -128,6 +142,11 @@ export default function Menu() {
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? theme.raised : 'transparent' })}>
               <Text numberOfLines={1} style={{ flex: 1, color: theme.text, fontSize: 16 }}>{item.title}</Text>
               <Text style={{ color: theme.muted, fontSize: 12 }}>{when(item.updated_at)}</Text>
+              {EXPORT_ENABLED ? (
+                <Pressable onPress={() => exportChat(item)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Export ${item.title}`}>
+                  <Text style={{ color: theme.muted, fontSize: 16, paddingHorizontal: 4 }}>⤓</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={() => actions(item)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Options for ${item.title}`}>
                 <Text style={{ color: theme.muted, fontSize: 18, paddingHorizontal: 4 }}>⋯</Text>
               </Pressable>

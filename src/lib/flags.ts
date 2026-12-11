@@ -23,3 +23,6 @@ export const AI_CONSENT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBL
 // Know yourself (free quick personality tests): web and Android now. Off in the iPhone app until App Store
 // review is through. Turn it on with EXPO_PUBLIC_KNOW_IOS=1.
 export const KNOW_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_KNOW_IOS === '1';
+// Export my data (Settings → Export, and "Export this chat"): on the web and Android now. Off in the iPhone app
+// until App Store review is through. Turn it on with EXPO_PUBLIC_EXPORT_IOS=1.
+export const EXPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_EXPORT_IOS === '1';
