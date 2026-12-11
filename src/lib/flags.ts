@@ -26,3 +26,7 @@ export const KNOW_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_KNO
 // Export my data (Settings → Export, and "Export this chat"): on the web and Android now. Off in the iPhone app
 // until App Store review is through. Turn it on with EXPO_PUBLIC_EXPORT_IOS=1.
 export const EXPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_EXPORT_IOS === '1';
+
+// Your day (daily read) and Getting started guide: web and Android now. Off in the iPhone app until App Store
+// review is through. Turn on with EXPO_PUBLIC_DAY_IOS=1.
+export const DAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_DAY_IOS === '1';
