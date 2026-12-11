@@ -11,7 +11,7 @@ copyFileSync('assets/icon.png', `${dist}/apple-touch-icon.png`);
 copyFileSync('assets/icon.png', `${dist}/icon-1024.png`);
 writeFileSync(`${dist}/manifest.json`, JSON.stringify({
   name: 'Authentic', short_name: 'Authentic', start_url: `${BASE}/`, scope: `${BASE}/`,
-  display: 'standalone', background_color: '#2B3324', theme_color: '#2B3324',
+  display: 'standalone', background_color: '#627340', theme_color: '#627340',
   icons: [{ src: `${BASE}/icon-1024.png`, sizes: '1024x1024', type: 'image/png', purpose: 'any' }],
 }, null, 2));
 
@@ -23,7 +23,7 @@ const tags = [
   '<meta name="mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-title" content="Authentic">',
   '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
-  '<meta name="theme-color" content="#2B3324">',
+  '<meta name="theme-color" content="#627340">',
 ].join('');
 html = html.replace(/<title>[^<]*<\/title>/, '<title>Authentic</title>').replace('</head>', `${tags}</head>`);
 writeFileSync(`${dist}/index.html`, html);
