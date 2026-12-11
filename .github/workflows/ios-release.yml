@@ -5,6 +5,10 @@
 # (the build runs here; Expo is only asked for the signing certificates).
 #
 # Run it: GitHub → Actions → "iOS release" → Run workflow (works from your phone too).
+# Pick profile "testflight" for a build with every new feature switched on (mood/feel, OSINT,
+# Work: Slack & Teams, screen takeover). It uploads to TestFlight only; it isn't attached to any
+# App Store version, and it listens on its own update channel so "Phone update" can't switch the
+# features back off.
 #
 # Needs four repository secrets (Settings → Secrets and variables → Actions):
 #   EXPO_TOKEN     an Expo access token (expo.dev → Account settings → Access tokens)
@@ -23,6 +27,13 @@ on:
         description: Send the build to Apple (TestFlight)
         type: boolean
         default: true
+      profile:
+        description: "production = what Apple reviews. testflight = every new feature switched on, for testing on your own iPhone (never sent for review)."
+        type: choice
+        options:
+          - production
+          - testflight
+        default: production
 
 concurrency:
   group: ios-release
@@ -64,7 +75,7 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build the app on this Mac (not Expo's cloud)
-        run: eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/Authentic.ipa"
+        run: eas build --platform ios --profile ${{ inputs.profile || 'production' }} --local --non-interactive --output "$RUNNER_TEMP/Authentic.ipa"
 
       - uses: actions/upload-artifact@v4
         with:
