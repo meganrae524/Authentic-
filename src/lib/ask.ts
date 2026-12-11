@@ -135,7 +135,7 @@ export function knowledgeLabel(r: AuthenticReply): string {
   const parts = ['Deep'];
   if (r.knowledge.emotionalProfile) parts.push('Knows you');
   if (r.knowledge.yourData) parts.push('Your data');
-  if (r.knowledge.realSources) parts.push('Real sources');
+  if (r.knowledge.realSources) parts.push('Searched the web');
   if (r.plan?.requested) {
     const used = MODEL_OPTIONS.find((m) => m.key === r.model)?.name ?? r.model;
     parts.push(`Answered by ${used} · upgrade in Settings for more`);
