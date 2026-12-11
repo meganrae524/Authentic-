@@ -2,8 +2,8 @@
 // Main chat screen: answers stream in word by word, every chat is saved to history,
 // photos/files can be attached, and Talk opens voice mode.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Animated, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 // The native tab bar's own safe area (knows the tab bar's real height on iOS 26).
 import { SafeAreaView as TabSafeArea } from 'react-native-screens/experimental';
 import { WEB_TAB_INSET } from '@/lib/layout';
@@ -29,6 +29,8 @@ import { FEEL, feelPrefs, moodTint, readMood, smoothMood, touchFor, type MoodRea
 import { loadWeek, logMood, type MoodDay } from '@/lib/moodData';
 import { STAGE, codeBlocks, detectStage, stageFromAnswer, useStageMachine, type StageKind } from '@/lib/stage';
 import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
+import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
+import { addBuild, addbuildCommand } from '@/lib/buildList';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
@@ -63,6 +65,16 @@ export default function Chat() {
   const lastAsked = useRef<string | null>(null);
 
   const [voiceOn, setVoiceOn] = useState(false);
+  // Reply to a specific message: the one they picked, shown above the chat box until they send or cancel.
+  const [replyTo, setReplyTo] = useState<ReplyQuote | null>(null);
+
+  // Keyboard. iPhone: the keyboard-avoiding view only knows where it sits inside its parent, not on the
+  // screen, so tell it how much sits above it (status bar + top bar). Otherwise it under-lifts by that
+  // much and the keyboard covers the chat box.
+  const insets = useSafeAreaInsets();
+  const [headerH, setHeaderH] = useState(56);
+  const kbOffset = Platform.OS === 'ios' ? insets.top + headerH : 0;
+  const webKb = useWebKeyboard();
 
   // Emotional layer: their mood right now (smoothed), how they want it to talk, Deep Focus, their week.
   const [mood, setMood] = useState<MoodRead | null>(null);
@@ -106,6 +118,7 @@ export default function Chat() {
     setConversationId(null);
     setBusy(false);
     stageDo({ type: 'reset' });
+    setReplyTo(null);
   }, [stageDo]);
 
   // Opened from chat history: load that conversation.
@@ -159,7 +172,25 @@ export default function Chat() {
   }, [fresh, newChat]);
 
   // Returns the answer text (voice mode reads it out loud), or null if it failed.
-  const send = async (text: string, files: Attachment[] = [], voice = false): Promise<string | null> => {
+  const send = async (text: string, files: Attachment[] = [], voice = false, quote: ReplyQuote | null = null): Promise<string | null> => {
+    // "/addbuild …" (or "addbuild: …") goes straight onto Authentic's build list, no AI needed.
+    const build = !files.length ? addbuildCommand(text) : null;
+    if (build !== null) {
+      const ack = newId('a');
+      stick.current = true;
+      setMessages((prev) => [...prev, { id: newId('u'), role: 'user', content: text }, { id: ack, role: 'assistant', content: '', streaming: true, status: 'Adding to your build list…' }]);
+      let answer: string;
+      try {
+        if (!build) throw new Error('Type what you want built after addbuild, like: /addbuild make the send button bigger');
+        await addBuild(build);
+        answer = `Added to your build list: **${build}**\n\nThe builder picks up new requests from the list and sends a preview when it's ready.`;
+      } catch (e) {
+        answer = e instanceof Error ? e.message : "Couldn't add that to the build list.";
+      }
+      setMessages((prev) => prev.map((m) => (m.id === ack ? { id: ack, role: 'assistant', content: answer } : m)));
+      return answer;
+    }
+    const content = quote ? withQuote(quote, text) : text;
     const history: ChatTurn[] = messagesRef.current
       .filter((m) => !(m.role === 'assistant' && (m.error || m.streaming)) && m.content)
       .map((m) => ({ role: m.role, content: m.content }));
@@ -175,7 +206,7 @@ export default function Chat() {
     stick.current = true;
     setMessages((prev) => [
       ...prev,
-      { id: newId('u'), role: 'user', content: text, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
+      { id: newId('u'), role: 'user', content, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
       { id: aid, role: 'assistant', content: '', streaming: true, status: depthLevel(effort) === 2 ? 'Going all the way in…' : depthLevel(effort) === 1 ? 'Thinking deeper…' : 'Thinking…', depth: depthLevel(effort) },
     ]);
     setBusy(true);
@@ -196,7 +227,7 @@ export default function Chat() {
 
     try {
       const withPaths = files.length ? await saveToFiles(files).catch(() => files) : files;
-      const reply: AuthenticReply = await streamAuthentic(text, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null }, {
+      const reply: AuthenticReply = await streamAuthentic(content, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null }, {
         delta: (t) => { pending += t; },
         status: setStatus,
         conversation: (id) => { if (live()) { convRef.current = id; setConversationId(id); } },
@@ -219,6 +250,19 @@ export default function Chat() {
     } finally {
       if (live()) setBusy(false);
     }
+  };
+
+  // Tap the quote on a reply → scroll back to the message it answers.
+  const jumpTo = (quoted: string) => {
+    const key = quoted.replace(/…$/, '').slice(0, 40);
+    const i = messagesRef.current.findIndex((m) => {
+      const body = m.role === 'user' ? splitQuote(m.content).body : m.content;
+      return quoteOf(m.id, '', body).text.startsWith(key);
+    });
+    if (i < 0) return;
+    stick.current = false;
+    setAtBottom(false);
+    list.current?.scrollToIndex({ index: i, viewPosition: 0.2, animated: true });
   };
 
   // First time for this account: open the step-by-step setup guide (starts with picking your look).
@@ -251,7 +295,8 @@ export default function Chat() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
+      <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)} onTouchStart={() => Keyboard.dismiss()}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
         <Animated.View style={{ flexDirection: 'row', gap: 8, opacity: chrome }}>
           <IconButton glyph="✎" label="New chat" onPress={newChat} />
         </Animated.View>
@@ -272,7 +317,7 @@ export default function Chat() {
       </View>
 
       <TabSafeArea edges={{ bottom: true }} style={{ flex: 1 }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined} keyboardVerticalOffset={kbOffset}>
         <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', justifyContent: 'center' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: wide ? 'stretch' : 'center' }}
           onLayout={(e) => setColH(e.nativeEvent.layout.height)}>
@@ -321,7 +366,12 @@ export default function Chat() {
                 keyExtractor={(m) => m.id}
                 renderItem={({ item, index }) => (
                   <MessageView m={item} focus={focus} tint={tint}
-                    latest={item.role === 'assistant' && index === messages.length - 1} />
+                    latest={item.role === 'assistant' && index === messages.length - 1}
+                    onReply={item.content && !(item.role === 'assistant' && (item.streaming || item.error)) ? () => {
+                      const body = item.role === 'user' ? splitQuote(item.content).body : item.content;
+                      setReplyTo(quoteOf(item.id, item.role === 'user' ? 'You' : 'Authentic', body));
+                    } : undefined}
+                    onQuotePress={jumpTo} />
                 )}
                 extraData={`${focus}${tint}`}
                 contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28 }}
@@ -339,6 +389,9 @@ export default function Chat() {
                   if (near !== atBottom) setAtBottom(near);
                 }}
                 scrollEventThrottle={100}
+                onScrollToIndexFailed={({ index, averageItemLength }) => {
+                  list.current?.scrollToOffset({ offset: index * averageItemLength, animated: true });
+                }}
                 keyboardDismissMode="interactive"
                 keyboardShouldPersistTaps="handled"
               />
@@ -363,13 +416,15 @@ export default function Chat() {
           {STAGE && !onHome && stage.lastTool && stage.currentView === 'chat' && !focus ? (
             <StageChip kind={stage.lastTool} tint={tint} onPress={() => stageDo({ type: 'reopen' })} />
           ) : null}
-          <View style={{ paddingHorizontal: 12, paddingBottom: 8, paddingTop: 4 }} onLayout={(e) => setComposerH(e.nativeEvent.layout.height)}>
+          <View style={{ paddingHorizontal: 12, paddingBottom: 8 + webKb, paddingTop: 4 }} onLayout={(e) => setComposerH(e.nativeEvent.layout.height)}>
             <Composer
               busy={busy}
               model={model}
               effort={effort}
               onPick={(m, e) => { setModel(m); setEffort(e); }}
-              onSend={(t, f) => { send(t, f); }}
+              onSend={(t, f) => { const q = replyTo; setReplyTo(null); send(t, f, false, q); }}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
               onVoice={() => setVoiceOn(true)}
               tint={tint}
               focus={focus}
@@ -406,4 +461,24 @@ function useFirstName() {
     supabase.auth.getUser().then(({ data }) => setName((data.user?.user_metadata?.first_name as string) ?? ''));
   }, []);
   return name;
+}
+
+// Phone browsers (the website on an iPhone): the keyboard shrinks the visible area without resizing the
+// page, so lift the chat box by however much the keyboard covers.
+function useWebKeyboard() {
+  const [pad, setPad] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const covered = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setPad(covered > 80 ? covered : 0);
+      if (covered > 80 && window.scrollY) window.scrollTo(0, 0);
+    };
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); };
+  }, []);
+  return pad;
 }
