@@ -83,11 +83,13 @@ export default function Menu() {
         <Row theme={theme} icon="◎" label="You: memories & files" onPress={() => { router.back(); router.navigate('/you'); }} />
         <Row theme={theme} icon="⌘" label="Command center" onPress={() => { router.back(); router.push('/command'); }} />
         <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
+        <Row theme={theme} icon="#" label="Workspace: your team" onPress={() => { router.back(); router.push('/workspace'); }} />
         {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
         <Row theme={theme} icon="✚" label="Add to build list" onPress={() => setAdding(true)} />
         <Row theme={theme} icon="☰" label="Build list" onPress={() => { router.back(); router.push('/buildlist'); }} />
+        <Row theme={theme} icon="⎇" label="Repo visibility checker" onPress={() => { router.back(); router.push('/repocheck'); }} />
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
         <TextInput value={search} onChangeText={setSearch} placeholder="Search chats" placeholderTextColor={theme.muted}
           style={{ marginTop: 8, marginHorizontal: 4, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10 }} />
