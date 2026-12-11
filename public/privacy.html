@@ -12,7 +12,7 @@
    COLOUR and TYPE: black on white (night: light on near-black), Source Serif 4 headings, Inter body
    LAYOUT: one centred column, section links at the top */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap');
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141513);--ink:light-dark(#1c1c1a,#ecebe6);--soft:light-dark(#55554f,#a9a8a0);--rule:light-dark(#e3e2dc,#2d2e2a);--link:light-dark(#3b5a2a,#b9d39c)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ec,#1b2116);--ink:light-dark(#1c1c1a,#ecebe6);--soft:light-dark(#55554f,#a9a8a0);--rule:light-dark(#d9dcc8,#34402b);--link:light-dark(#4f6a2f,#a8d0f0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
@@ -28,10 +28,12 @@ a{color:var(--link)}
 .scroll{display:flex;gap:16px;overflow-x:auto;padding:8px 0;font-size:14px;white-space:nowrap}
 .blank{background:light-dark(#fff3c4,#4a4020);padding:0 4px;border-radius:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.brand{display:block;margin:0 0 28px;padding:14px 18px;background:#627340;border-radius:12px;text-align:center;text-decoration:none;font:600 20px/1 "Source Serif 4",Georgia,serif;letter-spacing:.28em;color:#a8d0f0;border-bottom:3px solid #3e271d}
 </style>
 </head>
 <body>
 <main>
+<a class="brand" href="./">AUTHENTIC</a>
 <h1>Authentic Privacy Policy</h1>
 <p class="meta">Effective December 8, 2026</p>
 
@@ -66,7 +68,7 @@ a{color:var(--link)}
 <ul>
 <li><strong>Supabase</strong> hosts the database, sign-in and server functions. Your data is stored there with row-level security, so only your account can read it.</li>
 <li><strong>Groq</strong> runs the main AI model. When you ask a question, your message and the relevant parts of your saved data are sent to Groq's API to write the answer. Groq does not use API data to train models.</li>
-<li><strong>Google (Gemini API)</strong> answers questions that need a live web search and reads photos or PDFs you attach. For these, your message, your attachment and your saved profile are sent to Google, but not your synced texts, calendar or contacts. Google may use content sent to its free API service to improve its products.</li>
+<li><strong>Google (Gemini API)</strong> answers questions that need a live web search and reads photos or PDFs you attach. For these, only your single latest message and your attachment are sent to Google, never your earlier chat, saved profile, memories, synced texts, calendar or contacts. Google may keep content sent to its free API service, have people review it, and use it to improve its products.</li>
 <li><strong>Anthropic</strong> may provide the AI model for some paid plans. Anthropic does not use API data to train its models by default.</li>
 <li><strong>Web search:</strong> to check facts, the AI may search the web. Search queries are made by the AI service and are written about your question, not linked to your identity.</li>
 </ul>

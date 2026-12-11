@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 // The native tab bar's own safe area (knows the tab bar's real height on iOS 26).
 import { SafeAreaView as TabSafeArea } from 'react-native-screens/experimental';
 import { WEB_TAB_INSET } from '@/lib/layout';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { saveToFiles } from '@/lib/attach';
 import { listConversations, loadMessages } from '@/lib/chats';
@@ -25,12 +25,15 @@ import { Aura } from '@/components/Aura';
 import { DEPTHS, depthLevel } from '@/components/DepthDial';
 import { needsSetup } from '@/lib/setupGate';
 import { MoodWave } from '@/components/Feel';
-import { FEEL, feelPrefs, moodTint, readMood, smoothMood, touchFor, type MoodRead, type VoiceStyle } from '@/lib/feel';
+import { FEEL, feelPrefs, moodTint, readMood, smoothMood, touchFor, useReduceMotion, type MoodRead, type VoiceStyle } from '@/lib/feel';
+import { RING_MS, RING_ORDER, ringLooks, ringState } from '@/lib/moodRing';
 import { loadWeek, logMood, type MoodDay } from '@/lib/moodData';
 import { STAGE, codeBlocks, detectStage, stageFromAnswer, useStageMachine, type StageKind } from '@/lib/stage';
 import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
+import { isOwner } from '@/lib/plan';
+import { imageAnswer, imageRequest } from '@/lib/imageGen';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
@@ -58,6 +61,8 @@ export default function Chat() {
   const list = useRef<FlatList<Message>>(null);
   // Follow the conversation to the newest message unless they've scrolled up to read.
   const stick = useRef(true);
+  const ownerRef = useRef(false);
+  useEffect(() => { isOwner().then((o) => { ownerRef.current = o; }); }, []);
   const [atBottom, setAtBottom] = useState(true);
   const toEnd = (animated = false) => { stick.current = true; setAtBottom(true); list.current?.scrollToEnd({ animated }); };
   const firstName = useFirstName();
@@ -85,6 +90,21 @@ export default function Chat() {
     Animated.timing(chrome, { toValue: focus ? 0.1 : 1, duration: 700, useNativeDriver: true }).start();
   }, [focus, chrome]);
   const onHome = messages.length === 0;
+
+  // Mood-ring header: the top bar fades (300 ms) between calm / focused / excited tints.
+  const reduceMotion = useReduceMotion();
+  const [ringOn, setRingOn] = useState(() => feelPrefs.moodRing());
+  useFocusEffect(useCallback(() => { setRingOn(feelPrefs.moodRing()); }, []));
+  const looks = ringLooks(theme);
+  const ringIdx = RING_ORDER.indexOf(ringState(mood?.mood));
+  const [ring] = useState(() => new Animated.Value(ringIdx));
+  useEffect(() => {
+    Animated.timing(ring, { toValue: ringIdx, duration: reduceMotion ? 0 : RING_MS, useNativeDriver: false }).start();
+  }, [ringIdx, ring, reduceMotion]);
+  const ringAt = (k: 'bg' | 'text' | 'muted') => ring.interpolate({ inputRange: [0, 1, 2], outputRange: RING_ORDER.map((s) => looks[s][k]) });
+  const ringBg = ringOn ? ringAt('bg') : undefined;
+  const barText = ringOn ? looks[RING_ORDER[ringIdx]].text : theme.text;
+  const barMuted = ringOn ? looks[RING_ORDER[ringIdx]].muted : theme.muted;
 
   // Contextual screen: the tool an ask calls for (code studio, calendar, checklist, canvas) takes
   // part or all of the screen. State machine lives in lib/stage.ts.
@@ -172,7 +192,7 @@ export default function Chat() {
   // Returns the answer text (voice mode reads it out loud), or null if it failed.
   const send = async (text: string, files: Attachment[] = [], voice = false, quote: ReplyQuote | null = null): Promise<string | null> => {
     // "/addbuild …" (or "addbuild: …") goes straight onto Authentic's build list, no AI needed.
-    const build = !files.length ? addbuildCommand(text) : null;
+    const build = !files.length && ownerRef.current ? addbuildCommand(text) : null;
     if (build !== null) {
       const ack = newId('a');
       stick.current = true;
@@ -181,12 +201,23 @@ export default function Chat() {
       try {
         if (!build) throw new Error('Type what you want built after addbuild, like: /addbuild make the send button bigger');
         await addBuild(build);
-        answer = `Added to your build list: **${build}**\n\nThe builder picks up new requests from the list and sends a preview when it's ready.`;
+        answer = `Added to your build list: **${build}**\n\nClaude builds from this list, in order. Check Menu → Build list to see its real status.`;
       } catch (e) {
         answer = e instanceof Error ? e.message : "Couldn't add that to the build list.";
       }
       setMessages((prev) => prev.map((m) => (m.id === ack ? { id: ack, role: 'assistant', content: answer } : m)));
       return answer;
+    }
+    // "Make an image of…" returns a real picture from the free generator. Only the prompt leaves the device.
+    const picture = !quote ? imageRequest(text) : null;
+    if (picture !== null) {
+      const aid2 = newId('a');
+      stick.current = true;
+      setMessages((prev) => [...prev,
+        { id: newId('u'), role: 'user', content: text, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
+        { id: aid2, role: 'assistant', content: picture ? imageAnswer(picture, files.some((f) => f.type.startsWith('image/'))) : 'Tell me what to draw, like: /image a calm studio at sunrise' },
+      ]);
+      return null;
     }
     const content = quote ? withQuote(quote, text) : text;
     const history: ChatTurn[] = messagesRef.current
@@ -301,12 +332,13 @@ export default function Chat() {
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
       <View onTouchStart={Platform.OS === 'web' ? undefined : () => Keyboard.dismiss()}
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
+        {ringBg ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: ringBg, opacity: chrome }} /> : null}
         <Animated.View style={{ flexDirection: 'row', gap: 8, opacity: chrome }}>
           <IconButton glyph="✎" label="New chat" onPress={newChat} />
         </Animated.View>
         <Animated.View style={{ alignItems: 'center', opacity: chrome }}>
-          <Wordmark size={26} center />
-          <Text style={{ color: theme.muted, fontSize: 11, marginTop: 4, letterSpacing: 0.3 }}>{TAGLINE}</Text>
+          <Wordmark size={26} center color={ringOn ? barText : undefined} line={ringOn ? barText : undefined} />
+          <Text style={{ color: barMuted, fontSize: 11, marginTop: 4, letterSpacing: 0.3 }}>{TAGLINE}</Text>
         </Animated.View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {FEEL ? (

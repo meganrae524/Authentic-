@@ -99,9 +99,9 @@ async function anthropic(system: string, user: string, image?: string): Promise<
 }
 
 async function think(system: string, user: string, image?: string): Promise<{ text: string; cost: number }> {
-  // Photos: Gemini reads screenshots best; Qwen vision is the free backup.
+  // Photos of someone else's messages are private too: Groq vision only, never Google's free Gemini tier
+  // (it may keep and human-review what it's sent).
   if (image) {
-    if (KEYS.gemini) for (const m of GEMINI_MODELS) { const t = await gemini(m, system, user, image).catch(() => null); if (t) return { text: t, cost: 0 }; }
     if (KEYS.groq) { const t = await groq(GROQ_VISION, system, user, image).catch(() => null); if (t) return { text: t, cost: 0 }; }
   } else {
     // Texts and emails can hold private messages: Groq only (doesn't train on them), Gemini never.

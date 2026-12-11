@@ -4,7 +4,8 @@
 //   Groq   (free tier, no card) – main engine. Fast. Groq doesn't train on what's sent.
 //   Gemini (free tier, no card) – photos, PDFs and questions that need live web facts (Google Search).
 //                                  Google's free tier may use content to improve its products, so it
-//                                  gets the version of the prompt WITHOUT their texts/calendar/contacts.
+//                                  gets the bare prompt (no profile, memories, texts, calendar or contacts)
+//                                  and only the newest message, never the chat history.
 //
 // When one model hits its free daily limit, the next one answers. Free tiers return a
 // "rate limit" error when used up; they never charge.
@@ -289,7 +290,8 @@ export async function streamFree(
     name: `gemini:${m}`,
     run: async () => {
       if (web) opts.onStatus("Searching the web…");
-      const r = await gemini(geminiKey, m, SP() + deep + (web ? "" : NO_WEB), M(), web, opts.voice, emit, depth);
+      // Only the newest message (plus its photo/file) goes to Google's free tier, never the chat history.
+      const r = await gemini(geminiKey, m, SP() + deep + (web ? "" : NO_WEB), M().slice(-1), web, opts.voice, emit, depth);
       return { ...r, usedWeb: web && r.sources.length > 0 };
     },
   })) : [];
@@ -321,16 +323,16 @@ export async function streamFree(
     },
   }] : [];
 
-  // Server-side search (Brave/Tavily key if set, else keyless), results handed to the free Groq models.
+  // Server-side search (Google via Gemini grounding first, then Brave/Tavily if set, else keyless), results handed to the free Groq models.
   // Only the cleaned search query leaves; their context never goes to the search provider.
   let fetched: Awaited<ReturnType<typeof webSearch>> | null = null;
-  const searchedSteps: Step[] = groqKey && web ? GROQ_MODELS.slice(0, 2).map((m) => ({
+  const searchedSteps: Step[] = groqKey && web && !media ? GROQ_MODELS.slice(0, 2).map((m) => ({
     name: `groq+web:${m}`,
     run: async () => {
-      if (!fetched) { opts.onStatus("Searching the web…"); fetched = await webSearch(textOf(messages[messages.length - 1]?.content)); }
+      if (!fetched) { opts.onStatus("Searching the web…"); fetched = await webSearch(textOf(messages[messages.length - 1]?.content), { google: geminiKey }); }
       if (!fetched.hits.length) throw new RateLimited("no web results");
       const text = await groq(groqKey, m, S() + deep + resultsBlock(fetched.hits), M(), opts.voice, emit, depth);
-      return { text, sources: fetched.hits.map((h) => ({ title: h.title, url: h.url, cited: true })), usedWeb: true };
+      return { text, sources: fetched.hits.filter((h) => !h.summary).map((h) => ({ title: h.title, url: h.url, cited: true })), usedWeb: true };
     },
   })) : [];
 
@@ -339,7 +341,7 @@ export async function streamFree(
   const lastText = textOf(messages[messages.length - 1]?.content);
   const small = !media && !web && depth === "high" && lastText.length < 240;
   const groqOrdered = small ? [...groqSteps].sort((a, b) => Number(b.name.endsWith("gpt-oss-20b")) - Number(a.name.endsWith("gpt-oss-20b"))) : groqSteps;
-  const order = media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...geminiSteps, ...webSteps, ...searchedSteps, ...groqOrdered, ...extraSteps] : [...groqOrdered, ...extraSteps, ...geminiSteps];
+  const order = media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...groqOrdered, ...extraSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   let wait = Infinity;
   for (let pass = 0; pass < 2; pass++) {

@@ -10,3 +10,19 @@ export const OSINT_ENABLED = process.env.EXPO_PUBLIC_OSINT_IOS !== '0';
 // Work (Slack + Teams): on the web and Android now. Off in the iPhone app until the current App Store
 // review is through, so the build Apple is looking at doesn't change. Turn it on with EXPO_PUBLIC_WORK_IOS=1.
 export const WORK_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_WORK_IOS === '1';
+
+// Import (bring your chats and memories from ChatGPT, Claude, Gemini, Wispr): on the web and Android now.
+// Off in the iPhone app until App Store review is through. Turn it on with EXPO_PUBLIC_IMPORT_IOS=1.
+export const IMPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_IMPORT_IOS === '1';
+
+// First-time "Authentic sends your messages to AI providers" agreement (Apple guideline 5.1.2(i)). On the web
+// and Android now. Off in the iPhone app until the current App Store review is through, so the build Apple is
+// looking at doesn't change. Turn it on with EXPO_PUBLIC_AI_CONSENT_IOS=1.
+export const AI_CONSENT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_AI_CONSENT_IOS === '1';
+
+// Know yourself (free quick personality tests): web and Android now. Off in the iPhone app until App Store
+// review is through. Turn it on with EXPO_PUBLIC_KNOW_IOS=1.
+export const KNOW_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_KNOW_IOS === '1';
+// Export my data (Settings → Export, and "Export this chat"): on the web and Android now. Off in the iPhone app
+// until App Store review is through. Turn it on with EXPO_PUBLIC_EXPORT_IOS=1.
+export const EXPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_EXPORT_IOS === '1';

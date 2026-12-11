@@ -28,6 +28,9 @@ export const feelPrefs = {
   /** Read the mood of each message and adapt to it (on by default, one tap to turn off). */
   moodRead: () => FEEL && read<boolean>('authentic.feel.mood', true),
   setMoodRead: (on: boolean) => write('authentic.feel.mood', on),
+  /** Mood-ring header: the chat's top bar softly takes on the mood (on by default). */
+  moodRing: () => FEEL && read<boolean>('authentic.feel.ring', true),
+  setMoodRing: (on: boolean) => write('authentic.feel.ring', on),
   /** Soft haptics on replies (iPhone). */
   haptics: () => FEEL && read<boolean>('authentic.feel.haptics', true),
   setHaptics: (on: boolean) => write('authentic.feel.haptics', on),
