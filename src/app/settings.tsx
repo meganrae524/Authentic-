@@ -32,6 +32,7 @@ export default function Settings() {
   const [lock, setLock] = useState(prefs.faceIdLock());
   const [curse, setCurse] = useState(prefs.curse());
   const [moodOn, setMoodOn] = useState(feelPrefs.moodRead());
+  const [ringOn, setRingOn] = useState(feelPrefs.moodRing());
   const [hapticsOn, setHapticsOn] = useState(feelPrefs.haptics());
   const [cleared, setCleared] = useState<string | null>(null);
   const [icon, setIconState] = useState<IconId>(currentIcon());
@@ -212,6 +213,13 @@ export default function Settings() {
                   </Text>
                 </View>
                 <Switch value={moodOn} onValueChange={(v) => { setMoodOn(v); feelPrefs.setMoodRead(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.text, fontSize: 16 }}>Mood ring header</Text>
+                  <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>The top bar softly shifts color with your mood: pink when calm, olive when focused, golden when excited. Off keeps it plain.</Text>
+                </View>
+                <Switch value={ringOn} onValueChange={(v) => { setRingOn(v); feelPrefs.setMoodRing(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
               </View>
               {Platform.OS !== 'web' ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
