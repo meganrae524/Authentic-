@@ -32,6 +32,7 @@ import { STAGE, codeBlocks, detectStage, stageFromAnswer, useStageMachine, type 
 import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
+import { imageAnswer, imageRequest } from '@/lib/imageGen';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
@@ -203,6 +204,17 @@ export default function Chat() {
       }
       setMessages((prev) => prev.map((m) => (m.id === ack ? { id: ack, role: 'assistant', content: answer } : m)));
       return answer;
+    }
+    // "Make an image of…" returns a real picture from the free generator. Only the prompt leaves the device.
+    const picture = !quote ? imageRequest(text) : null;
+    if (picture !== null) {
+      const aid2 = newId('a');
+      stick.current = true;
+      setMessages((prev) => [...prev,
+        { id: newId('u'), role: 'user', content: text, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
+        { id: aid2, role: 'assistant', content: picture ? imageAnswer(picture, files.some((f) => f.type.startsWith('image/'))) : 'Tell me what to draw, like: /image a calm studio at sunrise' },
+      ]);
+      return null;
     }
     const content = quote ? withQuote(quote, text) : text;
     const history: ChatTurn[] = messagesRef.current
