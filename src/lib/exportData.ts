@@ -2,6 +2,7 @@
 // Export my data: chats, memories and the build list as readable Markdown plus one JSON file, bundled in a zip.
 // Everything is built on this device from your own rows. No AI, nothing goes to a third party.
 import { Platform, Share } from 'react-native';
+import { copyText } from './copy';
 import { DEMO, supabase } from './supabase';
 import { listMemories, type MemoryRow } from './memories';
 import { listBuilds, type BuildRow } from './buildList';
@@ -160,4 +161,13 @@ export async function runExport(opts: ExportOptions, title?: string): Promise<st
     bundle.build_list.length ? buildListMarkdown(bundle.build_list) : ''].filter(Boolean).join('\n\n---\n\n');
   await Share.share({ message: text || 'Nothing to export.', title: name });
   return 'Ready to save or share';
+}
+
+/** Copy the same export as one block of readable text, ready to paste anywhere. */
+export async function runCopy(opts: ExportOptions): Promise<string> {
+  const bundle = await gatherExport(opts);
+  const text = [...bundle.chats.map((c) => chatMarkdown(c)), bundle.memories.length ? memoriesMarkdown(bundle.memories) : '',
+    bundle.build_list.length ? buildListMarkdown(bundle.build_list) : ''].filter(Boolean).join('\n\n---\n\n');
+  if (!text) return 'Nothing to copy.';
+  return (await copyText(text)) ? 'Copied. Paste it anywhere.' : "Couldn't copy. Try Export instead.";
 }

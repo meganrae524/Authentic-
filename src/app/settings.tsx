@@ -15,7 +15,7 @@ import { FEEL, feelPrefs } from '@/lib/feel';
 import { clearMoodHistory } from '@/lib/moodData';
 import { confirm } from '@/components/Calm';
 import { EXPORT_ENABLED } from '@/lib/flags';
-import { runExport } from '@/lib/exportData';
+import { runCopy, runExport } from '@/lib/exportData';
 import { BRIDGE_GUIDE_URL, PRIVACY_URL, TERMS_URL } from '@/lib/site';
 
 const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
@@ -84,6 +84,13 @@ export default function Settings() {
     setExpBusy(true); setExpMsg('');
     try { setExpMsg(await runExport({ chats: expChats ? 'all' : 'none', memories: expMem, buildList: expBuild })); }
     catch (e) { setExpMsg(e instanceof Error ? e.message : "Couldn't export. Try again."); }
+    finally { setExpBusy(false); }
+  };
+
+  const doCopy = async () => {
+    setExpBusy(true); setExpMsg('');
+    try { setExpMsg(await runCopy({ chats: expChats ? 'all' : 'none', memories: expMem, buildList: expBuild })); }
+    catch (e) { setExpMsg(e instanceof Error ? e.message : "Couldn't copy. Try again."); }
     finally { setExpBusy(false); }
   };
 
@@ -271,6 +278,10 @@ export default function Settings() {
               <Pressable accessibilityRole="button" disabled={expBusy || !(expChats || expMem || expBuild)} onPress={doExport}
                 style={{ marginTop: 12, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.accent, opacity: expBusy || !(expChats || expMem || expBuild) ? 0.5 : 1 }}>
                 {expBusy ? <ActivityIndicator color={theme.onAccent} /> : <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '600' }}>Export</Text>}
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={expBusy || !(expChats || expMem || expBuild)} onPress={doCopy}
+                style={{ marginTop: 8, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.raised, opacity: expBusy || !(expChats || expMem || expBuild) ? 0.5 : 1 }}>
+                <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>Copy as text</Text>
               </Pressable>
               {expMsg ? <Text style={{ color: theme.muted, fontSize: 13, marginTop: 8 }}>{expMsg}</Text> : null}
             </Card>
