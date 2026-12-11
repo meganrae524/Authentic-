@@ -31,7 +31,7 @@ export const draftFor = (incoming: string, channel: 'email' | 'text', extra: { n
 export async function pickScreenshot(): Promise<string | null> {
   const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
   if (res.canceled || !res.assets?.[0]) return null;
-  const img = await ImageManipulator.manipulate(res.assets[0].uri).resize({ width: 1100, height: null }).renderAsync();
+  const img = await ImageManipulator.manipulate(res.assets[0].uri).resize({ width: 1100 }).renderAsync();
   const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.6, base64: true });
   return out.base64 ?? null;
 }

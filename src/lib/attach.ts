@@ -34,9 +34,18 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 async function imageToAttachment(uri: string, name: string): Promise<Attachment> {
-  const img = await ImageManipulator.manipulate(uri).resize({ width: 1600, height: null }).renderAsync();
-  const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
-  return { name: name.replace(/\.(heic|png|webp|gif)$/i, '.jpg'), type: 'image/jpeg', data: out.base64 ?? '', uri: out.uri };
+  try {
+    // Width only: passing height: null breaks the web resizer ("source height is zero").
+    const img = await ImageManipulator.manipulate(uri).resize({ width: 1600 }).renderAsync();
+    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+    if (!out.base64) throw new Error('empty');
+    return { name: name.replace(/\.(heic|png|webp|gif)$/i, '.jpg'), type: 'image/jpeg', data: out.base64, uri: out.uri };
+  } catch (e) {
+    // The browser couldn't redraw it (an odd format or size): send the original picture instead.
+    const m = /^data:([^;,]+)[^,]*,(.*)$/s.exec(uri);
+    if (m) return { name, type: m[1], data: m[2], uri };
+    throw e;
+  }
 }
 
 // Everything the AI can read: photos, PDFs, Word, Excel, PowerPoint, CSV and plain text.
