@@ -19,10 +19,7 @@ jobs:
           cd ipa && unzip -q Authentic.ipa && BIN=Payload/Authentic.app/Authentic
           lipo -info $BIN || true
           nm -n $BIN 2>/dev/null | wc -l
-          for end in 0x10004ec30 0x10004db40 0x10004d900 0x100016cdc; do
-            echo "=== disasm ending $end"
-            start=$(printf '0x%x' $((end - 0x120)))
-            xcrun llvm-objdump -d --no-show-raw-insn --start-address=$start --stop-address=$end $BIN 2>&1 | tail -70
-          done
-          echo "=== cstrings with likely keys"
-          strings -a $BIN | grep -iE "^(Expo|RCT|EX)[A-Za-z]+$" | head -60
+          echo "=== text literals near 0x64a5d0"
+          xxd -s 0x64a5d0 -l 0x1c0 $BIN
+          echo "=== raise callers: strings containing Exception/raise reason"
+          strings -a -t x $BIN | grep -iE "NSException|exception|invalid|not supported|required|must be|unsupported" | head -60
