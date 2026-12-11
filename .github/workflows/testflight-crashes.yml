@@ -1,39 +1,44 @@
-# Reads the crash reports testers send from TestFlight (tap "Share" on the crash popup) so they can be fixed.
-# Run it: Actions -> TestFlight crashes -> Run workflow. Uses the same App Store Connect key as iOS release.
 name: TestFlight crashes
 on:
   workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
 jobs:
   read:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 22
-      - name: Read crash reports
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          name: Authentic-ipa
+          run-id: 48887603302
+          github-token: ${{ github.token }}
+          path: ipa
+      - name: Symbolicate
         run: |
-          cat > read.mjs <<'JS'
-          import crypto from "node:crypto";
-          const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
-          const head = b64({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" });
-          const now = Math.floor(Date.now() / 1000);
-          const body = b64({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" });
-          const sig = crypto.sign("sha256", Buffer.from(`${head}.${body}`), { key: process.env.ASC_KEY_P8, dsaEncoding: "ieee-p1363" }).toString("base64url");
-          const jwt = `${head}.${body}.${sig}`;
-          const get = async (u) => { const r = await fetch(u.startsWith("http") ? u : `https://api.appstoreconnect.apple.com${u}`, { headers: { authorization: `Bearer ${jwt}` } }); const t = await r.text(); if (!r.ok) throw new Error(`${r.status} ${t.slice(0, 400)}`); return JSON.parse(t); };
-          const list = await get("/v1/apps/6844796842/betaFeedbackCrashSubmissions?limit=10&sort=-createdDate&include=build");
-          console.log(`crash reports: ${list.data.length}`);
-          for (const c of list.data) {
-            const a = c.attributes;
-            console.log(`\n=== ${a.createdDate} ${a.deviceModel} ${a.osVersion} ===\n${a.comment ?? ""}`);
-            try {
-              const log = await get(`/v1/betaFeedbackCrashSubmissions/${c.id}/crashLog`);
-              console.log((log.data.attributes.logText ?? "").slice(0, 6000));
-            } catch (e) { console.log("no log:", e.message); }
-          }
-          JS
-          node read.mjs
+          cd ipa && unzip -q Authentic.ipa && BIN=Payload/Authentic.app/Authentic
+          lipo -info $BIN || true
+          nm -n $BIN 2>/dev/null | wc -l
+          for off in 0x4ec28 0x4db38 0x4d8fc 0x16cd4; do
+            addr=$(printf '%x' $((0x100000000 + off)))
+            echo "== offset $off addr 0x$addr"
+            nm -n $BIN 2>/dev/null | awk -v t="$addr" 'BEGIN{t=strtonum("0x" t)} {a=strtonum("0x"$1); if(a<=t){l=$0}else{print l; exit}}' 2>/dev/null || true
+          done
+          echo "--- objc methods near"
+          otool -ov $BIN > objc.txt 2>/dev/null; wc -l objc.txt
+          python3 - <<'PY'
+          import re
+          lines=open('objc.txt',errors='ignore').read().split('\n')
+          items=[]
+          cls=None
+          for i,l in enumerate(lines):
+              m=re.match(r'\s+name 0x[0-9a-f]+ (\S+)',l)
+              imp=re.match(r'\s+imp 0x([0-9a-f]+)(?: (.*))?',l)
+              if m: last=m.group(1)
+              if imp and imp.group(1)!='0': items.append((int(imp.group(1),16),last))
+          items.sort()
+          for off in (0x4ec28,0x4db38,0x4d8fc,0x16cd4):
+              t=0x100000000+off
+              prev=[x for x in items if x[0]<=t][-1:]
+              print(hex(t),prev)
+          PY
