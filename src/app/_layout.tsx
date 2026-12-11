@@ -67,6 +67,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="import" />
               <Stack.Screen name="command" />
               <Stack.Screen name="buildlist" />
+              <Stack.Screen name="repocheck" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
           </SpaceProvider>
