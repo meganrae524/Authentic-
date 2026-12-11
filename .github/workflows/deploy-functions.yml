@@ -1,0 +1,30 @@
+# Deploys backend (Supabase edge) functions from this repo. Started by the builder after it merges a
+# change, or by hand: Actions -> Deploy functions -> Run workflow -> names like "ask work".
+# Needs the SUPABASE_ACCESS_TOKEN repo secret (already used by "Deploy ask function").
+name: Deploy functions
+on:
+  workflow_dispatch:
+    inputs:
+      names:
+        description: "Function names, separated by spaces"
+        required: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          NAMES: ${{ inputs.names }}
+        run: |
+          for n in $NAMES; do
+            case "$n" in
+              ask|agent|builder|leads|market|osint|reply|work) ;;
+              *) echo "skipping $n (not allowed from here)"; continue ;;
+            esac
+            supabase functions deploy "$n" --project-ref fnjxtrlnvdahcpeqvxcg --use-api --yes
+          done

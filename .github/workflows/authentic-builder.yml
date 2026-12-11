@@ -8,8 +8,10 @@
 #   4. The next run merges it and puts it live on the web (GitHub Pages) right away
 #      (and phones by instant update when EXPO_TOKEN is set).
 #
-# Only app screens and components (src/, assets/) can be changed here. Server code, build
-# settings and secrets are off limits to the builder.
+# The builder can change app screens (src/, assets/) and backend functions (supabase/functions/), except the
+# builder itself, payments and account deletion. Build settings, migrations and secrets are off limits.
+# Requests from the OWNER account are checked (TypeScript + lint, deno check) and, if they pass, merged and
+# deployed automatically. Every change is its own commit, so undoing one is a single revert.
 #
 # Repository secrets: BUILDER_KEY and GROQ_API_KEY (or GEMINI_API_KEY). EXPO_TOKEN is optional.
 name: Authentic builder
@@ -22,6 +24,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: authentic-builder
@@ -144,6 +147,11 @@ jobs:
           python-version: "3.12"
 
       - if: steps.next.outputs.id != ''
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - if: steps.next.outputs.id != ''
         name: Install
         working-directory: repo
         run: |
@@ -167,7 +175,8 @@ jobs:
             cat ../request.txt
             echo
             echo "Rules:"
-            echo "- Only edit files under src/ or assets/. Never touch supabase/, .github/, app.json, eas.json or package.json, and don't add packages."
+            echo "- Only edit files under src/, assets/ or supabase/functions/. Never touch supabase/migrations, supabase/functions/builder, supabase/functions/stripe-webhook, supabase/functions/delete-account, .github/, app.json, eas.json or package.json, and don't add packages or database tables."
+            echo "- Backend functions run on Deno (Supabase Edge Functions). Never log or return secrets, and never weaken auth or the checks that keep one person's data from another's."
             echo "- Follow the existing style: useTheme() colors (never hard-coded colors), SANS / display() type, calm layouts, no boxes around sections."
             echo "- Make the smallest change that fully does what was asked. Keep everything else working exactly as it is."
             echo "- Text the user sees is warm, short and plain English."
@@ -185,8 +194,14 @@ jobs:
           tail -40 ../aider.log
           git status --porcelain | grep -v '\.aider' > ../changed.txt || true
           if [ ! -s ../changed.txt ]; then echo "result=nothing" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if grep -vE '^.. (src|assets)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if npx tsc --noEmit > ../check.log 2>&1 && npx expo lint >> ../check.log 2>&1; then
+          if grep -vE '^.. (src|assets|supabase/functions)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if grep -E '^.. supabase/functions/(builder|stripe-webhook|delete-account)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Names of backend functions this change touched (deployed after the merge).
+          grep -oE 'supabase/functions/[a-z0-9-]+/' ../changed.txt | cut -d/ -f3 | sort -u | tr '\n' ' ' > ../fns.txt || true
+          echo "fns=$(cat ../fns.txt)" >> "$GITHUB_OUTPUT"
+          deno_ok=true
+          for f in $(cat ../fns.txt); do deno check "supabase/functions/$f/index.ts" >> ../check.log 2>&1 || deno_ok=false; done
+          if [ "$deno_ok" = true ] && npx tsc --noEmit >> ../check.log 2>&1 && npx expo lint >> ../check.log 2>&1; then
             echo "result=ok" >> "$GITHUB_OUTPUT"
           else
             echo "result=broken" >> "$GITHUB_OUTPUT"; tail -30 ../check.log
@@ -212,13 +227,32 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           git diff --stat HEAD~1 > ../stat.txt
 
-      - if: steps.code.outputs.result == 'ok' && env.HAS_EXPO == 'true'
+      # Owner requests that passed every check go live right away: merge, then put the web app and any
+      # changed backend functions live (merges made with the Actions token don't start those by themselves).
+      - if: steps.code.outputs.result == 'ok'
+        name: Merge and put it live
+        id: merge
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.url }}
+          FNS: ${{ steps.code.outputs.fns }}
+        run: |
+          if gh pr merge "$PR" --squash --delete-branch; then
+            echo "merged=yes" >> "$GITHUB_OUTPUT"
+            gh workflow run web-deploy.yml --ref main || true
+            if [ -n "$FNS" ]; then gh workflow run deploy-functions.yml --ref main -f names="$FNS" || true; fi
+          else
+            echo "merged=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.code.outputs.result == 'ok' && steps.merge.outputs.merged != 'yes' && env.HAS_EXPO == 'true'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - if: steps.code.outputs.result == 'ok' && env.HAS_EXPO == 'true'
+      - if: steps.code.outputs.result == 'ok' && steps.merge.outputs.merged != 'yes' && env.HAS_EXPO == 'true'
         name: Web preview
         id: preview
         working-directory: repo
@@ -238,11 +272,12 @@ jobs:
           RESULT: ${{ steps.code.outputs.result }}
           PR: ${{ steps.pr.outputs.url }}
           PREVIEW: ${{ steps.preview.outputs.url }}
+          MERGED: ${{ steps.merge.outputs.merged }}
         run: |
           BUILDER_KEY=$(printf %s "$BUILDER_KEY" | grep -oE '[0-9a-f]{64}' | head -1 || true); echo "builder key looks right: $([ ${#BUILDER_KEY} -eq 64 ] && echo yes || echo no)"  # pasted keys can carry extra text
           id="${{ steps.next.outputs.id }}"
           case "$RESULT" in
-            ok)      status=ready;  summary="Built and checked. Changed: $(tail -1 stat.txt 2>/dev/null). Say \"ship it\" to put it live." ;;
+            ok)      if [ "$MERGED" = yes ]; then status=shipped; summary="Built, checked and put live. Changed: $(tail -1 stat.txt 2>/dev/null). Web and any backend change deploy within a few minutes; phones get it on the next update."; else status=ready; summary="Built and checked, but it couldn't merge by itself. Changed: $(tail -1 stat.txt 2>/dev/null)."; fi ;;
             nothing) status=failed; summary="The builder couldn't work out what to change. Try asking again with a bit more detail (which screen, what it should do)." ;;
             outside) status=failed; summary="This one needs changes outside the app screens (server or build settings), so it's been passed to a human builder." ;;
             broken)  status=failed; summary="The builder's first try broke a check, so nothing was changed. It's been passed to a human builder." ;;
