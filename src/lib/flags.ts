@@ -10,3 +10,7 @@ export const OSINT_ENABLED = process.env.EXPO_PUBLIC_OSINT_IOS !== '0';
 // Work (Slack + Teams): on the web and Android now. Off in the iPhone app until the current App Store
 // review is through, so the build Apple is looking at doesn't change. Turn it on with EXPO_PUBLIC_WORK_IOS=1.
 export const WORK_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_WORK_IOS === '1';
+
+// Import (bring your chats and memories from ChatGPT, Claude, Gemini, Wispr): on the web and Android now.
+// Off in the iPhone app until App Store review is through. Turn it on with EXPO_PUBLIC_IMPORT_IOS=1.
+export const IMPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_IMPORT_IOS === '1';
