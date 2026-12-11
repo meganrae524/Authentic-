@@ -1,0 +1,21 @@
+# Keeps each deployed function's "verify JWT" setting the same when deploying from GitHub.
+[functions.ask]
+verify_jwt = true
+[functions.delete-account]
+verify_jwt = true
+[functions.agent]
+verify_jwt = false
+[functions.builder]
+verify_jwt = false
+[functions.leads]
+verify_jwt = false
+[functions.market]
+verify_jwt = false
+[functions.osint]
+verify_jwt = false
+[functions.reply]
+verify_jwt = false
+[functions.stripe-webhook]
+verify_jwt = false
+[functions.work]
+verify_jwt = false
