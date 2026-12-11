@@ -10,3 +10,7 @@ export const OSINT_ENABLED = process.env.EXPO_PUBLIC_OSINT_IOS !== '0';
 // Work (Slack + Teams): on the web and Android now. Off in the iPhone app until the current App Store
 // review is through, so the build Apple is looking at doesn't change. Turn it on with EXPO_PUBLIC_WORK_IOS=1.
 export const WORK_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_WORK_IOS === '1';
+
+// Workspaces (separate on-device logs): same rule as Work. Web and Android now, iPhone only when a build
+// sets EXPO_PUBLIC_WORKSPACES_IOS=1 (the TestFlight profile does).
+export const WORKSPACES_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_WORKSPACES_IOS === '1';

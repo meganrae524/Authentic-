@@ -62,6 +62,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="replies" />
               <Stack.Screen name="osint" />
               <Stack.Screen name="work" />
+              <Stack.Screen name="workspaces" />
               <Stack.Screen name="command" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
