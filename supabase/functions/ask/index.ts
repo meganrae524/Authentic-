@@ -17,6 +17,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
 import { cleanMood, memoriesUsed, toneFor } from "./feel.ts";
+import { cleanQuery, needsSearch, resultsBlock, toSources, webSearch, type SearchKeys } from "./search.ts";
 import { freeAvailable, freeComplete, loadFreeKeys, streamFree } from "./free.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@3";
 import { strFromU8, unzipSync } from "npm:fflate@0.8";
@@ -660,32 +661,48 @@ Deno.serve(async (req) => {
       let sent = "";
       // No emoji numbers (1️⃣ 2️⃣): they read like a template. Strip them as the words arrive.
       const out = (t: string) => { const c = t.replace(KEYCAP, ""); sent += c; if (c) onText(c); };
+      // Live web search (free, server-side). Only for questions about right now; only a cleaned-up
+      // query leaves the server (no names, numbers or private context).
+      let web = { block: "", sources: [] as { title: string; url: string; cited: boolean }[] };
+      if (!body.attachments?.length && needsSearch(q, { voice: !!body.voice })) {
+        const query = cleanQuery(q, await privateNames(supabase, name));
+        if (query) {
+          onStatus("Searching the web…");
+          const found = await webSearch(query, await searchKeys(admin));
+          if (found.results.length) {
+            web = { block: resultsBlock(found.results, nowText), sources: toSources(found.results) };
+            console.log("web search ok", found.provider, found.results.length);
+          } else console.error("web search found nothing");
+        }
+      }
+      const usedWebSearch = web.sources.length > 0;
+      const sys = system + web.block, sysPrivate = systemPrivate + web.block;
       if (useClaude) {
         try {
-          let r = await streamClaude(anthropicKey, system, convo, modelKey, effort, searches, out, onStatus);
+          let r = await streamClaude(anthropicKey, sys, convo, modelKey, effort, usedWebSearch ? 0 : searches, out, onStatus);
           let cost = r.cost;
           let used: string = modelKey;
           if (!r.text && !sent) {
             console.error("empty answer", modelKey, r.stop, r.kinds, "→ retrying");
             used = rules.models.includes("sonnet") ? "sonnet" : rules.fallback;
             onStatus("Thinking…");
-            r = await streamClaude(anthropicKey, systemPrivate, convo, used as ModelKey, "high", searches, out, onStatus);
+            r = await streamClaude(anthropicKey, sysPrivate, convo, used as ModelKey, "high", usedWebSearch ? 0 : searches, out, onStatus);
             cost += r.cost;
           }
-          if (r.text) return { text: r.text.replace(KEYCAP, ""), sources: r.sources, usedWeb: r.usedWeb, cost, model: used };
+          if (r.text) return { text: r.text.replace(KEYCAP, ""), sources: usedWebSearch ? web.sources : r.sources, usedWeb: usedWebSearch || r.usedWeb, cost, model: used };
         } catch (e) {
           // Claude out of credit / down: the free engine takes over (unless words were already shown).
           if (sent || !freeAvailable()) throw e;
           console.error("claude failed → free engine", e instanceof Error ? e.message.slice(0, 200) : e);
         }
-        if (sent) return { text: sent.trim(), sources: [], usedWeb: false, cost: 0, model: modelKey };
+        if (sent) return { text: sent.trim(), sources: web.sources, usedWeb: usedWebSearch, cost: 0, model: modelKey };
       }
       const slimConvo = [...fitHistory(rawHistory, 1200), convo[convo.length - 1]];
-      const f = await streamFree(system, systemPrivate, convo, {
-        voice: !!body.voice, depth: effort, onText: out, onStatus,
-        slim: { system: slimSys, systemPrivate: slimPrivate, messages: slimConvo },
+      const f = await streamFree(sys, sysPrivate, convo, {
+        voice: !!body.voice, depth: effort, onText: out, onStatus, haveWebResults: usedWebSearch,
+        slim: { system: slimSys + web.block, systemPrivate: slimPrivate + web.block, messages: slimConvo },
       });
-      return { text: f.text.replace(KEYCAP, ""), sources: f.sources, usedWeb: f.usedWeb, cost: 0, model: `free:${f.engine}` };
+      return { text: f.text.replace(KEYCAP, ""), sources: usedWebSearch ? web.sources : f.sources, usedWeb: usedWebSearch || f.usedWeb, cost: 0, model: `free:${f.engine}` };
     };
     const learn = () => {
       const job = learnFrom(anthropicKey, supabase, userId, body.message, [...profile, ...life]).catch((e) => console.error("learn", e));
@@ -779,6 +796,35 @@ Deno.serve(async (req) => {
     return json({ error: friendly(e) }, 200);
   }
 });
+
+// Names to keep out of any web search: theirs, and everyone in their contacts.
+// deno-lint-ignore no-explicit-any
+async function privateNames(supabase: any, who: { first: string; full: string }): Promise<string[]> {
+  const names = [who.first, who.full];
+  try {
+    const { data } = await supabase.from("synced_contacts").select("name").limit(800);
+    for (const c of data ?? []) {
+      const n = String(c?.name ?? "").trim();
+      if (n.length > 2) names.push(n, ...n.split(/\s+/).filter((w) => w.length > 2));
+    }
+  } catch { /* no contacts synced */ }
+  return names.filter((n) => n && n.length > 2 && n !== "the user");
+}
+
+// Free search keys (optional). Without any, the keyless providers are used.
+const SKEYS: { v?: SearchKeys; at?: number } = {};
+// deno-lint-ignore no-explicit-any
+async function searchKeys(admin: any): Promise<SearchKeys> {
+  if (SKEYS.v && Date.now() - (SKEYS.at ?? 0) < 5 * 60_000) return SKEYS.v;
+  const get = async (n: string) => {
+    const e = Deno.env.get(n);
+    if (e) return e;
+    try { const { data } = await admin.rpc("get_app_secret", { secret_name: n }); return typeof data === "string" && data ? data : undefined; } catch { return undefined; }
+  };
+  SKEYS.v = { brave: await get("BRAVE_API_KEY"), tavily: await get("TAVILY_API_KEY") };
+  SKEYS.at = Date.now();
+  return SKEYS.v;
+}
 
 // Their name: what they like to be called (first_name) and their real full name (full_name),
 // from their account, or from their profile in the earlier web version of Authentic.

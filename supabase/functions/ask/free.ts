@@ -219,7 +219,7 @@ export async function streamFree(
   systemPrivate: string,
   messages: AnyMsg[],
   opts: {
-    voice: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void;
+    voice: boolean; depth?: Depth; haveWebResults?: boolean; onText: (t: string) => void; onStatus: (s: string) => void;
     slim?: { system: string; systemPrivate: string; messages: AnyMsg[] };
   },
 ): Promise<FreeResult> {
@@ -232,10 +232,11 @@ export async function streamFree(
   const groqKey = KEYS.groq;
   const geminiKey = KEYS.gemini;
   const media = hasMedia(messages);
-  const web = !opts.voice && NEEDS_WEB.test(textOf(messages[messages.length - 1]?.content));
+  const web = !opts.haveWebResults && !opts.voice && NEEDS_WEB.test(textOf(messages[messages.length - 1]?.content));
 
   // Engines without live web access must not pretend they searched.
-  const NO_WEB = web
+  const NO_WEB = opts.haveWebResults ? ""
+    : web
     ? "\n\nFOR THIS ANSWER: you do NOT have live web access, and this question is about something current. Start by saying plainly, in one short line, that you can't check live news or prices right now. NEVER state recent events, scores, records, trades, firings, prices or headlines as fact, and never invent sources or links. You may give background you're sure of (clearly labeled as background, not current) and tell them exactly where to check."
     : "\n\nFOR THIS ANSWER: you do not have live web access. Don't claim you searched or make up links. For facts that change (prices, news, who holds a role), say what you know and that they should double-check it.";
   const NO_PDF = "\n\nIf they attached a scanned PDF (a picture of pages, no text inside), you can't read that one right now: say so in one line and ask for a photo of the page or the text pasted in.";
