@@ -11,6 +11,7 @@ import type { Attachment, Effort, ModelKey } from '@/lib/ask';
 import { fromWebFile, MAX_TOTAL_BASE64, pasteFromClipboard, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { ModelPicker } from './ModelPicker';
+import { AddBuildSheet } from './AddBuildSheet';
 import { DepthDial } from './DepthDial';
 import { Breathing, Ripple } from './Feel';
 import { FEEL, VOICE_STYLES, type VoiceStyle } from '@/lib/feel';
@@ -48,6 +49,7 @@ export function Composer(props: {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<Attachment[]>([]);
   const [menu, setMenu] = useState(false);
+  const [addingBuild, setAddingBuild] = useState(false);
   const [note, setNote] = useState('');
   const [dragging, setDragging] = useState(false);
   const [adding, setAdding] = useState(0); // files being read after a drop or paste (web)
@@ -413,9 +415,20 @@ export function Composer(props: {
                 </Pressable>
               ))}
             </View>
+            <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setMenu(false); setTimeout(() => setAddingBuild(true), Platform.OS === 'ios' ? 700 : 250); }}
+              accessibilityRole="button" accessibilityLabel="Add to build list"
+              style={({ pressed }) => ({ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: theme.border, backgroundColor: pressed ? theme.raised : theme.surface })}>
+              <Text style={{ color: theme.soft, fontSize: 20, width: 22, textAlign: 'center' }}>✚</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: theme.text, fontSize: 16, fontWeight: '500' }}>Add to build list</Text>
+                <Text style={{ color: theme.muted, fontSize: 13, marginTop: 1 }}>Ask for a change to Authentic</Text>
+              </View>
+              <ChevronIcon color={theme.muted} />
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
+      <AddBuildSheet visible={addingBuild} onClose={() => setAddingBuild(false)} />
     </View>
     </Breathing>
     </Animated.View>
