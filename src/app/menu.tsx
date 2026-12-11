@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
-// Menu (☰ on Chat): new chat, search, every saved conversation, and links to You, Replies and Settings.
+// Menu (☰ on Chat): new chat, search, every saved conversation filtered by Space, and links to You, Replies and Settings.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { deleteConversation, listConversations, renameConversation, when, type Conversation } from '@/lib/chats';
+import { deleteConversation, listConversations, renameConversation, setConversationSpace, when, type Conversation } from '@/lib/chats';
+import { SPACES, spaceName, type SpaceKey } from '@/lib/spaces';
+import { useSpace } from '@/lib/spaceContext';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
@@ -29,20 +31,46 @@ export default function Menu() {
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+  // Spaces are a lens: the list opens on the Space you're in, and picking one here moves the whole app there.
+  const { space, setSpace } = useSpace();
   const [adding, setAdding] = useState(false);
   const [owner, setOwner] = useState(false);
   useEffect(() => { isOwner().then(setOwner); }, []);
   const [notice, setNotice] = useState('');
 
-  const load = useCallback((s: string) => {
-    listConversations(s).then((c) => { setChats(c); setError(''); }).catch(() => setError("Couldn't load your chats. Pull down or reopen to try again."));
+  const load = useCallback((s: string, sp: SpaceKey) => {
+    listConversations(s, sp).then((c) => { setChats(c); setError(''); }).catch(() => setError("Couldn't load your chats. Pull down or reopen to try again."));
   }, []);
 
-  useFocusEffect(useCallback(() => { load(search); }, [load, search]));
+  useFocusEffect(useCallback(() => { load(search, space); }, [load, search, space]));
   useEffect(() => {
-    const t = setTimeout(() => load(search), 250);
+    const t = setTimeout(() => load(search, space), 250);
     return () => clearTimeout(t);
-  }, [search, load]);
+  }, [search, space, load]);
+
+  const pickSpace = (k: SpaceKey) => {
+    if (k === space) return;
+    Haptics.selectionAsync().catch(() => {});
+    setChats(null);
+    setSpace(k);
+  };
+
+  const moveTo = async (c: Conversation, k: SpaceKey) => {
+    try {
+      await setConversationSpace(c.id, k);
+      const next = k === 'all' ? null : k;
+      // Moved out of the Space being shown: it leaves this list.
+      setChats((all) => (all ?? []).flatMap((x) => (x.id !== c.id ? [x] : space !== 'all' && next !== space ? [] : [{ ...x, space: next }])));
+    } catch { setError("Couldn't move that chat."); }
+  };
+
+  const chooseSpace = (c: Conversation) => {
+    Alert.alert('Move to a Space', c.title, [
+      ...SPACES.filter((s) => s.key !== 'all' && s.key !== c.space).map((s) => ({ text: `${s.icon}  ${s.name}`, onPress: () => moveTo(c, s.key) })),
+      ...(c.space ? [{ text: 'No Space', onPress: () => moveTo(c, 'all') }] : []),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
 
   const open = (id: string) => {
     Haptics.selectionAsync().catch(() => {});
@@ -73,9 +101,25 @@ export default function Menu() {
   };
 
   const actions = (c: Conversation) => {
-    if (Platform.OS === 'web') { remove(c); return; }
-    Alert.alert(c.title, undefined, [
+    if (Platform.OS === 'web') {
+      // Web has no action sheet, so offer the same choices as a numbered prompt.
+      const picks: [string, () => void][] = [
+        ['Rename', () => setRenaming({ id: c.id, title: c.title })],
+        ['Move to a Space', () => {
+          const sp = SPACES.filter((x) => x.key !== 'all');
+          const n = Number(globalThis.prompt?.(`Move "${c.title}" to which Space?\n\n${sp.map((x, i) => `${i + 1}. ${x.name}`).join('\n')}\n0. No Space`));
+          if (n === 0) moveTo(c, 'all'); else if (n >= 1 && n <= sp.length) moveTo(c, sp[n - 1].key);
+        }],
+        ...(EXPORT_ENABLED ? ([['Copy as text', () => copyChat(c)], ['Export', () => exportChat(c)]] as [string, () => void][]) : []),
+        ['Delete', () => remove(c)],
+      ];
+      const n = Number(globalThis.prompt?.(`${c.title}\n\n${picks.map(([l], i) => `${i + 1}. ${l}`).join('\n')}\n\nType a number`));
+      if (n >= 1 && n <= picks.length) picks[n - 1][1]();
+      return;
+    }
+    Alert.alert(c.title, c.space ? `In ${spaceName(c.space)}` : undefined, [
       { text: 'Rename', onPress: () => setRenaming({ id: c.id, title: c.title }) },
+      { text: 'Move to a Space', onPress: () => chooseSpace(c) },
       ...(EXPORT_ENABLED ? [{ text: 'Copy as text', onPress: () => copyChat(c) }, { text: 'Export', onPress: () => exportChat(c) }] : []),
       { text: 'Delete', style: 'destructive' as const, onPress: () => remove(c) },
       { text: 'Cancel', style: 'cancel' },
@@ -114,6 +158,20 @@ export default function Menu() {
         {owner ? <Row theme={theme} icon="☰" label="Build list" onPress={() => { router.back(); router.push('/buildlist'); }} /> : null}
         {owner ? <Row theme={theme} icon="⎇" label="Repo visibility checker" onPress={() => { router.back(); router.push('/repocheck'); }} /> : null}
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 4, paddingTop: 10 }}
+          accessibilityRole="tablist" accessibilityLabel="Filter chats by Space">
+          {SPACES.map((s) => {
+            const on = s.key === space;
+            return (
+              <Pressable key={s.key} onPress={() => pickSpace(s.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityHint={s.blurb}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
+                  backgroundColor: on ? theme.accent : theme.surface, borderWidth: 1, borderColor: on ? theme.accent : theme.border }}>
+                <Text style={{ color: on ? theme.onAccent : theme.soft, fontSize: 13 }}>{s.icon}</Text>
+                <Text style={{ color: on ? theme.onAccent : theme.text, fontSize: 14, fontWeight: on ? '600' : '400' }}>{s.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
         <TextInput value={search} onChangeText={setSearch} placeholder="Search chats" placeholderTextColor={theme.muted}
           style={{ marginTop: 8, marginHorizontal: 4, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10 }} />
         {error ? <Text style={{ color: '#F0A3A3', fontSize: 14, marginTop: 8, marginHorizontal: 6 }}>{error}</Text> : null}
@@ -140,12 +198,19 @@ export default function Menu() {
           contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 40, maxWidth: 760, width: '100%', alignSelf: 'center' }}
           ListEmptyComponent={
             <Text style={{ color: theme.muted, fontSize: 15, textAlign: 'center', marginTop: 30, paddingHorizontal: 30 }}>
-              {search ? 'No chats match that.' : 'Your chats will show up here. Every conversation is saved automatically.'}
+              {search ? 'No chats match that.'
+                : space !== 'all' ? `No chats in ${spaceName(space)} yet. New chats you start here land in this Space, or long-press any chat to move it in.`
+                : 'Your chats will show up here. Every conversation is saved automatically.'}
             </Text>
           }
           renderItem={({ item }) => (
             <Pressable onPress={() => open(item.id)} onLongPress={() => actions(item)} accessibilityRole="button" accessibilityHint="Long-press to rename or delete"
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 14, backgroundColor: pressed ? theme.raised : 'transparent' })}>
+              {space === 'all' && item.space ? (
+                <Text accessibilityLabel={spaceName(item.space)} style={{ color: theme.accent, fontSize: 13, width: 16, textAlign: 'center' }}>
+                  {SPACES.find((s) => s.key === item.space)?.icon}
+                </Text>
+              ) : null}
               <Text numberOfLines={1} style={{ flex: 1, color: theme.text, fontSize: 16 }}>{item.title}</Text>
               <Text style={{ color: theme.muted, fontSize: 12 }}>{when(item.updated_at)}</Text>
               {EXPORT_ENABLED ? (
