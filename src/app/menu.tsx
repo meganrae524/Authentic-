@@ -9,7 +9,7 @@ import { deleteConversation, listConversations, renameConversation, when, type C
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
-import { runExport } from '@/lib/exportData';
+import { runCopy, runExport } from '@/lib/exportData';
 import { EXPORT_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 import { AddBuildSheet } from '@/components/AddBuildSheet';
 
@@ -67,11 +67,16 @@ export default function Menu() {
     Alert.alert('Export this chat?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Export', onPress: go }]);
   };
 
+  const copyChat = async (c: Conversation) => {
+    try { setNotice(await runCopy({ chats: c.id, memories: false, buildList: false })); setError(''); }
+    catch (e) { setError(e instanceof Error ? e.message : "Couldn't copy that chat."); }
+  };
+
   const actions = (c: Conversation) => {
     if (Platform.OS === 'web') { remove(c); return; }
     Alert.alert(c.title, undefined, [
       { text: 'Rename', onPress: () => setRenaming({ id: c.id, title: c.title }) },
-      ...(EXPORT_ENABLED ? [{ text: 'Export', onPress: () => exportChat(c) }] : []),
+      ...(EXPORT_ENABLED ? [{ text: 'Copy as text', onPress: () => copyChat(c) }, { text: 'Export', onPress: () => exportChat(c) }] : []),
       { text: 'Delete', style: 'destructive' as const, onPress: () => remove(c) },
       { text: 'Cancel', style: 'cancel' },
     ]);
