@@ -19,19 +19,10 @@ jobs:
           cd ipa && unzip -q Authentic.ipa && BIN=Payload/Authentic.app/Authentic
           lipo -info $BIN || true
           nm -n $BIN 2>/dev/null | wc -l
-          nm -n $BIN > nm.txt 2>/dev/null; head -3 nm.txt
-          python3 - <<'PY'
-          import bisect
-          syms=[]
-          for l in open('nm.txt',errors='ignore'):
-              p=l.split(None,2)
-              if len(p)==3:
-                  try: syms.append((int(p[0],16),p[2].strip()))
-                  except: pass
-          addrs=[a for a,_ in syms]
-          print(len(syms),'symbols; first',hex(addrs[0]) if addrs else None)
-          for off in (0x4ec28,0x4db38,0x4d8fc,0x16cd4):
-              t=0x100000000+off
-              i=bisect.bisect_right(addrs,t)-1
-              print(hex(t),syms[i] if i>=0 else None, 'next', syms[i+1] if i+1<len(syms) else None)
-          PY
+          for end in 0x10004ec30 0x10004db40 0x10004d900 0x100016cdc; do
+            echo "=== disasm ending $end"
+            start=$(printf '0x%x' $((end - 0x120)))
+            xcrun llvm-objdump -d --no-show-raw-insn --start-address=$start --stop-address=$end $BIN 2>&1 | tail -70
+          done
+          echo "=== cstrings with likely keys"
+          strings -a $BIN | grep -iE "^(Expo|RCT|EX)[A-Za-z]+$" | head -60
