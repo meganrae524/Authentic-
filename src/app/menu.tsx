@@ -8,8 +8,9 @@ import * as Haptics from 'expo-haptics';
 import { deleteConversation, listConversations, renameConversation, when, type Conversation } from '@/lib/chats';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
+import { isOwner } from '@/lib/plan';
 import { runExport } from '@/lib/exportData';
-import { EXPORT_ENABLED, IMPORT_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { EXPORT_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 import { AddBuildSheet } from '@/components/AddBuildSheet';
 
 function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
@@ -29,6 +30,8 @@ export default function Menu() {
   const [error, setError] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [owner, setOwner] = useState(false);
+  useEffect(() => { isOwner().then(setOwner); }, []);
   const [notice, setNotice] = useState('');
 
   const load = useCallback((s: string) => {
@@ -100,9 +103,10 @@ export default function Menu() {
         {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
-        <Row theme={theme} icon="✚" label="Add to build list" onPress={() => setAdding(true)} />
-        <Row theme={theme} icon="☰" label="Build list" onPress={() => { router.back(); router.push('/buildlist'); }} />
-        <Row theme={theme} icon="⎇" label="Repo visibility checker" onPress={() => { router.back(); router.push('/repocheck'); }} />
+        {KNOW_ENABLED ? <Row theme={theme} icon="✦" label="Know yourself: quick tests" onPress={() => { router.back(); router.push('/know'); }} /> : null}
+        {owner ? <Row theme={theme} icon="✚" label="Add to build list" onPress={() => setAdding(true)} /> : null}
+        {owner ? <Row theme={theme} icon="☰" label="Build list" onPress={() => { router.back(); router.push('/buildlist'); }} /> : null}
+        {owner ? <Row theme={theme} icon="⎇" label="Repo visibility checker" onPress={() => { router.back(); router.push('/repocheck'); }} /> : null}
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
         <TextInput value={search} onChangeText={setSearch} placeholder="Search chats" placeholderTextColor={theme.muted}
           style={{ marginTop: 8, marginHorizontal: 4, color: theme.text, fontSize: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10 }} />
