@@ -40,7 +40,7 @@ export default function Know() {
       <ScrollView contentContainerStyle={{ padding: 18, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         {!test ? (
           <>
-            <Text style={{ color: theme.muted, fontSize: 14 }}>Free and private. Each result is saved to your profile so Authentic answers the way you need to hear it. These are short, for-fun forms, not clinical tests.</Text>
+            <Text style={{ color: theme.muted, fontSize: 14 }}>Free and private. Each result is saved to your profile so Authentic answers the way you need to hear it. These are short, for-fun forms, not clinical tests. Takes about a minute.</Text>
             {TESTS.map((t) => (
               <Pressable key={t.id} onPress={() => setTest(t)} accessibilityRole="button" style={card}>
                 <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>{t.title}</Text>
