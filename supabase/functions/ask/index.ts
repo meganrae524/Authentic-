@@ -53,7 +53,8 @@ const TIERS: Record<Tier, Rules> = {
   go:    { models: ["haiku", "sonnet"],         fallback: "sonnet", efforts: ["high", "xhigh"],        monthlyUsd: env("AUTHENTIC_GO_USD", "3.50"),   searches: 5 },
   plus:  { models: ["haiku", "sonnet", "opus"], fallback: "opus",   efforts: ["high", "xhigh"],        monthlyUsd: env("AUTHENTIC_PLUS_USD", "10"),   searches: 8 },
   max:   { models: ALL,                         fallback: "opus",   efforts: ["high", "xhigh", "max"], monthlyUsd: env("AUTHENTIC_MAX_USD", "55"),    searches: 8 },
-  owner: { models: ALL,                         fallback: "opus",   efforts: ["high", "xhigh", "max"], monthlyUsd: Infinity,                      searches: 8 },
+  // Owner: Claude up to a monthly cap (AUTHENTIC_OWNER_USD, default $20), then the free engine takes over.
+  owner: { models: ALL,                         fallback: "opus",   efforts: ["high", "xhigh", "max"], monthlyUsd: env("AUTHENTIC_OWNER_USD", "20"), searches: 8 },
 };
 // API prices per million tokens (input, output). Web search: $10 per 1,000 searches.
 const PRICES: Record<ModelKey, { in: number; out: number }> = {
@@ -603,10 +604,13 @@ Deno.serve(async (req) => {
 
     // Which brain answers. Default: the FREE engine (no AI credits, nothing to pay).
     // Claude (paid credits) only when it's switched on AND this person pays for a plan.
-    const paidPlan = plan.tier === "go" || plan.tier === "plus" || plan.tier === "max";
+    // The Owner account counts as paying; once it reaches its monthly cap it quietly
+    // drops to the free engine instead of hitting a limit message.
+    const ownerOverCap = plan.tier === "owner" && plan.spent >= rules.monthlyUsd;
+    const paidPlan = plan.tier === "go" || plan.tier === "plus" || plan.tier === "max" || (plan.tier === "owner" && !ownerOverCap);
     const useClaude = !!apiKey && (!freeAvailable() || (Deno.env.get("AUTHENTIC_USE_CLAUDE") === "1" && paidPlan));
 
-    if (useClaude && plan.spent >= rules.monthlyUsd) {
+    if (useClaude && plan.tier !== "owner" && plan.spent >= rules.monthlyUsd) {
       // 200 + error so the app shows this message as-is.
       return json({ error: "You've used this month's answers on your plan. Upgrade in Settings, or it resets on the 1st.", limit: true, tier: plan.tier });
     }
