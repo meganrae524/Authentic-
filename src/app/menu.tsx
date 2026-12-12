@@ -130,10 +130,11 @@ export default function Menu() {
 
       <View style={{ paddingHorizontal: 10, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         <Row theme={theme} icon="✎" label="New chat" onPress={() => router.dismissTo({ pathname: '/', params: { fresh: String(Date.now()) } })} />
+        <Row theme={theme} icon="▦" label="Everything: all features" onPress={() => { router.back(); router.push('/hub'); }} />
         <Row theme={theme} icon="◎" label="You: memories & files" onPress={() => { router.back(); router.navigate('/you'); }} />
         <Row theme={theme} icon="⌘" label="Command center" onPress={() => { router.back(); router.push('/command'); }} />
         <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
-        <Row theme={theme} icon="#" label="Workspace: your team" onPress={() => { router.back(); router.push('/workspace'); }} />
+        <Row theme={theme} icon="#" label="Workspace: team & Slack/Teams" onPress={() => { router.back(); router.push('/workspace'); }} />
         {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
