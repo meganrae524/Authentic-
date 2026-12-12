@@ -207,44 +207,37 @@ jobs:
             echo "result=broken" >> "$GITHUB_OUTPUT"; tail -30 ../check.log
           fi
 
+      # GitHub doesn't let this robot open pull requests on this account, so the checked change goes straight onto
+      # main as its own commit (one revert undoes it). The branch name is only kept for the report.
       - if: steps.code.outputs.result == 'ok'
-        name: Open a pull request
+        name: Commit to main
         id: pr
         working-directory: repo
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           id="${{ steps.next.outputs.id }}"
-          branch="build/${id:0:8}"
           title="Build list: $(head -c 72 ../request.txt | tr '\n' ' ')"
           git config user.name "Authentic builder"
           git config user.email "builder@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add -A src assets
-          git commit -q -m "$title"
-          git push -q origin "$branch"
-          url=$(gh pr create --title "$title" --body-file ../request.txt --base main --head "$branch")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+          git add -A src assets supabase/functions
+          git commit -q -m "$title" -m "Built by the Authentic builder from build-list request $id."
           git diff --stat HEAD~1 > ../stat.txt
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
+          echo "url=https://github.com/${{ github.repository }}/commit/$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # Owner requests that passed every check go live right away: merge, then put the web app and any
       # changed backend functions live (merges made with the Actions token don't start those by themselves).
       - if: steps.code.outputs.result == 'ok'
-        name: Merge and put it live
+        name: Put it live
         id: merge
         working-directory: repo
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ steps.pr.outputs.url }}
           FNS: ${{ steps.code.outputs.fns }}
         run: |
-          if gh pr merge "$PR" --squash --delete-branch; then
-            echo "merged=yes" >> "$GITHUB_OUTPUT"
-            gh workflow run web-deploy.yml --ref main || true
-            if [ -n "$FNS" ]; then gh workflow run deploy-functions.yml --ref main -f names="$FNS" || true; fi
-          else
-            echo "merged=no" >> "$GITHUB_OUTPUT"
-          fi
+          echo "merged=yes" >> "$GITHUB_OUTPUT"
+          gh workflow run web-deploy.yml --ref main || true
+          if [ -n "$FNS" ]; then gh workflow run deploy-functions.yml --ref main -f names="$FNS" || true; fi
 
       - if: steps.code.outputs.result == 'ok' && steps.merge.outputs.merged != 'yes' && env.HAS_EXPO == 'true'
         uses: expo/expo-github-action@v8

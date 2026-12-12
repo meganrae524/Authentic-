@@ -3,6 +3,7 @@
 export const SPACES = [
   { key: 'all', name: 'Everything', icon: '✦', blurb: 'All of you at once' },
   { key: 'mind', name: 'Mind', icon: '◐', blurb: 'Feelings, stress, headspace' },
+  { key: 'reflect', name: 'Reflect', icon: '❍', blurb: 'Talk it through, at your pace' },
   { key: 'relationships', name: 'Relationships', icon: '♡', blurb: 'People you love, hard talks' },
   { key: 'work', name: 'Work', icon: '◈', blurb: 'Career, projects, big decisions' },
   { key: 'health', name: 'Health', icon: '✚', blurb: 'Body, sleep, energy' },
