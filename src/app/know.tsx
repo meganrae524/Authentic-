@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Know yourself: free quick tests that run on the phone (no AI). Results become memories in the You tab.
+// Look: quiet and editorial (serif type, hairlines, lots of air), no boxes.
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme';
-import { display } from '@/lib/type';
 import { addMemory } from '@/lib/memories';
 import { score, TESTS, type Test } from '@/lib/knowTests';
+
+const serif = Platform.select({ ios: 'Georgia', default: 'serif' });
+const label = { fontSize: 11, letterSpacing: 2, textTransform: 'uppercase' as const };
 
 export default function Know() {
   const { theme } = useTheme();
@@ -27,47 +30,60 @@ export default function Know() {
     setDone({ headline: r.headline, saved });
   };
 
-  const card = { backgroundColor: theme.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.border, padding: 14 } as const;
+  const rule = { borderTopWidth: 1, borderTopColor: theme.border } as const;
+  const q = test && !done ? test.questions[picks.length] : null;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 8, paddingBottom: 4 }}>
-        <Text style={{ color: theme.text, ...display(28) }}>Know yourself</Text>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close"
-          style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-          <Text style={{ color: theme.text, fontSize: 16 }}>✕</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 8 }}>
+        <Text style={{ color: theme.muted, ...label }}>Know yourself</Text>
+        <Pressable onPress={() => (test ? reset() : router.back())} hitSlop={12} accessibilityRole="button" accessibilityLabel={test ? 'Back' : 'Close'}>
+          <Text style={{ color: theme.text, ...label }}>{test ? 'Back' : 'Close'}</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 18, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 24, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         {!test ? (
-          <>
-            <Text style={{ color: theme.muted, fontSize: 14 }}>Free and private. Each result is saved to your profile so Authentic answers the way you need to hear it. These are short, for-fun forms, not clinical tests. Takes about a minute.</Text>
-            {TESTS.map((t) => (
-              <Pressable key={t.id} onPress={() => setTest(t)} accessibilityRole="button" style={card}>
-                <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>{t.title}</Text>
-                <Text style={{ color: theme.muted, fontSize: 14, marginTop: 2 }}>{t.blurb}</Text>
+          <View>
+            <Text style={{ color: theme.text, fontFamily: serif, fontSize: 34, lineHeight: 40 }}>A few questions about you.</Text>
+            <Text style={{ color: theme.muted, fontFamily: serif, fontSize: 16, lineHeight: 24, marginTop: 14, marginBottom: 36 }}>
+              Private, free, about a minute each. Every answer is saved to your profile so Authentic speaks the way you need to hear it. For fun, not clinical.
+            </Text>
+            {TESTS.map((t, i) => (
+              <Pressable key={t.id} onPress={() => setTest(t)} accessibilityRole="button"
+                style={({ pressed }) => ({ ...rule, paddingVertical: 22, opacity: pressed ? 0.6 : 1, flexDirection: 'row', alignItems: 'baseline', gap: 16 })}>
+                <Text style={{ color: theme.muted, ...label }}>{String(i + 1).padStart(2, '0')}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.text, fontFamily: serif, fontSize: 22 }}>{t.title}</Text>
+                  <Text style={{ color: theme.muted, ...label, marginTop: 6 }}>{t.blurb}</Text>
+                </View>
               </Pressable>
             ))}
-          </>
+            <View style={rule} />
+          </View>
         ) : done ? (
-          <View style={{ gap: 12 }}>
-            <Text style={{ color: theme.muted, fontSize: 14 }}>{test.title}</Text>
-            <Text style={{ color: theme.text, ...display(26) }}>{done.headline}</Text>
-            <Text style={{ color: theme.soft, fontSize: 15 }}>{done.saved ? 'Saved to your profile (You tab → About you).' : err}</Text>
-            <Pressable onPress={reset} accessibilityRole="button" style={{ alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: theme.accent }}>
-              <Text style={{ color: theme.onAccent, fontWeight: '600' }}>Another test</Text>
+          <View>
+            <Text style={{ color: theme.muted, ...label }}>{test.title}</Text>
+            <Text style={{ color: theme.text, fontFamily: serif, fontSize: 36, lineHeight: 42, marginTop: 16 }}>{done.headline}</Text>
+            <Text style={{ color: theme.muted, fontFamily: serif, fontSize: 15, marginTop: 20 }}>{done.saved ? 'Saved to your profile (You tab, About you).' : err}</Text>
+            <Pressable onPress={reset} accessibilityRole="button" style={{ ...rule, marginTop: 40, paddingVertical: 20 }}>
+              <Text style={{ color: theme.text, ...label }}>Another test →</Text>
             </Pressable>
           </View>
-        ) : (
-          <View style={{ gap: 12 }}>
-            <Text style={{ color: theme.muted, fontSize: 14 }}>{test.title} · {picks.length + 1} of {test.questions.length}</Text>
-            <Text style={{ color: theme.text, fontSize: 19, fontWeight: '600' }}>{test.questions[picks.length].q}</Text>
-            {test.questions[picks.length].options.map((o) => (
-              <Pressable key={o.text} onPress={() => pick(o.key)} accessibilityRole="button" style={card}>
-                <Text style={{ color: theme.text, fontSize: 16 }}>{o.text}</Text>
+        ) : q ? (
+          <View>
+            <Text style={{ color: theme.muted, ...label }}>{test.title} · {picks.length + 1} / {test.questions.length}</Text>
+            <View style={{ height: 1, backgroundColor: theme.border, marginTop: 14 }}>
+              <View style={{ height: 1, width: `${(picks.length / test.questions.length) * 100}%`, backgroundColor: theme.text }} />
+            </View>
+            <Text style={{ color: theme.text, fontFamily: serif, fontSize: 28, lineHeight: 34, marginTop: 36, marginBottom: 28 }}>{q.q}</Text>
+            {q.options.map((o) => (
+              <Pressable key={o.text} onPress={() => pick(o.key)} accessibilityRole="button"
+                style={({ pressed }) => ({ ...rule, paddingVertical: 20, opacity: pressed ? 0.6 : 1 })}>
+                <Text style={{ color: theme.text, fontFamily: serif, fontSize: 18, lineHeight: 24 }}>{o.text}</Text>
               </Pressable>
             ))}
+            <View style={rule} />
           </View>
-        )}
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
