@@ -8,8 +8,9 @@ import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
+import { WORK_ENABLED } from '@/lib/flags';
 import {
-  addChannel, createWorkspace, deleteMessage, joinWorkspace, listChannels, listMessages, listWorkspaces, memberCount,
+  addChannel, createWorkspace, groupChannels, deleteMessage, joinWorkspace, listChannels, listMessages, listWorkspaces, memberCount,
   myDisplayName, myUserId, sendMessage, timeLabel, watchChannel, type Channel, type Workspace, type WsMessage,
 } from '@/lib/workspace';
 
@@ -51,6 +52,15 @@ export default function WorkspaceScreen() {
       {bar('Workspace', () => (router.canGoBack() ? router.back() : router.replace('/')))}
       <View style={{ padding: 18, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         <Text style={{ color: theme.soft, fontSize: 14 }}>Your own team space inside Authentic. Channels, live messages and threads, with the people you invite.</Text>
+        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Connected apps</Text>
+        {WORK_ENABLED ? (
+          <Pressable onPress={() => router.push('/work')} accessibilityRole="button"
+            style={{ backgroundColor: theme.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.border, padding: 14 }}>
+            <Text style={{ color: theme.text, fontSize: 17, fontWeight: '600' }}>Slack and Microsoft Teams</Text>
+            <Text style={{ color: theme.muted, fontSize: 14, marginTop: 2 }}>Connect your accounts and triage both in one list.</Text>
+          </Pressable>
+        ) : <Text style={{ color: theme.muted, fontSize: 14 }}>Slack and Teams connections are coming to the iPhone app soon.</Text>}
+        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Authentic workspaces</Text>
         {spaces === null ? <ActivityIndicator color={theme.accent} /> : spaces.map((w) => (
           <Pressable key={w.id} onPress={() => setWs(w)} accessibilityRole="button"
             style={{ backgroundColor: theme.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.border, padding: 14 }}>
@@ -78,6 +88,7 @@ function Space({ theme, ws, bar, onBack }: { theme: Theme; ws: Workspace; bar: (
   const [thread, setThread] = useState<WsMessage | null>(null);
   const [text, setText] = useState('');
   const [newCh, setNewCh] = useState('');
+  const [newCat, setNewCat] = useState('');
   const [adding, setAdding] = useState(false);
   const [me, setMe] = useState({ id: '', name: 'Me' });
   const [people, setPeople] = useState(1);
@@ -113,7 +124,7 @@ function Space({ theme, ws, bar, onBack }: { theme: Theme; ws: Workspace; bar: (
     catch (e) { setText(t); setErr((e as Error).message); }
   };
   const makeChannel = async () => {
-    try { const c = await addChannel(ws.id, newCh); setChannels((a) => [...a, c].sort((x, y) => x.name.localeCompare(y.name))); setCh(c); setAdding(false); setNewCh(''); setErr(''); }
+    try { const c = await addChannel(ws.id, newCh, newCat); setChannels((a) => [...a, c].sort((x, y) => x.name.localeCompare(y.name))); setCh(c); setAdding(false); setNewCh(''); setNewCat(''); setErr(''); }
     catch (e) { setErr((e as Error).message); }
   };
   const copy = async () => { await Clipboard.setStringAsync(ws.invite_code); setCopied(true); setTimeout(() => setCopied(false), 1500); };
@@ -125,22 +136,33 @@ function Space({ theme, ws, bar, onBack }: { theme: Theme; ws: Workspace; bar: (
         <Text style={{ color: theme.muted, fontSize: 13, flex: 1 }}>{`${people} ${people === 1 ? 'person' : 'people'} · invite code ${ws.invite_code}`}</Text>
         <Btn theme={theme} small label={copied ? 'Copied' : 'Copy code'} onPress={copy} />
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 18, paddingVertical: 10 }}>
-        {channels.map((c) => (
-          <Pressable key={c.id} onPress={() => { setThread(null); setMsgs([]); setCh(c); }} accessibilityRole="button"
-            style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: ch?.id === c.id ? theme.accent : theme.surface, borderWidth: 1, borderColor: theme.border }}>
-            <Text style={{ color: ch?.id === c.id ? theme.onAccent : theme.text, fontWeight: '600' }}>{`# ${c.name}`}</Text>
-          </Pressable>
+      <View style={{ paddingHorizontal: 18, paddingVertical: 10, gap: 10 }}>
+        {groupChannels(channels).map((g) => (
+          <View key={g.category} style={{ gap: 6 }}>
+            <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1 }}>{g.category}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {g.channels.map((c) => (
+                <Pressable key={c.id} onPress={() => { setThread(null); setMsgs([]); setCh(c); }} accessibilityRole="button"
+                  style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: ch?.id === c.id ? theme.accent : theme.surface, borderWidth: 1, borderColor: theme.border }}>
+                  <Text style={{ color: ch?.id === c.id ? theme.onAccent : theme.text, fontWeight: '600' }}>{`# ${c.name}`}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
         ))}
-        <Pressable onPress={() => setAdding((v) => !v)} accessibilityRole="button" style={{ paddingHorizontal: 12, paddingVertical: 7 }}>
+        <Pressable onPress={() => setAdding((v) => !v)} accessibilityRole="button" style={{ paddingVertical: 4 }}>
           <Text style={{ color: theme.accent, fontWeight: '600' }}>+ Channel</Text>
         </Pressable>
       </View>
       {adding ? (
-        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 18, paddingBottom: 8 }}>
-          <TextInput value={newCh} onChangeText={setNewCh} autoFocus onSubmitEditing={makeChannel} placeholder="channel-name" placeholderTextColor={theme.muted} autoCapitalize="none"
-            style={{ flex: 1, color: theme.text, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.accent, paddingHorizontal: 14, paddingVertical: 8, fontSize: 16 }} />
-          <Btn theme={theme} small label="Add" onPress={makeChannel} />
+        <View style={{ gap: 8, paddingHorizontal: 18, paddingBottom: 8 }}>
+          <TextInput value={newCat} onChangeText={setNewCat} placeholder="Category (optional, e.g. Projects)" placeholderTextColor={theme.muted}
+            style={{ color: theme.text, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 8, fontSize: 16 }} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput value={newCh} onChangeText={setNewCh} autoFocus onSubmitEditing={makeChannel} placeholder="channel-name" placeholderTextColor={theme.muted} autoCapitalize="none"
+              style={{ flex: 1, color: theme.text, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.accent, paddingHorizontal: 14, paddingVertical: 8, fontSize: 16 }} />
+            <Btn theme={theme} small label="Add" onPress={makeChannel} />
+          </View>
         </View>
       ) : null}
       {thread ? (

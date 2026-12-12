@@ -43,11 +43,24 @@ export async function listChannels(workspaceId: string): Promise<Channel[]> {
 /** "Team Updates!" -> "team-updates" */
 export const channelSlug = (s: string) => s.toLowerCase().trim().replace(/^#/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
-export async function addChannel(workspaceId: string, name: string): Promise<Channel> {
+/** A channel's category is stored in its topic column. Empty means "General". */
+export const channelCategory = (c: Pick<Channel, 'topic'>) => (c.topic?.trim() ? c.topic.trim().slice(0, 30) : 'General');
+
+/** Groups channels into categories ("General" first, then A to Z), channels A to Z inside each. */
+export function groupChannels(list: Channel[]): { category: string; channels: Channel[] }[] {
+  const by = new Map<string, Channel[]>();
+  list.forEach((c) => { const k = channelCategory(c); by.set(k, [...(by.get(k) ?? []), c]); });
+  return [...by.entries()]
+    .sort(([a], [b]) => (a === 'General' ? -1 : b === 'General' ? 1 : a.localeCompare(b)))
+    .map(([category, channels]) => ({ category, channels: channels.sort((x, y) => x.name.localeCompare(y.name)) }));
+}
+
+export async function addChannel(workspaceId: string, name: string, category?: string): Promise<Channel> {
   const slug = channelSlug(name);
   if (!slug) throw new Error('Give the channel a name.');
   const uid = await myUserId();
-  const { data, error } = await supabase.from('ws_channels').insert({ workspace_id: workspaceId, name: slug, created_by: uid })
+  const topic = category?.trim() && category.trim().toLowerCase() !== 'general' ? category.trim().slice(0, 30) : null;
+  const { data, error } = await supabase.from('ws_channels').insert({ workspace_id: workspaceId, name: slug, topic, created_by: uid })
     .select('id, workspace_id, name, topic').single();
   if (error || !data) throw new Error(error?.code === '23505' ? 'That channel already exists.' : "Couldn't add that channel.");
   return data as Channel;
