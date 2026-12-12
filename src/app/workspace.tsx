@@ -45,9 +45,9 @@ export default function WorkspaceScreen() {
   const input = { color: theme.text, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 } as const;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-      {bar('Workspace', () => (router.canGoBack() ? router.back() : router.replace('/')))}
+      {bar('Authentic Workforce', () => (router.canGoBack() ? router.back() : router.replace('/')))}
       <View style={{ padding: 18, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
-        <Text style={{ color: theme.soft, fontSize: 14 }}>Your own team space inside Authentic. Channels, live messages and threads, with the people you invite.</Text>
+        <Text style={{ color: theme.soft, fontSize: 14 }}>Authentic Workforce: your own team space. Channels, DMs, threads, reactions and saved items, with the people you invite.</Text>
         <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Connected apps</Text>
         {WORK_ENABLED ? (
           <Pressable onPress={() => router.push('/work')} accessibilityRole="button"
@@ -56,7 +56,7 @@ export default function WorkspaceScreen() {
             <Text style={{ color: theme.muted, fontSize: 14, marginTop: 2 }}>Connect your accounts and triage both in one list.</Text>
           </Pressable>
         ) : <Text style={{ color: theme.muted, fontSize: 14 }}>Slack and Teams connections are coming to the iPhone app soon.</Text>}
-        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Authentic workspaces</Text>
+        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Your workforces</Text>
         {spaces === null ? <ActivityIndicator color={theme.accent} /> : spaces.map((w) => (
           <Pressable key={w.id} onPress={() => setWs(w)} accessibilityRole="button"
             style={{ backgroundColor: theme.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.border, padding: 14 }}>
@@ -64,11 +64,11 @@ export default function WorkspaceScreen() {
           </Pressable>
         ))}
         {err ? <Text style={{ color: '#F0A3A3', fontSize: 14 }}>{err}</Text> : null}
-        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Your name in the workspace</Text>
+        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Your name in the workforce</Text>
         <TextInput value={you} onChangeText={setYou} placeholder="Your name" placeholderTextColor={theme.muted} style={input} />
-        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Start a workspace</Text>
-        <TextInput value={name} onChangeText={setName} placeholder="Workspace name" placeholderTextColor={theme.muted} style={input} />
-        <Btn theme={theme} label="Create workspace" onPress={() => act(() => createWorkspace(name, you))} />
+        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Start a workforce</Text>
+        <TextInput value={name} onChangeText={setName} placeholder="Workforce name" placeholderTextColor={theme.muted} style={input} />
+        <Btn theme={theme} label="Create workforce" onPress={() => act(() => createWorkspace(name, you))} />
         <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 }}>Join with an invite code</Text>
         <TextInput value={code} onChangeText={setCode} autoCapitalize="none" placeholder="Invite code" placeholderTextColor={theme.muted} style={input} />
         <Btn theme={theme} label="Join" onPress={() => act(() => joinWorkspace(code, you))} />

@@ -4,8 +4,8 @@
 import { supabase } from './supabase';
 
 export interface Workspace { id: string; name: string; owner_id: string; invite_code: string }
-export interface Channel { id: string; workspace_id: string; name: string; topic: string | null }
-export interface WsMessage { id: string; workspace_id: string; channel_id: string; user_id: string; author_name: string; body: string; parent_id: string | null; created_at: string }
+export interface Channel { id: string; workspace_id: string; name: string; topic: string | null; description?: string | null; archived?: boolean; dm_a?: string | null; dm_b?: string | null }
+export interface WsMessage { id: string; workspace_id: string; channel_id: string; user_id: string; author_name: string; body: string; parent_id: string | null; created_at: string; edited_at?: string | null }
 
 const fail = (what: string): never => { throw new Error(`Couldn't ${what}. Try again in a moment.`); };
 
@@ -35,7 +35,7 @@ export async function joinWorkspace(code: string, displayName: string): Promise<
 }
 
 export async function listChannels(workspaceId: string): Promise<Channel[]> {
-  const { data, error } = await supabase.from('ws_channels').select('id, workspace_id, name, topic').eq('workspace_id', workspaceId).order('name');
+  const { data, error } = await supabase.from('ws_channels').select('*').eq('workspace_id', workspaceId).order('name');
   if (error) fail('load channels');
   return (data ?? []) as Channel[];
 }
@@ -98,9 +98,10 @@ export async function memberCount(workspaceId: string): Promise<number> {
 }
 
 /** Live: calls back for every new or deleted message in the channel. Returns an unsubscribe. */
-export function watchChannel(channelId: string, onInsert: (m: WsMessage) => void, onDelete: (id: string) => void): () => void {
+export function watchChannel(channelId: string, onInsert: (m: WsMessage) => void, onDelete: (id: string) => void, onUpdate?: (m: WsMessage) => void): () => void {
   const ch = supabase.channel(`ws:${channelId}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ws_messages', filter: `channel_id=eq.${channelId}` }, (p) => onInsert(p.new as WsMessage))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ws_messages', filter: `channel_id=eq.${channelId}` }, (p) => onUpdate?.(p.new as WsMessage))
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'ws_messages' }, (p) => onDelete((p.old as { id: string }).id))
     .subscribe();
   return () => { supabase.removeChannel(ch); };
