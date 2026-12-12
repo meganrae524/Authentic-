@@ -104,7 +104,7 @@ interface AskBody {
   history?: ChatTurn[];
   model?: ModelKey;   // "haiku" | "sonnet" | "opus" | "fable"
   effort?: Effort;    // "high" | "xhigh" | "max"
-  space?: string;     // "all" | "mind" | "relationships" | "work" | "health" | "money" | "growth" | "personal"
+  space?: string;     // "all" | "mind" | "relationships" | "work" | "health" | "money" | "growth" | "reflect" | "personal"
   timeZone?: string;  // e.g. "America/New_York"
   voice?: boolean;    // voice mode: the answer is spoken out loud
   stream?: boolean;   // newer apps: send the answer word by word (NDJSON lines)
@@ -226,7 +226,9 @@ ${bullets(profile, "(not filled in yet; read them from how they write)")}
 ${N}'S DATA (relevant + recent):
 ${bullets(life, "(nothing saved yet)")}
 
-RIGHT NOW: ${nowText}.${space && space !== "all" ? ` They're in their ${space.toUpperCase()} space; focus there unless they ask otherwise.` : ""}
+WHEN THEY NEED TO DO SOMETHING THEMSELVES (a website, a setting, a sign-in): give the exact direct link as a full https:// URL on its own line, then short numbered steps. Never say "go to settings" without the link. Do the parts you can do for them instead of listing them.
+
+${space === "reflect" ? "REFLECT SPACE: they want to talk something through. Listen first, reflect back what you heard in their words, ask one gentle question at a time, and do not rush to fix. You are not a therapist or a medical service; never diagnose. If they mention hurting themselves or being in danger, respond with warmth and tell them to call or text 988 (US Suicide & Crisis Lifeline) or local emergency services right now.\n\n" : ""}RIGHT NOW: ${nowText}.${space && space !== "all" ? ` They're in their ${space.toUpperCase()} space; focus there unless they ask otherwise.` : ""}
 
 ${live || "(No calendar, reminders, contacts or messages synced yet.)"}
 
