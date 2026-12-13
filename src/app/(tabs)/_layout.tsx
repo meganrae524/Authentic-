@@ -7,10 +7,6 @@ export default function TabsLayout() {
   const { theme } = useTheme();
   return (
     <NativeTabs tintColor={theme.accent} iconColor={theme.muted} backgroundColor={theme.surface} minimizeBehavior="onScrollDown">
-      <NativeTabs.Trigger name="today">
-        <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} md="today" />
-        <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left', selected: 'bubble.left.fill' }} md="chat" />
         <NativeTabs.Trigger.Label>Chat</NativeTabs.Trigger.Label>
@@ -23,6 +19,8 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="person" />
         <NativeTabs.Trigger.Label>You</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      {/* Today board hidden from the tab bar for now (Meg's request); the screen and its data are untouched. */}
+      <NativeTabs.Trigger name="today" hidden />
     </NativeTabs>
   );
 }
