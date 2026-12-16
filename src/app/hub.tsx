@@ -8,7 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
-import { DAY_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { DAY_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, FRIENDS_ENABLED, WORK_ENABLED } from '@/lib/flags';
 
 type Item = { icon: string; label: string; blurb: string; href: Href; show?: boolean };
 type Group = { title: string; items: Item[] };
@@ -27,6 +27,7 @@ export default function Hub() {
     { title: 'Your day', items: [
       { icon: '☾', label: 'Your day', blurb: 'Daily read and getting started', href: '/day', show: DAY_ENABLED },
       { icon: '◎', label: 'You', blurb: 'Memories and files', href: '/you' },
+      { icon: '♡', label: 'Friends', blurb: 'Add friends and see how you match', href: '/friends', show: FRIENDS_ENABLED },
       { icon: '✦', label: 'Know yourself', blurb: 'Quick, private tests', href: '/know', show: KNOW_ENABLED },
     ] },
     { title: 'Work', items: [
