@@ -16,12 +16,12 @@ import { DepthDial } from './DepthDial';
 import { Breathing, Ripple } from './Feel';
 import { FEEL, VOICE_STYLES, type VoiceStyle } from '@/lib/feel';
 import { SANS } from '@/lib/type';
+import { MODEL_PICKER_ENABLED as SHOW_MODEL_PICKER } from '@/lib/flags';
 import { cleanChange, cleanPaste } from '@/lib/cleanPaste';
 import type { ReplyQuote } from '@/lib/replyQuote';
 import { CameraIcon, ChevronIcon, ClipboardIcon, FileIcon, MicIcon, PhotosIcon, PlusIcon } from './Icons';
 
-// The model menu only makes sense when people pick between paid models; the free engine picks for them.
-const SHOW_MODEL_PICKER = process.env.EXPO_PUBLIC_MODEL_PICKER === '1';
+// The model menu: on the web and Android now. Off in the iPhone app until a build turns it on (flags.ts).
 const MAX_FILES = 6;
 
 type Action = 'camera' | 'photos' | 'files' | 'paste' | 'voice';

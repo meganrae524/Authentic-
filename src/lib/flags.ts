@@ -30,3 +30,7 @@ export const EXPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_E
 // Your day (daily read) and Getting started guide: web and Android now. Off in the iPhone app until App Store
 // review is through. Turn on with EXPO_PUBLIC_DAY_IOS=1.
 export const DAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_DAY_IOS === '1';
+
+// Model picker (Haiku / Sonnet / Opus / Fable + thinking depth) in the chat box: web and Android now. Off in the
+// iPhone app until App Store review is through. Turn on with EXPO_PUBLIC_MODEL_PICKER_IOS=1.
+export const MODEL_PICKER_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_MODEL_PICKER_IOS === '1';
