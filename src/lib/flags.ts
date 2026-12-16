@@ -35,6 +35,9 @@ export const EWAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_EWA
 // review is through. Turn on with EXPO_PUBLIC_DAY_IOS=1.
 export const DAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_DAY_IOS === '1';
 
+// Health log: web and Android now. Off in the iPhone app until App Store review is through.
+// Turn on with EXPO_PUBLIC_HEALTH_IOS=1.
+export const HEALTH_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_HEALTH_IOS === '1';
 // Friends (add each other by code, compatibility): web and Android now. Off in the iPhone app until App Store
 // review is through. Turn on with EXPO_PUBLIC_FRIENDS_IOS=1.
 export const FRIENDS_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_FRIENDS_IOS === '1';
