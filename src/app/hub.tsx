@@ -30,7 +30,7 @@ export default function Hub() {
       { icon: '✦', label: 'Know yourself', blurb: 'Quick, private tests', href: '/know', show: KNOW_ENABLED },
     ] },
     { title: 'Work', items: [
-      { icon: '#', label: 'Workspace', blurb: 'Your team, in categories', href: '/workspace' },
+      { icon: '#', label: 'Authentic Workforce', blurb: 'Your team, channels and DMs', href: '/workspace' },
       { icon: '✦', label: 'Slack & Teams', blurb: 'Triage your connected inboxes', href: '/work', show: WORK_ENABLED },
       { icon: '⌕', label: 'Research', blurb: 'OSINT research tools', href: '/osint', show: OSINT_ENABLED },
     ] },
