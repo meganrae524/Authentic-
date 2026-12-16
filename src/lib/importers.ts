@@ -4,13 +4,13 @@
 // and memories. Pure functions (no React / network), so they are easy to test.
 import { unzipSync, strFromU8 } from 'fflate';
 
-export type Source = 'chatgpt' | 'claude' | 'gemini' | 'wispr' | 'text';
+export type Source = 'chatgpt' | 'claude' | 'gemini' | 'wispr' | 'instagram' | 'text';
 export type ImportedMessage = { role: 'user' | 'assistant'; content: string; at?: string };
 export type ImportedChat = { key: string; title: string; at: string; messages: ImportedMessage[]; source: Source };
 export type ImportedMemory = { key: string; content: string; category: string; source: Source };
 export type ParseResult = { chats: ImportedChat[]; memories: ImportedMemory[]; notes: string[] };
 
-export const SOURCE_NAMES: Record<Source, string> = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', wispr: 'Wispr Flow', text: 'Pasted' };
+export const SOURCE_NAMES: Record<Source, string> = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', wispr: 'Wispr Flow', instagram: 'Instagram', text: 'Pasted' };
 
 const MAX_MSG = 20000; // characters kept per message
 const MAX_ZIP_ENTRY = 200 * 1024 * 1024;
@@ -173,6 +173,27 @@ function parseCsv(s: string): string[][] {
   return rows;
 }
 
+// ---------- Instagram data export (JSON): your bio and your own post captions become memories ----------
+// Direct messages are NOT read: they hold other people's private words.
+const fixIg = (t: string) => { try { return decodeURIComponent(escape(t)); } catch { return t; } }; // Instagram stores UTF-8 as latin-1
+export function parseInstagram(name: string, json: unknown): ImportedMemory[] {
+  const out: ImportedMemory[] = [];
+  const mem = (content: string, k: string) => { const c = fixIg(content).trim(); if (c) out.push({ key: `instagram:${k}:${c.slice(0, 60)}`, content: c.slice(0, 600), category: 'personal', source: 'instagram' }); };
+  const lower = name.toLowerCase();
+  if (/personal_information\.json$/.test(lower)) {
+    // deno-lint-ignore no-explicit-any
+    const v = ((json as any)?.profile_user ?? [])[0]?.string_map_data ?? {};
+    const get = (k: string) => String(v[k]?.value ?? '');
+    if (get('Bio')) mem(`Their Instagram bio: ${get('Bio')}`, 'bio');
+    if (get('Name')) mem(`Their Instagram name is ${get('Name')}.`, 'name');
+  } else if (/(^|\/)posts_\d+\.json$/.test(lower) && Array.isArray(json)) {
+    // deno-lint-ignore no-explicit-any
+    const caps = (json as any[]).map((p) => String(p?.title ?? p?.media?.[0]?.title ?? '')).filter((t) => t.trim().length > 15).slice(0, 25);
+    if (caps.length) mem(`How they write on Instagram (their own post captions, for their voice): ${caps.map((c) => `"${fixIg(c).slice(0, 140)}"`).join(' | ')}`, 'captions');
+  }
+  return out;
+}
+
 // ---------- Any file or zip → what it contains ----------
 export function parseFile(name: string, bytes: Uint8Array): ParseResult {
   const res = empty();
@@ -181,7 +202,7 @@ export function parseFile(name: string, bytes: Uint8Array): ParseResult {
   if (isZip) {
     let files: Record<string, Uint8Array>;
     try {
-      files = unzipSync(bytes, { filter: (f) => f.originalSize < MAX_ZIP_ENTRY && /(^|\/)(conversations\.json|memories\.json|my ?activity[^/]*\.(json|html)|[^/]*gemini[^/]*\.(json|html))$/i.test(f.name) });
+      files = unzipSync(bytes, { filter: (f) => f.originalSize < MAX_ZIP_ENTRY && /(^|\/)(conversations\.json|memories\.json|my ?activity[^/]*\.(json|html)|personal_information\.json|posts_\d+\.json|[^/]*gemini[^/]*\.(json|html))$/i.test(f.name) });
     } catch { res.notes.push("That zip couldn't be opened. Is it the whole export file?"); return res; }
     const names = Object.keys(files);
     if (!names.length) res.notes.push("I didn't find chats in that zip. For Google Takeout, include \"My Activity\" → Gemini Apps.");
@@ -194,6 +215,7 @@ export function parseFile(name: string, bytes: Uint8Array): ParseResult {
     let j: unknown;
     try { j = JSON.parse(text); } catch { res.notes.push(`${name} isn't valid JSON.`); return res; }
     if (/memories/.test(lower) || /conversations_memory|project_memories/.test(text.slice(0, 2000))) { res.memories.push(...parseClaudeMemories(j)); return res; }
+    if (/personal_information\.json$|(^|\/)posts_\d+\.json$/.test(lower)) { res.memories.push(...parseInstagram(name, j)); return res; }
     const first = Array.isArray(j) ? (j[0] as Record<string, unknown> | undefined) : undefined;
     if (first && 'mapping' in first) res.chats.push(...parseChatGPT(j));
     else if (first && 'chat_messages' in first) res.chats.push(...parseClaude(j));
