@@ -8,9 +8,10 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
+import { mailStatus } from '@/lib/mail';
 import { healthReady } from '@/lib/health';
 import { supabase } from '@/lib/supabase';
-import { DAY_ENABLED, EWAY_ENABLED, FRIENDS_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, VAULT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { DAY_ENABLED, EWAY_ENABLED, FRIENDS_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, MAIL_ENABLED, OSINT_ENABLED, VAULT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 
 type Item = { icon: string; label: string; blurb: string; href: Href; show?: boolean };
 type Group = { title: string; items: Item[] };
@@ -19,6 +20,9 @@ export default function Hub() {
   const { theme } = useTheme();
   const [owner, setOwner] = useState(false);
   useEffect(() => { isOwner().then(setOwner); }, []);
+  // Email stays hidden until its server function is deployed (supabase/functions/mail).
+  const [mailOk, setMailOk] = useState(false);
+  useEffect(() => { mailStatus().then(() => setMailOk(true)).catch(() => {}); }, []);
   // Health stays hidden until its table exists (supabase/migrations/20261216c_health_log.sql).
   const [healthOk, setHealthOk] = useState(false);
   useEffect(() => { healthReady().then(setHealthOk); }, []);
@@ -42,6 +46,7 @@ export default function Hub() {
     ] },
     { title: 'Work', items: [
       { icon: '#', label: 'Authentic Workforce', blurb: 'Your team, channels and DMs', href: '/workspace' },
+      { icon: '✉', label: 'Email', blurb: 'Gmail and Outlook, triaged', href: '/mail', show: MAIL_ENABLED && mailOk },
       { icon: '✦', label: 'Slack & Teams', blurb: 'Triage your connected inboxes', href: '/work', show: WORK_ENABLED },
       { icon: '⚡', label: 'E-Way', blurb: 'Free AI engines: live status and a test', href: '/eway', show: EWAY_ENABLED },
       { icon: '⌕', label: 'Research', blurb: 'OSINT research tools', href: '/osint', show: OSINT_ENABLED },

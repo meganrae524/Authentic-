@@ -19,3 +19,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.work]
 verify_jwt = false
+[functions.mail]
+verify_jwt = false
