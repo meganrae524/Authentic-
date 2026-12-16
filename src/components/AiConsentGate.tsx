@@ -43,7 +43,6 @@ export function AiConsentGate({ children }: { children: ReactNode }) {
         <Text style={para}>To answer you, Authentic sends what you type, and the parts of your saved profile and memories it needs, to AI services run by other companies.</Text>
         <Text style={para}>• Groq writes most answers. It gets your message and the relevant parts of what Authentic knows about you, including calendar, contacts and messages you chose to sync. Groq does not keep it by default.</Text>
         <Text style={para}>• Google (Gemini) reads photos and files you attach and answers questions that need a live web search. It gets only that one message and the file, never your profile, memories, texts, calendar or contacts. Google&apos;s free tier can keep it and have people review it.</Text>
-        <Text style={para}>• Anthropic may write answers on some plans, under its API terms.</Text>
         <Text style={para}>We never sell your data, show ads, or train AI on it ourselves. You can delete your account and data anytime in Settings.</Text>
         <Text style={{ color: theme.muted, fontSize: 13, marginTop: 12 }}>Full details: {PRIVACY_URL}</Text>
         <Pressable
