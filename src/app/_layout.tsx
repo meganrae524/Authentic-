@@ -38,7 +38,7 @@ export default function RootLayout() {
     return (
       <View style={{ flex: 1, backgroundColor: '#1d2216', padding: 24, paddingTop: 70 }}>
         <Text style={{ color: '#f2e6df', fontSize: 20, fontWeight: '600' }}>Authentic hit a problem</Text>
-        <Text style={{ color: '#c9c3b8', fontSize: 14, marginTop: 8 }}>Take a screenshot of this and send it to Claude. Then tap Try again.</Text>
+        <Text style={{ color: '#c9c3b8', fontSize: 14, marginTop: 8 }}>Take a screenshot of this and send it to us. Then tap Try again.</Text>
         <ScrollView style={{ marginTop: 16 }}><Text selectable style={{ color: '#f2e6df', fontSize: 12 }}>{crash}</Text></ScrollView>
         <Pressable onPress={clearLastError} style={{ backgroundColor: '#e8b4b8', padding: 14, borderRadius: 12, alignItems: 'center', marginBottom: 30 }}>
           <Text style={{ color: '#1d2216', fontWeight: '600' }}>Try again</Text>
@@ -88,6 +88,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="hub" />
               <Stack.Screen name="day" />
               <Stack.Screen name="mail" />
+              <Stack.Screen name="eway" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
           </SpaceProvider>

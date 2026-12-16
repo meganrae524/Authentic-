@@ -11,10 +11,10 @@ export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 export type Attachment = { name: string; type: string; data: string; uri?: string; path?: string };
 
 export const MODEL_OPTIONS: { key: ModelKey; name: string; desc: string; badge?: string }[] = [
-  { key: 'haiku', name: 'Haiku 5.5', desc: 'Quick answers, the most of them on Free' },
-  { key: 'sonnet', name: 'Sonnet 5.5', desc: 'Fast and smart for everyday questions' },
-  { key: 'opus', name: 'Opus 5.5', desc: 'Deep answers on anything' },
-  { key: 'fable', name: 'Fable 5.2', desc: 'Most capable, for the hardest problems', badge: 'Highest' },
+  { key: 'haiku', name: 'Quick', desc: 'Quick answers, the most of them on Free' },
+  { key: 'sonnet', name: 'Smart', desc: 'Fast and smart for everyday questions' },
+  { key: 'opus', name: 'Deep', desc: 'Deep answers on anything' },
+  { key: 'fable', name: 'Deepest', desc: 'Most capable, for the hardest problems', badge: 'Highest' },
 ];
 
 export const EFFORT_OPTIONS: { key: Effort; name: string; desc: string }[] = [

@@ -14,7 +14,7 @@
 //   POST { action: "disconnect", provider }
 //
 // Server secrets (Edge Functions → Secrets, or the private app_secrets vault):
-//   SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, MS_CLIENT_ID, MS_CLIENT_SECRET, GROQ_API_KEY (ANTHROPIC_API_KEY optional backup)
+//   SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, MS_CLIENT_ID, MS_CLIENT_SECRET, GROQ_API_KEY
 // Redirect URL to register with Slack and Microsoft:  https://<project>.supabase.co/functions/v1/work
 // Deploy: supabase functions deploy work --no-verify-jwt   (it checks the user itself; the sign-in callback has no user header)
 
@@ -51,7 +51,6 @@ const KEYS: Record<string, string | undefined> = {};
 async function loadKeys(admin: any) {
   const vault = async (n: string) => { try { const { data } = await admin.rpc("get_app_secret", { secret_name: n }); return typeof data === "string" && data ? data : undefined; } catch { return undefined; } };
   for (const n of ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "MS_CLIENT_ID", "MS_CLIENT_SECRET", "GROQ_API_KEY"]) KEYS[n] = Deno.env.get(n) || await vault(n);
-  KEYS.ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
 }
 const ready = (p: "slack" | "teams") => p === "slack" ? !!(KEYS.SLACK_CLIENT_ID && KEYS.SLACK_CLIENT_SECRET) : !!(KEYS.MS_CLIENT_ID && KEYS.MS_CLIENT_SECRET);
 
@@ -75,7 +74,7 @@ async function open(s: string) {
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await key(), unb64(ct)));
 }
 
-// ---------- the brain (free Groq first; Claude only as a paid backup) ----------
+// ---------- the brain (free Groq open models) ----------
 const GROQ_TEXT = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 async function groq(model: string, system: string, user: string): Promise<string | null> {
   // deno-lint-ignore no-explicit-any
@@ -85,19 +84,9 @@ async function groq(model: string, system: string, user: string): Promise<string
   if (!r.ok) { console.error("groq", model, r.status, (await r.text()).slice(0, 200)); return null; }
   return (await r.json()).choices?.[0]?.message?.content || null;
 }
-async function anthropic(system: string, user: string): Promise<string | null> {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", headers: { "content-type": "application/json", "x-api-key": KEYS.ANTHROPIC_API_KEY!, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 6000, system, messages: [{ role: "user", content: user }] }),
-  });
-  if (!r.ok) { console.error("anthropic", r.status); return null; }
-  // deno-lint-ignore no-explicit-any
-  return ((await r.json()).content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("") || null;
-}
-// Work messages are private: Groq (doesn't train on them) or Claude only. Never Gemini.
+// Work messages are private: Groq only (doesn't train on them). Never Gemini.
 async function think(system: string, user: string): Promise<string> {
   if (KEYS.GROQ_API_KEY) for (const m of GROQ_TEXT) { const t = await groq(m, system, user).catch(() => null); if (t) return t; }
-  if (KEYS.ANTHROPIC_API_KEY) { const t = await anthropic(system, user).catch(() => null); if (t) return t; }
   throw new Error("Authentic is busy right now. Try again in a minute.");
 }
 function parseJson<T>(text: string): T | null {
