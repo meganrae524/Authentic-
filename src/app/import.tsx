@@ -28,6 +28,9 @@ const GUIDES: { name: string; steps: string[]; link: string; linkLabel: string; 
   { name: 'Wispr Flow', link: 'https://wisprflow.ai', linkLabel: 'Open Wispr Flow',
     file: 'Notes or dictation history as text, markdown, CSV or JSON.',
     steps: ['Wispr has no one-tap export. Open the note or history in Wispr Flow and copy or export it as text.', 'Pick that file here, or paste the text into the box below.'] },
+  { name: 'Instagram', link: 'https://accountscenter.instagram.com/info_and_permissions/dyi/', linkLabel: 'Open Instagram Download your information',
+    file: 'The zip Instagram prepares (choose JSON format). Only your bio and your own post captions are read; messages are skipped.',
+    steps: ['Open the link and sign in.', 'Tap Export your information → Create export → pick your Instagram profile.', 'Choose Export to device, set Format to JSON, and start the export.', 'When Instagram says it is ready (up to a day), download the zip and pick it here.'] },
 ];
 
 type Kept = { chats: Set<string>; memories: Set<string> };
@@ -129,7 +132,7 @@ export default function ImportScreen() {
         ) : (
           <>
             <Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22 }}>
-              Bring your chats and memories from ChatGPT, Claude, Gemini and Wispr Flow so Authentic knows you. Files are read on this device, you see counts before anything is saved, and nothing is sent to anyone.
+              Bring your chats and memories from ChatGPT, Claude, Gemini, Wispr Flow and Instagram so Authentic knows you. Files are read on this device, you see counts before anything is saved, and nothing is sent to anyone.
             </Text>
 
             <Text style={{ color: theme.text, fontWeight: '600', fontSize: 16, marginTop: 20 }}>1. Get your export</Text>
