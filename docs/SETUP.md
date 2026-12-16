@@ -4,11 +4,11 @@
 
 The app is connected to your **Authentic** Supabase project (`fnjxtrlnvdahcpeqvxcg`):
 - Tables: memories, items, synced_events, synced_contacts, imessages (each person sees only their own rows)
-- AI brain: the `ask` Edge Function, using the same `ANTHROPIC_API_KEY` secret as the web version
+- AI brain: the `ask` Edge Function, running on free engines (Groq, with Gemini as backup); keys live in the Supabase vault, no paid AI account needed
 - Your earlier web-version memories and profiles were copied into `memories`
 - Accounts from the web version sign straight into the app
 
-If the AI ever says the key is invalid or out of credit: https://console.anthropic.com/settings/keys → **Create Key** → Supabase → your project → **Edge Functions** → **Secrets** → edit `ANTHROPIC_API_KEY` → paste → **Save**.
+If the AI ever says it is resting: the free engines (Groq, Gemini) share a daily allowance; it comes back on its own. Keys live in the Supabase vault (`GROQ_API_KEY`, `GEMINI_API_KEY`).
 
 ## B. Try it on your iPhone (5 min)
 
