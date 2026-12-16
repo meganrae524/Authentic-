@@ -150,6 +150,7 @@ async function loadPerson(supabase: any, userId: string, question: string) {
       .select("content, category, created_at")
       .eq("user_id", userId)
       .or(orFilter)
+      .order("created_at", { ascending: false })
       .limit(MAX_MEMORIES);
     related = data ?? [];
   }
@@ -160,7 +161,7 @@ async function loadPerson(supabase: any, userId: string, question: string) {
     .select("content, category")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
-    .limit(10);
+    .limit(16);
 
   const seen = new Set<string>();
   const dedupe = (list: Memory[]) =>
@@ -259,11 +260,31 @@ function fitText(t: string, maxChars: number) {
   }
   return out.trimEnd();
 }
+// Last messages of a saved chat (RLS limits this to the signed-in person's own chats).
+// deno-lint-ignore no-explicit-any
+async function loadSavedHistory(supabase: any, convId: unknown): Promise<ChatTurn[]> {
+  if (typeof convId !== "string" || !convId) return [];
+  try {
+    const { data } = await supabase.from("messages").select("role, content, attachments, created_at").eq("conversation_id", convId).order("created_at", { ascending: false }).limit(30);
+    return ((data ?? []) as { role: string; content: string | null; attachments: { name?: string }[] | null }[])
+      .reverse()
+      .map((m) => {
+        const files = (m.attachments ?? []).map((a) => a?.name).filter(Boolean).join(", ");
+        const text = [m.content?.trim() ?? "", files ? `[attached: ${files}]` : ""].filter(Boolean).join("\n");
+        return { role: m.role === "assistant" ? "assistant" as const : "user" as const, content: text };
+      })
+      .filter((t) => t.content);
+  } catch (e) {
+    console.error("history load", e);
+    return [];
+  }
+}
+
 function fitHistory(h: ChatTurn[], maxChars: number): ChatTurn[] {
   const out: ChatTurn[] = [];
   let n = 0;
   for (const t of [...h].reverse()) {
-    const lim = t.role === "assistant" ? 1400 : 1800;
+    const lim = t.role === "assistant" ? 2200 : 2600;
     const content = t.content.length > lim ? t.content.slice(0, lim) + " …" : t.content;
     if (n + content.length > maxChars) break;
     n += content.length;
@@ -604,8 +625,12 @@ Deno.serve(async (req) => {
     ]);
     const nowText = new Date().toLocaleString("en-US", { timeZone: tz, weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
     const name = await whoIs(supabase, user);
-    const rawHistory = (body.history ?? []).slice(-20).filter((t) => typeof t?.content === "string").map((t) => ({ role: t.role, content: t.content }));
-    const history = fitHistory(rawHistory, 5000);
+    const clientHistory = (body.history ?? []).slice(-30).filter((t) => typeof t?.content === "string" && t.content.trim()).map((t) => ({ role: t.role, content: t.content }));
+    // The saved chat is the source of truth: if the app sent less than what's saved
+    // (reopened chat, app restarted, dropped files), use the saved version so nothing is forgotten.
+    const savedHistory = await loadSavedHistory(supabase, body.conversationId);
+    const rawHistory = savedHistory.length > clientHistory.length ? savedHistory : clientHistory;
+    const history = fitHistory(rawHistory, 10000);
 
     // Plan check.
     const plan = await loadPlan(admin, user.id);
@@ -692,7 +717,7 @@ Deno.serve(async (req) => {
         }
         if (sent) return { text: sent.trim(), sources: [], usedWeb: false, cost: 0, model: modelKey };
       }
-      const slimConvo = [...fitHistory(rawHistory, 1200), convo[convo.length - 1]];
+      const slimConvo = [...fitHistory(rawHistory, 4000), convo[convo.length - 1]];
       const f = await streamFree(system, systemBare, convo, {
         voice: !!body.voice, depth: effort, onText: out, onStatus,
         slim: { system: slimSys, systemPrivate: systemBare, messages: slimConvo },
