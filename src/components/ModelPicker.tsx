@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
-// Claude-style model picker: tap the model name in the chat box → sheet slides up
-// with models (Sonnet, Opus, Fable) and thinking depth (Deep, Deeper, Max).
+// Model picker: tap the model name in the chat box → sheet slides up
+// with models (Quick, Smart, Deep, Deepest) and thinking depth (Deep, Deeper, Max).
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

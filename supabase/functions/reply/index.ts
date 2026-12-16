@@ -18,9 +18,6 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const MODEL = "claude-sonnet-5-5";
-const PRICE = { in: 2, out: 10 };
 const LOOKBACK_HOURS = 48;
 const MAX_PER_SCAN = 8;
 
@@ -41,12 +38,12 @@ async function sha256(s: string) {
 interface Msg { guid: string; chat: string | null; handle: string | null; contact_name: string | null; is_from_me: boolean; body: string; sent_at: string }
 
 // deno-lint-ignore no-explicit-any
-// Free brain first (Groq; Gemini if a key exists), paid Claude only as a last resort.
+// Free brain only (Groq; Gemini if a key exists). No paid AI is used.
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_TEXT = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const GROQ_VISION = "qwen/qwen3.8-27b";
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
-const KEYS: { groq?: string; gemini?: string; anthropic?: string } = {};
+const KEYS: { groq?: string; gemini?: string} = {};
 
 // deno-lint-ignore no-explicit-any
 async function loadKeys(admin: any) {
@@ -54,7 +51,6 @@ async function loadKeys(admin: any) {
   const vault = async (n: string) => { try { const { data } = await admin.rpc("get_app_secret", { secret_name: n }); return typeof data === "string" && data ? data : undefined; } catch { return undefined; } };
   KEYS.groq = Deno.env.get("GROQ_API_KEY") || await vault("GROQ_API_KEY");
   KEYS.gemini = Deno.env.get("GEMINI_API_KEY") || await vault("GEMINI_API_KEY");
-  KEYS.anthropic = Deno.env.get("ANTHROPIC_API_KEY");
 }
 
 async function groq(model: string, system: string, user: string, image?: string): Promise<string | null> {
@@ -81,23 +77,6 @@ async function gemini(model: string, system: string, user: string, image?: strin
   return (d.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("") || null;
 }
 
-async function anthropic(system: string, user: string, image?: string): Promise<{ text: string; cost: number } | null> {
-  const content = image
-    ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } }, { type: "text", text: user }]
-    : user;
-  const r = await fetch(ANTHROPIC_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": KEYS.anthropic!, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 4000, system, messages: [{ role: "user", content }] }),
-  });
-  if (!r.ok) { console.error("anthropic", r.status); return null; }
-  // deno-lint-ignore no-explicit-any
-  const d: any = await r.json();
-  // deno-lint-ignore no-explicit-any
-  const text = (d.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
-  return { text, cost: ((d.usage?.input_tokens ?? 0) * PRICE.in + (d.usage?.output_tokens ?? 0) * PRICE.out) / 1_000_000 };
-}
-
 async function think(system: string, user: string, image?: string): Promise<{ text: string; cost: number }> {
   // Photos of someone else's messages are private too: Groq vision only, never Google's free Gemini tier
   // (it may keep and human-review what it's sent).
@@ -107,7 +86,6 @@ async function think(system: string, user: string, image?: string): Promise<{ te
     // Texts and emails can hold private messages: Groq only (doesn't train on them), Gemini never.
     if (KEYS.groq) for (const m of GROQ_TEXT) { const t = await groq(m, system, user).catch(() => null); if (t) return { text: t, cost: 0 }; }
   }
-  if (KEYS.anthropic) { const a = await anthropic(system, user, image).catch(() => null); if (a?.text) return a; }
   throw new Error("Authentic is busy right now. Try again in a minute.");
 }
 

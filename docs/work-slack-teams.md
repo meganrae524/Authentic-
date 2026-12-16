@@ -18,7 +18,7 @@ each thread up and drafts a reply. Replies to other people are always clean and 
 - Teams: Microsoft Graph, 1:1 and group chats (`Chat.ReadWrite`, `ChatMessage.Send`, no admin consent).
   Team channels would need `ChannelMessage.Read.All`, which needs an IT admin, so they're left out.
   Personal (non-work) Microsoft accounts can't use the Teams chat API.
-- Brain: Groq (free) first, Claude Haiku only as a paid backup. Never Gemini (work messages are private).
+- Brain: Groq (free open models) only. Never Gemini (work messages are private).
 
 ## One-time setup (owner)
 Redirect URL for both: `https://fnjxtrlnvdahcpeqvxcg.supabase.co/functions/v1/work`
