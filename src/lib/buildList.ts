@@ -35,7 +35,7 @@ export async function listBuilds(): Promise<BuildRow[]> {
 }
 
 export const BUILD_STATUS: Record<string, { label: string; hint: string }> = {
-  new: { label: 'Waiting', hint: 'In line. Claude builds these in order.' },
+  new: { label: 'Waiting', hint: 'In line. Built in order.' },
   building: { label: 'Building', hint: 'Being built right now.' },
   ready: { label: 'Preview ready', hint: 'Open the preview, then say "ship it" in chat.' },
   approved: { label: 'Going live', hint: 'Approved. It goes live on the next release.' },

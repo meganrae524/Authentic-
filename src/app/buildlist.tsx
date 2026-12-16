@@ -47,7 +47,7 @@ export default function BuildList() {
         <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 60, maxWidth: 760, width: '100%', alignSelf: 'center', gap: 18 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={theme.accent} />}>
           <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 20 }}>
-            Changes to Authentic are built by Claude, in order. There is no timer: a request moves from Waiting to Building to Live when it really does.
+            Changes to Authentic are built in order. There is no timer: a request moves from Waiting to Building to Live when it really does.
           </Text>
           {error ? <Text style={{ color: '#F0A3A3', fontSize: 14 }}>{error}</Text> : null}
           {rows.length === 0 && !error ? <Text style={{ color: theme.muted, fontSize: 15 }}>Nothing here yet. Type /addbuild and what you want in chat, or tap Add.</Text> : null}
