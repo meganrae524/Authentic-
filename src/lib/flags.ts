@@ -38,3 +38,15 @@ export const DAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_DAY_
 // Email (Gmail + Outlook triage): web and Android now. Off in the iPhone app until App Store review is through.
 // Turn on with EXPO_PUBLIC_MAIL_IOS=1.
 export const MAIL_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_MAIL_IOS === '1';
+// Health log: web and Android now. Off in the iPhone app until App Store review is through.
+// Turn on with EXPO_PUBLIC_HEALTH_IOS=1.
+export const HEALTH_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_HEALTH_IOS === '1';
+// Friends (add each other by code, compatibility): web and Android now. Off in the iPhone app until App Store
+// review is through. Turn on with EXPO_PUBLIC_FRIENDS_IOS=1.
+export const FRIENDS_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_FRIENDS_IOS === '1';
+// Vault (documents and medical records behind Face ID): web and Android now. Off in the iPhone app until App Store
+// review is through. Turn on with EXPO_PUBLIC_VAULT_IOS=1.
+export const VAULT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_VAULT_IOS === '1';
+// Model picker (Haiku / Sonnet / Opus / Fable + thinking depth) in the chat box: web and Android now. Off in the
+// iPhone app until App Store review is through. Turn on with EXPO_PUBLIC_MODEL_PICKER_IOS=1.
+export const MODEL_PICKER_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_MODEL_PICKER_IOS === '1';
