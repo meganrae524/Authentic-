@@ -82,16 +82,16 @@ export default function Setup() {
           <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600', letterSpacing: 1, marginBottom: 8 }}>STEP {step + 1} OF {STEPS}</Text>
 
           {step === 0 && (
-            <Page theme={theme} title="Welcome to Authentic AI"
-              body="Everything you use AI for: ask anything, write, code, research the web, plan. Plus emotional intelligence: it learns how your brain works and says things the way you need to hear them.">
-              <Bullet theme={theme} text="Takes about 2 minutes." />
-              <Bullet theme={theme} text="You can change anything later in Settings (☰ on the Chat screen)." />
-              <Bullet theme={theme} text="Only you can see your data." />
+            <Page theme={theme} title="Hey. I'm Authentic."
+              body="I'm yours. Ask me anything, write with me, plan your week, think out loud. The more I learn about you, the less you'll have to explain, and the more my answers sound like they come from someone who gets you.">
+              <Bullet theme={theme} text="Two minutes, and you can skip anything." />
+              <Bullet theme={theme} text="Change it all later: ☰ on the Chat screen, then Settings." />
+              <Bullet theme={theme} text="What I learn about you stays private to you." />
             </Page>
           )}
 
           {step === 2 && (
-            <Page theme={theme} title="What should it call you?" body="Your first name is enough.">
+            <Page theme={theme} title="What should I call you?" body="Your first name is plenty.">
               <TextInput value={name} onChangeText={setName} placeholder="First name" placeholderTextColor={theme.muted}
                 autoFocus autoCapitalize="words" returnKeyType="next" onSubmitEditing={next}
                 style={{ color: theme.text, fontSize: 18, backgroundColor: theme.surface, borderRadius: 14, borderWidth: 1, borderColor: theme.border, padding: 14 }} />
@@ -99,7 +99,7 @@ export default function Setup() {
           )}
 
           {step === 3 && (
-            <Page theme={theme} title="How does your brain work?" body="This is what makes Authentic yours. Tap everything that fits (pick as many as you want), or skip any.">
+            <Page theme={theme} title="How does your brain work?" body="This is what makes me yours. Tap everything that fits (pick as many as you want), or skip any.">
               <Question theme={theme} q="When it's hard news, tell me…" options={HARD_NEWS} value={news} onPick={setNews} />
               <Question theme={theme} q="I take things in best when it's…" options={TAKE_IN} value={takeIn} onPick={setTakeIn} />
               <Question theme={theme} q="When I'm stressed, I need you to…" options={WHEN_STRESSED} value={stress} onPick={setStress} />
@@ -151,15 +151,15 @@ export default function Setup() {
           {step === 4 && (
             <Page theme={theme} title="Ask anything: type or talk" body="The Chat tab is home.">
               <Bullet theme={theme} text="Type in the box at the bottom and tap ↑ to send." />
-              <Bullet theme={theme} text="Tap Talk (next to the box when it's empty) to have a spoken conversation, like a phone call. Tap the circle to interrupt, ✕ to end." />
-              <Bullet theme={theme} text="Under the box, pick how it thinks: faster answers or its deepest thinking." />
+              <Bullet theme={theme} text="Tap Talk (next to the box when it's empty) to talk out loud, like a phone call. Tap the circle to interrupt, ✕ to end." />
+              <Bullet theme={theme} text="Under the box, pick how I think: faster answers or my deepest thinking." />
               <Bullet theme={theme} text="Tap + to add a photo, take one with the camera, or attach a file like a PDF." />
               <Bullet theme={theme} text="✎ at the top starts a new chat. ☰ shows all your past chats, saved automatically." />
             </Page>
           )}
 
           {step === 5 && (
-            <Page theme={theme} title="Connect your life" body="The more it knows, the more specific it gets. Everything stays private to you.">
+            <Page theme={theme} title="Connect your life" body="The more I know, the more specific I get. Everything stays private to you.">
               <Bullet theme={theme} text="Settings → Your data → allow Calendar, Reminders and Contacts → Sync now." />
               <Bullet theme={theme} text="Then ask things like “What's my week look like?” or “When is Sarah's birthday?”" />
               <Bullet theme={theme} text="Today tab: your calendar, reminders and to-dos in one calm list." />
@@ -168,7 +168,7 @@ export default function Setup() {
           )}
 
           {step === 6 && (
-            <Page theme={theme} title="Replies in your voice" body="Authentic writes replies to your texts and emails the way you would.">
+            <Page theme={theme} title="Replies in your voice" body="I write replies to your texts and emails the way you would.">
               <Bullet theme={theme} text="Settings → Replies → paste a message or add a screenshot. It writes your reply, ready to send." />
               <Bullet theme={theme} text="Want it to answer on its own? Replies has a 3-minute iPhone Shortcut setup. Anything about money, plans or something personal always waits for you." />
               <Action theme={theme} label="Open Replies now" onPress={() => router.push('/replies')} />
@@ -176,16 +176,16 @@ export default function Setup() {
           )}
 
           {step === 7 && (
-            <Page theme={theme} title="It gets to know you" body="The You tab shows everything Authentic knows about you.">
-              <Bullet theme={theme} text="As you talk, it remembers the important things you tell it, so you never have to repeat yourself." />
+            <Page theme={theme} title="I get to know you" body="The You tab shows everything I know about you.">
+              <Bullet theme={theme} text="As we talk, I remember the important things you tell me, so you never have to repeat yourself." />
               <Bullet theme={theme} text="See, edit or delete any memory there, or type something you want it to know." />
               <Bullet theme={theme} text="Your photos and files live there too. Everything is private to you." />
             </Page>
           )}
 
           {step === 8 && (
-            <Page theme={theme} title="You're set" body="Authentic is free. Ask anything, any time, and it keeps getting to know you.">
-              <Bullet theme={theme} text="Try: “Here's what's on my mind…” or tap Talk and just start talking." />
+            <Page theme={theme} title="You're set" body="Ask me anything, any time. I keep getting to know you.">
+              <Bullet theme={theme} text="Try “Here's what's on my mind…” or tap Talk and just start talking." />
               <Bullet theme={theme} text="See this guide again anytime: Settings → Setup guide." />
             </Page>
           )}
