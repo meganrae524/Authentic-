@@ -261,7 +261,7 @@ export async function streamFree(
 ): Promise<FreeResult> {
   // Start slim if the full request is clearly bigger than the free tier allows (~4 characters per token).
   const size = (sys: string, msgs: AnyMsg[]) => sys.length + msgs.reduce((n, m) => n + textOf(m.content).length, 0);
-  let slim = !!opts.slim && size(system, messages) > 14000;
+  let slim = !!opts.slim && size(system, messages) > 24000;
   const S = () => (slim && opts.slim ? opts.slim.system : system);
   const SP = () => (slim && opts.slim ? opts.slim.systemPrivate : systemPrivate);
   const M = () => (slim && opts.slim ? opts.slim.messages : messages);
