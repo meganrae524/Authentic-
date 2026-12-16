@@ -127,24 +127,26 @@ function Card(p: ToolProps & { tool: Tool; wide: boolean; floating?: boolean }) 
   const { theme } = useTheme();
   const { tool, wide } = p;
   const mode = p.state.takeoverMode;
+  const order: TakeoverMode[] = ['half', 'full', 'floating'];
+  const next = MODES.find((m) => m.mode === order[(order.indexOf(mode) + 1) % order.length]) ?? MODES[1];
+  // Lifted card with an accent edge, so it pops off the background instead of blending in.
+  const edge = /^#[0-9a-f]{6}$/i.test(p.tint) ? `${p.tint}66` : theme.border;
   return (
     <View style={{
-      flex: 1, backgroundColor: theme.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.border, overflow: 'hidden',
+      flex: 1, backgroundColor: theme.raised, borderRadius: 20, borderWidth: 1, borderColor: edge, overflow: 'hidden',
       marginRight: wide ? 14 : 0,
+      shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8,
     }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border, gap: 6 }}>
+      <View style={{ height: 3, backgroundColor: p.tint }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: theme.border, gap: 6 }}>
         <Text style={{ color: p.tint, fontSize: 14, fontWeight: '800', fontFamily: tool === 'code' ? MONO : undefined }}>{ICON[tool]}</Text>
         <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700', flex: 1 }} numberOfLines={1}>{STAGE_TITLE[tool]}</Text>
-        {MODES.map((m) => {
-          const on = m.mode === mode;
-          return (
-            <Pressable key={m.mode} onPress={() => p.dispatch({ type: 'mode', mode: m.mode })} hitSlop={6}
-              accessibilityRole="button" accessibilityLabel={m.label} accessibilityState={{ selected: on }}
-              style={({ pressed }) => ({ width: 30, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? theme.raised : pressed ? theme.raised : 'transparent', borderWidth: on ? 1 : 0, borderColor: p.tint })}>
-              <Text style={{ color: on ? theme.text : theme.muted, fontSize: 15 }}>{m.glyph}</Text>
-            </Pressable>
-          );
-        })}
+        {/* One size button instead of three: each tap moves to the next size (share → full → small card). */}
+        <Pressable onPress={() => p.dispatch({ type: 'mode', mode: next.mode })} hitSlop={6}
+          accessibilityRole="button" accessibilityLabel={next.label}
+          style={({ pressed }) => ({ width: 30, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? theme.raised : 'transparent' })}>
+          <Text style={{ color: theme.soft, fontSize: 15 }}>{next.glyph}</Text>
+        </Pressable>
         <Pressable onPress={() => p.dispatch({ type: 'close', answerId: p.answerId })} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Close ${STAGE_TITLE[tool]}`}
           style={({ pressed }) => ({ width: 30, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? theme.raised : 'transparent' })}>
           <Text style={{ color: theme.muted, fontSize: 15 }}>✕</Text>

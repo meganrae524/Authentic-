@@ -361,10 +361,11 @@ export default function Chat() {
           <IconButton glyph="✎" label="New chat" onPress={newChat} />
         </Animated.View>
         <Animated.View style={{ alignItems: 'center', opacity: chrome }}>
-          <Wordmark size={26} center color={ringOn ? barText : undefined} line={ringOn ? barText : undefined} />
-          <Text style={{ color: barMuted, fontSize: 11, marginTop: 4, letterSpacing: 0.3 }}>{TAGLINE}</Text>
+          <Wordmark size={34} center color={ringOn ? barText : undefined} line={ringOn ? barText : undefined} />
+          {/* Tagline only on the welcome screen, so the bar stays clean once a chat is going */}
+          {onHome ? <Text style={{ color: barMuted, fontSize: 11, marginTop: 5, letterSpacing: 0.3 }}>{TAGLINE}</Text> : null}
         </Animated.View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: 2 }}>
           {FEEL ? (
             <View style={{ opacity: focus ? 0.45 : 1 }}>
               <IconButton glyph="◐" label={focus ? 'Leave Deep Focus' : 'Deep Focus: only the words'} onPress={() => setFocus((f) => !f)} />
@@ -509,10 +510,11 @@ function IconButton({ glyph, label, onPress }: { glyph: string; label: string; o
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => ({
-        width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: pressed ? theme.raised : theme.surface, borderWidth: 1, borderColor: theme.border,
+        // Plain icons (no circles) so the logo is the one thing that stands out up top.
+        width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: pressed ? theme.raised : 'transparent',
       })}>
-      <Text style={{ color: theme.text, fontSize: 18 }}>{glyph}</Text>
+      <Text style={{ color: theme.soft, fontSize: 19 }}>{glyph}</Text>
     </Pressable>
   );
 }
