@@ -87,6 +87,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="know" />
               <Stack.Screen name="hub" />
               <Stack.Screen name="day" />
+              <Stack.Screen name="mail" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
           </SpaceProvider>

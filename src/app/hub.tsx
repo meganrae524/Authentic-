@@ -8,7 +8,8 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
-import { DAY_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { mailStatus } from '@/lib/mail';
+import { DAY_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, MAIL_ENABLED, WORK_ENABLED } from '@/lib/flags';
 
 type Item = { icon: string; label: string; blurb: string; href: Href; show?: boolean };
 type Group = { title: string; items: Item[] };
@@ -17,6 +18,9 @@ export default function Hub() {
   const { theme } = useTheme();
   const [owner, setOwner] = useState(false);
   useEffect(() => { isOwner().then(setOwner); }, []);
+  // Email stays hidden until its server function is deployed (supabase/functions/mail).
+  const [mailOk, setMailOk] = useState(false);
+  useEffect(() => { mailStatus().then(() => setMailOk(true)).catch(() => {}); }, []);
 
   const groups: Group[] = [
     { title: 'Talk', items: [
@@ -31,6 +35,7 @@ export default function Hub() {
     ] },
     { title: 'Work', items: [
       { icon: '#', label: 'Authentic Workforce', blurb: 'Your team, channels and DMs', href: '/workspace' },
+      { icon: '✉', label: 'Email', blurb: 'Gmail and Outlook, triaged', href: '/mail', show: MAIL_ENABLED && mailOk },
       { icon: '✦', label: 'Slack & Teams', blurb: 'Triage your connected inboxes', href: '/work', show: WORK_ENABLED },
       { icon: '⌕', label: 'Research', blurb: 'OSINT research tools', href: '/osint', show: OSINT_ENABLED },
     ] },
