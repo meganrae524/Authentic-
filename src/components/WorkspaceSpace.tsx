@@ -4,8 +4,9 @@
 // mentions, typing and online dots, search, quick jump (Cmd/Ctrl+K), plus AI catch-up and reply drafts.
 // Wide screens get three panes; phones get one at a time.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import type { Theme } from '@/lib/theme';
@@ -20,13 +21,13 @@ import {
   catchMeUp, dayLabel, draftReplyTo, filterMessages, mentions, recentWorkspaceMessages, searchWorkspace, toRows, toggleIn, unreadCounts, watchWorkspace, wsPrefs, type Row,
 } from '@/lib/workspaceTools';
 import {
-  MORE_EMOJI, QUICK_EMOJI, applySlash, dmPartner, editMessage, isDm, joinPresence, joinTyping, listMembers, listPins, listReactions, listSaved, openDm, probe,
+  BUILD_ASKS, MORE_EMOJI, QUICK_EMOJI, applySlash, buildPrompt, huddleMessage, dmPartner, editMessage, isDm, joinPresence, joinTyping, listMembers, listPins, listReactions, listSaved, openDm, probe,
   savedIds, setMyStatus, setPinned, setSaved, tally, toggleReaction, updateChannel, watchReactions, type Member, type Reaction,
 } from '@/lib/workforcePlus';
 
 const WIDE = 900;
 const nowIso = () => new Date().toISOString();
-type View_ = 'channel' | 'saved' | 'pins';
+type View_ = 'channel' | 'saved' | 'pins' | 'people';
 
 export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Workspace; onBack: () => void }) {
   const wide = useWindowDimensions().width >= WIDE;
@@ -68,6 +69,7 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
   const [stEmoji, setStEmoji] = useState('');
   const [stText, setStText] = useState('');
   const [descEdit, setDescEdit] = useState<string | null>(null);
+  const [buildOpen, setBuildOpen] = useState(false);
   const list = useRef<FlatList<Row>>(null);
   const typing = useRef<{ ping: () => void; stop: () => void } | null>(null);
 
@@ -182,6 +184,16 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
     if (!ch) return;
     try { await updateChannel(ch.id, { archived: !ch.archived }); const next = { ...ch, archived: !ch.archived }; setCh(next); setChannels((a) => a.map((x) => (x.id === ch.id ? next : x))); } catch (e) { fail(e); }
   };
+  const startHuddle = async () => {
+    if (!ch) return;
+    try { await sendMessage(ws, ch.id, huddleMessage(me.name, ch.id), me.name); setErr(''); } catch (e) { fail(e); }
+  };
+  const buildWith = (ask: string) => {
+    if (!ch) return;
+    setBuildOpen(false);
+    router.push({ pathname: '/', params: { q: buildPrompt(ask, ch.name, msgs) } });
+  };
+  const markAllRead = () => { const t = nowIso(); channels.forEach((c) => wsPrefs.setRead(ws.id, c.id, t)); setRead(Object.fromEntries(channels.map((c) => [c.id, t]))); };
   const startEdit = (m: WsMessage) => { setEditing(m); setText(m.body); };
 
   useEffect(() => {
@@ -249,6 +261,12 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
             <Text style={{ color: view === 'saved' ? theme.accent : theme.soft, fontSize: 15, fontWeight: '600', fontFamily: SANS }}>{`Saved items${saved.length ? ` (${saved.length})` : ''}`}</Text>
           </Pressable>
         ) : null}
+        {feats ? (
+          <Pressable onPress={() => { setView('people'); setThread(null); setShowSide(false); }} accessibilityRole="button" style={{ paddingVertical: 7, paddingHorizontal: 10, borderRadius: 12, backgroundColor: view === 'people' ? theme.accentSoft : 'transparent' }}>
+            <Text style={{ color: view === 'people' ? theme.accent : theme.soft, fontSize: 15, fontWeight: '600', fontFamily: SANS }}>{`People (${members.length})`}</Text>
+          </Pressable>
+        ) : null}
+        {Object.keys(unread).length ? <Pressable onPress={markAllRead} accessibilityRole="button" style={{ paddingHorizontal: 10 }}><Text style={{ color: theme.accent, fontSize: 13, fontWeight: '600' }}>Mark everything read</Text></Pressable> : null}
         {pins.length ? (
           <View style={{ gap: 2 }}><Text style={{ ...label, paddingHorizontal: 10 }}>Pinned</Text>{channels.filter((c) => pins.includes(c.id)).map(chanRow)}</View>
         ) : null}
@@ -309,7 +327,7 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
           ) : null}
           {mine ? (
             <View style={{ backgroundColor: theme.accent, borderRadius: 20, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10, maxWidth: '85%', borderWidth: 1, borderColor: theme.accentRing }}>
-              <Text selectable style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{m.body}</Text>
+              <Text selectable style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{linkify(m.body)}</Text>
             </View>
           ) : (
             <View style={{ maxWidth: '92%', paddingLeft: r.compact ? 34 : 34, borderLeftWidth: hit ? 3 : 0, borderLeftColor: theme.accent, marginLeft: hit ? 28 : 0 }}>
@@ -364,7 +382,7 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
       <Text style={{ color: theme.muted, fontSize: 12, minHeight: 15 }}>{typers.length ? `${typers.slice(0, 2).join(' and ')} ${typers.length > 1 ? 'are' : 'is'} typing…` : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
         <TextInput value={text} onChangeText={(t) => { setText(t); typing.current?.ping(); }} multiline editable={!ch?.archived}
-          placeholder={ch?.archived ? 'This channel is archived' : thread ? 'Reply in thread' : `Message ${ch ? chTitle(ch) : ''}  (@ to mention, /shrug)`} placeholderTextColor={theme.muted}
+          placeholder={ch?.archived ? 'This channel is archived' : thread ? 'Reply in thread' : `Message ${ch ? chTitle(ch) : ''}  (@ to mention, /poll, /shrug)`} placeholderTextColor={theme.muted}
           onKeyPress={(e) => { const k = e.nativeEvent as unknown as { key: string; shiftKey?: boolean }; if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) { e.preventDefault?.(); send(); } }}
           style={{ ...input, flex: 1, maxHeight: 140, borderRadius: 22, paddingVertical: 11, fontSize: 16 }} />
         <Chip theme={theme} solid big label={editing ? 'Save' : 'Send'} onPress={send} />
@@ -373,7 +391,7 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
   );
 
   const searching = findOpen && findAll !== null;
-  const head = view === 'saved' ? 'Saved items' : view === 'pins' ? 'Pinned messages' : ch ? chTitle(ch) : '';
+  const head = view === 'people' ? 'People' : view === 'saved' ? 'Saved items' : view === 'pins' ? 'Pinned messages' : ch ? chTitle(ch) : '';
   const msgCard = (m: WsMessage) => (
     <Pressable key={m.id} onPress={() => goTo(m)} accessibilityRole="button" style={{ backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, padding: 12, gap: 2 }}>
       <Text style={{ color: theme.muted, fontSize: 12 }}>{`${channels.find((c) => c.id === m.channel_id)?.name ?? ''} · ${m.author_name} · ${dayLabel(m.created_at)} ${timeLabel(m.created_at)}`}</Text>
@@ -387,6 +405,8 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
         <Text style={{ color: theme.text, ...display(22), flex: 1 }} numberOfLines={1}>{head}</Text>
         {ch && view !== 'saved' && !isDm(ch) ? <Chip theme={theme} label={pins.includes(ch.id) ? 'Unpin channel' : 'Pin channel'} onPress={() => togglePin(ch.id)} /> : null}
         {feats && ch && view !== 'saved' ? <Chip theme={theme} active={view === 'pins'} label={`Pins${pinnedMsgs.length ? ` (${pinnedMsgs.length})` : ''}`} onPress={() => setView(view === 'pins' ? 'channel' : 'pins')} /> : null}
+        {ch && view === 'channel' ? <Chip theme={theme} label="Huddle" onPress={startHuddle} /> : null}
+        {ch && view === 'channel' ? <Chip theme={theme} active={buildOpen} label="Build with Authentic" onPress={() => setBuildOpen((v) => !v)} /> : null}
         <Chip theme={theme} solid label={busy === 'catch' ? 'Reading…' : 'Catch me up'} onPress={runCatchUp} />
         <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button"><Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>Back</Text></Pressable>
       </View>
@@ -407,7 +427,28 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
           <TextInput value={filter} onChangeText={setFilter} placeholder={`Filter ${chTitle(ch)}`} placeholderTextColor={theme.muted} style={input} />
         </View>
       ) : null}
-      {view === 'saved' ? (
+      {buildOpen ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingTop: 8 }}>
+          {BUILD_ASKS.map((b) => <Chip key={b.label} theme={theme} label={b.label} onPress={() => buildWith(b.ask)} />)}
+        </View>
+      ) : null}
+      {view === 'people' ? (
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+          {members.map((u) => (
+            <View key={u.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, padding: 12 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.accentSoft, borderWidth: 1, borderColor: theme.accentRing, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: theme.accent, fontWeight: '700' }}>{u.display_name.slice(0, 1).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: theme.text, fontWeight: '700', fontSize: 16, fontFamily: SANS }}>{`${u.display_name}${u.user_id === me.id ? ' (you)' : ''}`}</Text>
+                <Text style={{ color: theme.muted, fontSize: 13 }}>{`${online.includes(u.user_id) ? 'Online' : 'Offline'}${u.status_text ? ` · ${u.status_emoji ?? ''} ${u.status_text}` : ''}`}</Text>
+              </View>
+              {u.user_id !== me.id ? <Chip theme={theme} label="Message" onPress={() => startDm(u)} /> : null}
+            </View>
+          ))}
+          <Text style={{ color: theme.muted, fontSize: 13 }}>{`Invite code: ${ws.invite_code}`}</Text>
+        </ScrollView>
+      ) : view === 'saved' ? (
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
           {savedList.map(msgCard)}
           {!savedList.length ? <Text style={{ color: theme.muted }}>Nothing saved yet. Tap Save on any message to keep it here.</Text> : null}
@@ -488,6 +529,12 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
       {overlay}
     </SafeAreaView>
   );
+}
+
+/** Makes links in your own bubble tappable (others' messages already are, through Markdown). */
+function linkify(body: string) {
+  return body.replace(/\*\*/g, '').split(/(https?:\/\/[^\s)]+)/g).map((p, i) => (/^https?:\/\//.test(p)
+    ? <Text key={i} onPress={() => Linking.openURL(p)} style={{ textDecorationLine: 'underline', fontWeight: '700' }}>{p}</Text> : p));
 }
 
 /** Authentic's pill chip, the same one the chat uses under answers. */
