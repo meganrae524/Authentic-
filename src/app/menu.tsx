@@ -31,12 +31,12 @@ export default function Menu() {
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+  // Spaces are a lens: the list opens on the Space you're in, and picking one here moves the whole app there.
+  const { space, setSpace } = useSpace();
   const [adding, setAdding] = useState(false);
   const [owner, setOwner] = useState(false);
   useEffect(() => { isOwner().then(setOwner); }, []);
   const [notice, setNotice] = useState('');
-  // Spaces are a lens: the list opens on the Space you're in, and picking one here moves the whole app there.
-  const { space, setSpace } = useSpace();
 
   const load = useCallback((s: string, sp: SpaceKey) => {
     listConversations(s, sp).then((c) => { setChats(c); setError(''); }).catch(() => setError("Couldn't load your chats. Pull down or reopen to try again."));
@@ -101,11 +101,26 @@ export default function Menu() {
   };
 
   const actions = (c: Conversation) => {
-    if (Platform.OS === 'web') { remove(c); return; }
+    if (Platform.OS === 'web') {
+      // Web has no action sheet, so offer the same choices as a numbered prompt.
+      const picks: [string, () => void][] = [
+        ['Rename', () => setRenaming({ id: c.id, title: c.title })],
+        ['Move to a Space', () => {
+          const sp = SPACES.filter((x) => x.key !== 'all');
+          const n = Number(globalThis.prompt?.(`Move "${c.title}" to which Space?\n\n${sp.map((x, i) => `${i + 1}. ${x.name}`).join('\n')}\n0. No Space`));
+          if (n === 0) moveTo(c, 'all'); else if (n >= 1 && n <= sp.length) moveTo(c, sp[n - 1].key);
+        }],
+        ...(EXPORT_ENABLED ? ([['Copy as text', () => copyChat(c)], ['Export', () => exportChat(c)]] as [string, () => void][]) : []),
+        ['Delete', () => remove(c)],
+      ];
+      const n = Number(globalThis.prompt?.(`${c.title}\n\n${picks.map(([l], i) => `${i + 1}. ${l}`).join('\n')}\n\nType a number`));
+      if (n >= 1 && n <= picks.length) picks[n - 1][1]();
+      return;
+    }
     Alert.alert(c.title, c.space ? `In ${spaceName(c.space)}` : undefined, [
       { text: 'Rename', onPress: () => setRenaming({ id: c.id, title: c.title }) },
-      ...(EXPORT_ENABLED ? [{ text: 'Copy as text', onPress: () => copyChat(c) }, { text: 'Export', onPress: () => exportChat(c) }] : []),
       { text: 'Move to a Space', onPress: () => chooseSpace(c) },
+      ...(EXPORT_ENABLED ? [{ text: 'Copy as text', onPress: () => copyChat(c) }, { text: 'Export', onPress: () => exportChat(c) }] : []),
       { text: 'Delete', style: 'destructive' as const, onPress: () => remove(c) },
       { text: 'Cancel', style: 'cancel' },
     ]);
