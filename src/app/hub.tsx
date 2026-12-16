@@ -8,7 +8,8 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
-import { DAY_ENABLED, EWAY_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED, healthReady } from '@/lib/flags';
+import { healthReady } from '@/lib/health';
+import { DAY_ENABLED, EWAY_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 
 type Item = { icon: string; label: string; blurb: string; href: Href; show?: boolean };
 type Group = { title: string; items: Item[] };
