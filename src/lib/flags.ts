@@ -30,3 +30,7 @@ export const EXPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_E
 // Your day (daily read) and Getting started guide: web and Android now. Off in the iPhone app until App Store
 // review is through. Turn on with EXPO_PUBLIC_DAY_IOS=1.
 export const DAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_DAY_IOS === '1';
+
+// Vault (documents and medical records behind Face ID): web and Android now. Off in the iPhone app until App Store
+// review is through. Turn on with EXPO_PUBLIC_VAULT_IOS=1.
+export const VAULT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_VAULT_IOS === '1';
