@@ -8,9 +8,9 @@ export type Tier = 'free' | 'go' | 'plus' | 'max' | 'owner';
 
 export const PLAN_INFO: Record<Tier, { name: string; price?: string; perks: string }> = {
   free: { name: 'Free', perks: 'Knows you · web sources · photos & files · voice · a fair daily share' },
-  go: { name: 'Authentic Go', price: process.env.EXPO_PUBLIC_GO_PRICE || '$7.99/month', perks: 'Sonnet as your default · Deeper thinking · more answers' },
-  plus: { name: 'Authentic Plus', price: process.env.EXPO_PUBLIC_PLUS_PRICE || '$19.99/month', perks: 'Opus · Deeper thinking · about 7× Free' },
-  max: { name: 'Authentic Max', price: process.env.EXPO_PUBLIC_MAX_PRICE || '$99.99/month', perks: 'Every model incl. Fable · Max thinking · about 35× Free' },
+  go: { name: 'Authentic Go', price: process.env.EXPO_PUBLIC_GO_PRICE || '$7.99/month', perks: 'Smart as your default · Deeper thinking · more answers' },
+  plus: { name: 'Authentic Plus', price: process.env.EXPO_PUBLIC_PLUS_PRICE || '$19.99/month', perks: 'Deep model · Deeper thinking · about 7× Free' },
+  max: { name: 'Authentic Max', price: process.env.EXPO_PUBLIC_MAX_PRICE || '$99.99/month', perks: 'Every model incl. Deepest · Max thinking · about 35× Free' },
   owner: { name: 'Owner', perks: 'Everything, unlimited' },
 };
 

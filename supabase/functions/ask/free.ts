@@ -242,6 +242,11 @@ export async function loadFreeKeys(admin: any) {
   KEYS.loadedAt = Date.now();
 }
 
+/** Which free engines have a key (never the keys themselves). Used by the E-Way screen. */
+export function freeStatus() {
+  return { groq: !!KEYS.groq, gemini: !!KEYS.gemini, cerebras: !!KEYS.cerebras, openrouter: !!KEYS.openrouter };
+}
+
 export function freeAvailable() {
   return !!(KEYS.groq || KEYS.gemini || KEYS.cerebras || KEYS.openrouter);
 }
