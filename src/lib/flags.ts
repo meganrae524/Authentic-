@@ -27,6 +27,10 @@ export const KNOW_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_KNO
 // until App Store review is through. Turn it on with EXPO_PUBLIC_EXPORT_IOS=1.
 export const EXPORT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_EXPORT_IOS === '1';
 
+// E-Way (which free AI engines are live, plus a live test): web and Android now. Off in the iPhone app until App
+// Store review is through. Turn on with EXPO_PUBLIC_EWAY_IOS=1.
+export const EWAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_EWAY_IOS === '1';
+
 // Your day (daily read) and Getting started guide: web and Android now. Off in the iPhone app until App Store
 // review is through. Turn on with EXPO_PUBLIC_DAY_IOS=1.
 export const DAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_DAY_IOS === '1';

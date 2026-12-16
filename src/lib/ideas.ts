@@ -41,7 +41,7 @@ export function ideasSummary(r: Awaited<ReturnType<typeof triageIdeas>>): string
   const line = (i: Item) => `- **${i.idea}**${i.why ? `: ${i.why}` : ''}`;
   const parts: string[] = [];
   parts.push(r.queued.length ? `**Queued to build (${r.queued.length}):**\n${r.queued.map((i) => `- ${i.idea}`).join('\n')}` : '**Nothing was safe to build on its own.**');
-  if (r.human.length) parts.push(`**Needs you or Claude (${r.human.length}):**\n${r.human.map(line).join('\n')}`);
+  if (r.human.length) parts.push(`**Needs you (${r.human.length}):**\n${r.human.map(line).join('\n')}`);
   if (r.skipped.length) parts.push(`**Skipped (${r.skipped.length}):**\n${r.skipped.map(line).join('\n')}`);
   parts.push('The queued ones build and go live on their own within about 30 minutes. See Menu → Build list.');
   return parts.join('\n\n');

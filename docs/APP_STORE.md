@@ -71,7 +71,7 @@ First release.
 ## App Review information
 
 - **Sign-in required:** Yes
-- **Demo account:** create a test account in the app (Create account), confirm its email, then enter that email and password here. Tell Claude the email so it can put the account on Max, so reviewers see every model.
+- **Demo account:** create a test account in the app (Create account), confirm its email, then enter that email and password here. Tell Authentic's builder the email so it can put the account on Max, so reviewers see every model.
 - **Notes:**
   > Authentic is a personal AI assistant. Sign in with the demo account above, then type a question in Chat. Calendar, Reminders and Contacts are optional and only read after the user taps Connect in Settings. Account deletion: Settings → Delete account. App icon switching is in Settings → App icon. Settings → Your plan shows the free monthly allowance and links (US storefront) to optional web subscriptions.
 
@@ -94,7 +94,7 @@ Data used to track you: **No**.
 | User Content → Photos or Videos (photos you attach to ask about) | Yes | Yes | App functionality |
 | Usage Data → Product interaction (per-answer usage counts for plan limits) | Yes | Yes | App functionality |
 
-AI sharing: your messages, attachments and saved context are sent to third-party AI providers (Groq, Google Gemini, Anthropic) to write answers. The app shows an agreement screen before first use (AI_CONSENT_ENABLED in `src/lib/flags.ts`). Apple's 2025 rule 5.1.2(i) requires this.
+AI sharing: your messages, attachments and saved context are sent to third-party AI providers (Groq, Google Gemini) to write answers. The app shows an agreement screen before first use (AI_CONSENT_ENABLED in `src/lib/flags.ts`). Apple's 2025 rule 5.1.2(i) requires this.
 
 Not collected: location, health, financial info (cards are handled by Stripe, never by Authentic), browsing history, search history, diagnostics.
 

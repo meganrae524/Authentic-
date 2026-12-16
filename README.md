@@ -4,7 +4,7 @@
 
 ### AI that understands *you*, not just your question.
 
-Everything you use ChatGPT and Claude for, with two things none of them have:<br/>
+Everything you use ChatGPT and other AI apps for, with two things none of them have:<br/>
 **emotional intelligence that learns how your mind works,**<br/>
 **and your whole life connected in one place so it actually knows you.**<br/>
 **Then it becomes your twin.**
@@ -412,7 +412,7 @@ Every Space in Authentic is a different part of your life, and every answer is s
 | **Personal** | "Plan my week around my energy." · "What have I been putting off?" · "Help me write my memoir." |
 | **Everything** | Anything at all. It sees your whole life at once and pulls in only what this question needs. |
 
-And everything ChatGPT, Claude and Gemini do is here too: writing, research with live sources, coding, brainstorming, analyzing photos and PDFs, voice. The difference is that here, the answer is *yours*.
+And everything the big AI apps do is here too: writing, research with live sources, coding, brainstorming, analyzing photos and PDFs, voice. The difference is that here, the answer is *yours*.
 
 ## Why I built it
 
@@ -429,7 +429,7 @@ So I built the AI I wanted. Same depth as the best models in the world, plus the
 - **Never goes down.** If one AI model is busy, it switches to the next one automatically, without you noticing.
 - **Picks the right brain.** Live questions go to web search with sources (about 15 seconds, because it actually reads the pages). Photos go to a model that can see. PDFs are read on Authentic's own server. Everything else goes to the fastest deep model.
 - **Remembers where you left off.** Every chat is saved, and it reopens your most recent conversation.
-- **Free to start, more when you want it.** The Free plan knows you, searches the web, reads your photos and files and does voice, with a fair daily share. Want more? **Authentic Go**, **Plus** and **Max** add Claude's Sonnet, Opus and Fable models and deeper thinking. Plans are sold on the website only, never inside the iPhone app.
+- **Free to start, more when you want it.** The Free plan knows you, searches the web, reads your photos and files and does voice, with a fair daily share. Want more? **Authentic Go**, **Plus** and **Max** add the Smart, Deep and Deepest modes and deeper thinking. Plans are sold on the website only, never inside the iPhone app.
 
 ## Private by design
 
@@ -471,7 +471,7 @@ flowchart LR
 |---|---|
 | App | Expo SDK 58 · React Native · Expo Router · TypeScript (strict) · streaming answers · voice · camera, photos and files |
 | Backend | Supabase: Postgres with row-level security, Auth, Storage and Edge Functions (Deno) |
-| AI | Free plan: an engine on Groq that switches models automatically (gpt-oss-120b for deep answers, built-in browser search for live facts with citations, Qwen for photos). Paid plans: Claude Haiku, Sonnet, Opus and Fable, with a monthly allowance per plan. PDF text is extracted server-side (unpdf). The mood read runs on-device. |
+| AI | Free plan: an engine on Groq that switches models automatically (gpt-oss-120b for deep answers, built-in browser search for live facts with citations, Qwen for photos). Every plan runs on the same free open-model engines; plans unlock modes and depth. No Claude or Anthropic API is used. PDF text is extracted server-side (unpdf). The mood read runs on-device. |
 | Payments | Stripe payment links on the web, with a webhook that upgrades the plan. Never shown on iOS (App Store Guideline 3.1.1). |
 | Ship | EAS Build and Submit to the App Store; web on EAS Hosting |
 
