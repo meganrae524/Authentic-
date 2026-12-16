@@ -38,3 +38,6 @@ export const DAY_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_DAY_
 // Vault (documents and medical records behind Face ID): web and Android now. Off in the iPhone app until App Store
 // review is through. Turn on with EXPO_PUBLIC_VAULT_IOS=1.
 export const VAULT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_VAULT_IOS === '1';
+// Model picker (Haiku / Sonnet / Opus / Fable + thinking depth) in the chat box: web and Android now. Off in the
+// iPhone app until App Store review is through. Turn on with EXPO_PUBLIC_MODEL_PICKER_IOS=1.
+export const MODEL_PICKER_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_MODEL_PICKER_IOS === '1';
