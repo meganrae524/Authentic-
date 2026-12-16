@@ -9,7 +9,8 @@ import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
 import { healthReady } from '@/lib/health';
-import { DAY_ENABLED, EWAY_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { supabase } from '@/lib/supabase';
+import { DAY_ENABLED, EWAY_ENABLED, FRIENDS_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, OSINT_ENABLED, VAULT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 
 type Item = { icon: string; label: string; blurb: string; href: Href; show?: boolean };
 type Group = { title: string; items: Item[] };
@@ -21,6 +22,9 @@ export default function Hub() {
   // Health stays hidden until its table exists (supabase/migrations/20261216c_health_log.sql).
   const [healthOk, setHealthOk] = useState(false);
   useEffect(() => { healthReady().then(setHealthOk); }, []);
+  // Friends stays hidden until its database tables exist (see supabase/migrations/20261216b_friends.sql).
+  const [friendsReady, setFriendsReady] = useState(false);
+  useEffect(() => { supabase.from('friend_profiles').select('user_id').limit(1).then(({ error }) => setFriendsReady(!error)); }, []);
 
   const groups: Group[] = [
     { title: 'Talk', items: [
@@ -32,6 +36,8 @@ export default function Hub() {
       { icon: '☾', label: 'Your day', blurb: 'Daily read and getting started', href: '/day', show: DAY_ENABLED },
       { icon: '◎', label: 'You', blurb: 'Memories and files', href: '/you' },
       { icon: '✚', label: 'Health', blurb: 'Log sleep, steps, water, energy', href: '/health', show: HEALTH_ENABLED && healthOk },
+      { icon: '♡', label: 'Friends', blurb: 'Add friends and see how you match', href: '/friends', show: FRIENDS_ENABLED && friendsReady },
+      { icon: '🔒', label: 'Vault', blurb: 'Documents and medical records, behind Face ID', href: '/vault', show: VAULT_ENABLED },
       { icon: '✦', label: 'Know yourself', blurb: 'Quick, private tests', href: '/know', show: KNOW_ENABLED },
     ] },
     { title: 'Work', items: [

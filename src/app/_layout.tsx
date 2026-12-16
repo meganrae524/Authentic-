@@ -88,6 +88,8 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="hub" />
               <Stack.Screen name="day" />
               <Stack.Screen name="health" />
+              <Stack.Screen name="friends" />
+              <Stack.Screen name="vault" />
               <Stack.Screen name="eway" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
