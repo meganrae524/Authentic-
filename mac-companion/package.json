@@ -20,7 +20,7 @@
     "files": ["src/**/*", "package.json"],
     "mac": {
       "category": "public.app-category.productivity",
-      "target": ["dmg", "zip"],
+      "target": ["zip"],
       "identity": null,
       "icon": "build/icon.png",
       "extendInfo": {
@@ -30,7 +30,6 @@
         "NSAppleEventsUsageDescription": "Authentic Companion types your dictation into the app you're using."
       }
     },
-    "dmg": { "title": "Authentic Companion" },
     "artifactName": "Authentic-Companion-${version}-${arch}.${ext}"
   }
 }

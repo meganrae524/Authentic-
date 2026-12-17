@@ -11,7 +11,7 @@ permissions:
   contents: write
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
@@ -31,16 +31,15 @@ jobs:
       - name: Check it is an Intel build
         run: |
           ls -la dist
-          file "dist/mac/Authentic Companion.app/Contents/MacOS/Authentic Companion" | tee /dev/stderr | grep -q x86_64
+          file "dist/mac/Authentic Companion.app/Contents/MacOS/Authentic Companion" | tee /dev/stderr | grep -q x86-64
       - uses: actions/upload-artifact@v4
         with:
           name: Authentic-Companion-mac-intel
           path: |
-            mac-companion/dist/*.dmg
             mac-companion/dist/*.zip
       - name: Publish to the "mac-companion" release (always the newest build)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view mac-companion >/dev/null 2>&1 || gh release create mac-companion --title "Authentic Companion for Mac (Intel)" --notes "Latest build. Unsigned: see install steps in mac-companion/README.md."
-          gh release upload mac-companion dist/*.dmg dist/*.zip --clobber
+          gh release upload mac-companion dist/*.zip --clobber
