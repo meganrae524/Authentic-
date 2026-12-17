@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<style>
+body{font:15px -apple-system,system-ui,sans-serif;margin:0;padding:28px;background:#f6efe6;color:#2a211b}
+h1{font:600 24px Georgia,serif;margin:0 0 4px}p{margin:0 0 18px;color:#6b5d52;font-size:13px}
+input{width:100%;box-sizing:border-box;padding:10px 12px;margin:0 0 10px;border:1px solid #d8cabb;border-radius:10px;font-size:15px;background:#fff}
+button{width:100%;padding:11px;border:0;border-radius:10px;background:#3b2a1e;color:#fff;font-size:15px;cursor:pointer}
+#err{color:#b3261e;font-size:13px;min-height:18px;margin-top:8px}</style>
+<h1>Authentic</h1><p>Sign in with the same email and password as the app. Your password isn't saved, only a private sign-in token.</p>
+<form id="f"><input id="e" type="email" placeholder="Email" autofocus required><input id="p" type="password" placeholder="Password" required><button>Sign in</button></form><div id="err"></div>
+<script>
+f.onsubmit=async(ev)=>{ev.preventDefault();err.textContent="Signing in…";const r=await window.companion.login(e.value.trim(),p.value);err.textContent=r.ok?"Signed in. Press Ctrl+Space to talk.":r.error;};
+</script>

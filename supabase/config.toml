@@ -21,3 +21,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.mail]
 verify_jwt = false
+[functions.companion]
+verify_jwt = false
