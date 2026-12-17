@@ -10,7 +10,7 @@ import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { saveToFiles } from '@/lib/attach';
-import { listConversations, loadMessages, setConversationSpace } from '@/lib/chats';
+import { listConversations, loadMessages, setConversationSpace, when, type Conversation } from '@/lib/chats';
 import { loadPick } from '@/lib/pickStore';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
@@ -169,12 +169,18 @@ export default function Chat() {
     }).catch(() => {});
   }, [c, stageDo]);
 
-  // Pick up where you left off: reopen the last chat if it was used in the last 12 hours.
+  // Chats save as you go on the server; the last few show on the home screen for one-tap reopening.
+  const [recents, setRecents] = useState<Conversation[]>([]);
+  useFocusEffect(useCallback(() => {
+    listConversations().then((l) => setRecents(l.slice(0, 5))).catch(() => {});
+  }, []));
+
+  // Pick up where you left off: always reopen the last chat (it was saved as you went).
   useEffect(() => {
     if (c || fresh || q) return;
     listConversations().then((list) => {
       const last = list[0];
-      if (!last || Date.now() - new Date(last.updated_at).getTime() > 12 * 3600_000) return;
+      if (!last) return;
       if (convRef.current || messagesRef.current.length || wantChat.current) return; // they already started something
       router.setParams({ c: last.id });
     }).catch(() => {});
@@ -398,6 +404,18 @@ export default function Chat() {
               <Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10, marginBottom: 14 }}>
                 Everything you use an AI assistant for, plus it learns how your brain works and says things the way you need to hear them.
               </Text>
+              {recents.length ? (
+                <View style={{ marginBottom: 14 }}>
+                  <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 6 }}>Recent chats</Text>
+                  {recents.map((r) => (
+                    <Pressable key={r.id} onPress={() => router.setParams({ c: r.id })} accessibilityRole="button" accessibilityLabel={`Open ${r.title}`}
+                      style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                      <Text numberOfLines={1} style={{ color: theme.text, fontSize: 15, flex: 1, marginRight: 12 }}>{r.title}</Text>
+                      <Text style={{ color: theme.muted, fontSize: 13 }}>{when(r.updated_at)}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginBottom: 22 }}>
                 {WHAT_IT_DOES.map((w) => (
                   <View key={w} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: theme.border }}>
