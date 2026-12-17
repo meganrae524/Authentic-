@@ -60,3 +60,28 @@ export const EXAMPLES = [
   'Clean up my Downloads: list anything older than 60 days',
   "What's on my calendar tomorrow?",
 ];
+
+// Skydive-style controls (OpenAI's Skydive drives a Mac by voice): how fast to act, standing instructions, and
+// "guide me" mode that only explains where things are. All remembered on this device, all free.
+export type Speed = 'deliberate' | 'balanced' | 'fast';
+export const SPEEDS: { key: Speed; label: string; hint: string }[] = [
+  { key: 'deliberate', label: 'Deliberate', hint: 'Asks before every step' },
+  { key: 'balanced', label: 'Balanced', hint: 'Follows the look-only checkbox below' },
+  { key: 'fast', label: 'Fast', hint: 'Look-only steps run on their own, fewest steps' },
+];
+const SPEED = 'authentic.commandSpeed';
+const INSTR = 'authentic.commandInstructions';
+export const getSpeed = (): Speed => { try { const v = localStorage.getItem(SPEED); return v === 'deliberate' || v === 'fast' ? v : 'balanced'; } catch { return 'balanced'; } };
+export const setSpeed = (s: Speed) => { try { localStorage.setItem(SPEED, s); } catch { /* ignore */ } };
+export const getInstructions = () => { try { return localStorage.getItem(INSTR) ?? ''; } catch { return ''; } };
+export const setInstructions = (t: string) => { try { localStorage.setItem(INSTR, t.slice(0, 600)); } catch { /* ignore */ } };
+
+/** Builds the text sent to the planner from what you said plus your standing instructions, speed and guide mode. */
+export function composePrompt(text: string, o: { speed: Speed; guide: boolean; instructions: string }): string {
+  const extra: string[] = [];
+  if (o.guide) extra.push('GUIDE MODE: do not change anything. Only look, then tell me step by step where to click or what to do myself.');
+  if (o.speed === 'fast') extra.push('Use the fewest steps possible.');
+  if (o.speed === 'deliberate') extra.push('Go one careful step at a time and explain each.');
+  if (o.instructions.trim()) extra.push(`How I like to work: ${o.instructions.trim()}`);
+  return extra.length ? `${text}\n\n(${extra.join(' ')})` : text;
+}

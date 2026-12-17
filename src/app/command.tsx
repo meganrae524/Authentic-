@@ -6,11 +6,13 @@ import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { BRIDGE_GUIDE_URL } from '@/lib/site';
 import {
-  ACTIVE, approveSteps, cancelTask, EXAMPLES, followUp, getAutoSafe, isOnline, listDevices, listTasks, setAutoSafe, skipStep, startTask,
+  ACTIVE, approveSteps, cancelTask, composePrompt, EXAMPLES, followUp, getAutoSafe, getInstructions, getSpeed, isOnline, listDevices, listTasks, setAutoSafe, setInstructions, setSpeed, skipStep, SPEEDS, startTask,
+  type Speed,
   type Device, type Step, type StepStatus, type Task,
 } from '@/lib/command';
 
@@ -38,6 +40,30 @@ export default function Command() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const devLoaded = useRef(0);
+  const [speed, setSpd] = useState<Speed>(getSpeed);
+  const [guide, setGuide] = useState(false);
+  const [instr, setInstr] = useState(getInstructions);
+  const [listening, setListening] = useState(false);
+  const heard = useRef('');
+
+  // Talk instead of type (like Skydive's voice mode): tap the mic, say it, tap again or pause to send what you said into the box.
+  useSpeechRecognitionEvent('result', (e) => { const t = e.results[0]?.transcript ?? ''; heard.current = t; setPrompt(t); });
+  useSpeechRecognitionEvent('end', () => setListening(false));
+  useSpeechRecognitionEvent('error', (e) => {
+    setListening(false);
+    if (e.error === 'not-allowed') setError('Allow the microphone and speech recognition for Authentic in Settings.');
+  });
+  const toggleMic = async () => {
+    if (listening) { ExpoSpeechRecognitionModule.stop(); return; }
+    setError('');
+    try {
+      const p = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!p.granted) { setError('Allow the microphone and speech recognition for Authentic in Settings.'); return; }
+      heard.current = '';
+      setListening(true);
+      ExpoSpeechRecognitionModule.start({ lang: 'en-US', interimResults: true, continuous: false, addsPunctuation: true });
+    } catch { setListening(false); setError("Voice isn't available here. You can type it instead."); }
+  };
 
   const refresh = useCallback(async () => {
     try {
@@ -63,7 +89,7 @@ export default function Command() {
     if (!q || busy) return;
     setBusy(true); setError('');
     try {
-      const { task } = await startTask(q, autoSafe);
+      const { task } = await startTask(composePrompt(q, { speed, guide, instructions: instr }), speed === 'fast' || (speed === 'balanced' && autoSafe));
       upsert(task); setPrompt('');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -118,6 +144,28 @@ export default function Command() {
             accessibilityLabel="What should your Mac do?"
             style={{ color: theme.text, backgroundColor: theme.raised, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, minHeight: 70, textAlignVertical: 'top' }}
           />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Pressable onPress={toggleMic} accessibilityRole="button" accessibilityLabel={listening ? 'Stop listening' : 'Talk instead of typing'}
+              style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: listening ? theme.accent : theme.raised }}>
+              <Text style={{ color: listening ? theme.onAccent : theme.text, fontWeight: '600' }}>{listening ? '● Listening… tap to stop' : '🎙 Talk'}</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {SPEEDS.map((x) => (
+              <Pressable key={x.key} onPress={() => { setSpeed(x.key); setSpd(x.key); }} accessibilityRole="button" accessibilityLabel={`${x.label}: ${x.hint}`}
+                style={{ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: speed === x.key ? theme.accentRing : theme.border, backgroundColor: speed === x.key ? theme.accentSoft : 'transparent' }}>
+                <Text style={{ color: speed === x.key ? theme.text : theme.muted, fontSize: 13, fontWeight: '600' }}>{x.label}</Text>
+              </Pressable>
+            ))}
+            <Pressable onPress={() => setGuide(!guide)} accessibilityRole="switch" accessibilityState={{ checked: guide }}
+              style={{ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: guide ? theme.accentRing : theme.border, backgroundColor: guide ? theme.accentSoft : 'transparent' }}>
+              <Text style={{ color: guide ? theme.text : theme.muted, fontSize: 13, fontWeight: '600' }}>Guide me only</Text>
+            </Pressable>
+          </View>
+          <Text style={{ color: theme.muted, fontSize: 12 }}>{SPEEDS.find((x) => x.key === speed)?.hint}{guide ? ' · Guide me only: it looks and tells you where to click, and changes nothing.' : ''}</Text>
+          <TextInput value={instr} onChangeText={(t) => { setInstr(t); setInstructions(t); }} placeholder="How you like to work (optional), e.g. always use Chrome"
+            placeholderTextColor={theme.muted} accessibilityLabel="How you like to work"
+            style={{ color: theme.text, backgroundColor: theme.raised, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14 }} />
           <Button theme={theme} label={busy ? 'Planning the steps…' : 'Go'} onPress={() => go()} disabled={busy || !prompt.trim()} />
           <Pressable onPress={() => { setAutoSafe(!autoSafe); setAuto(!autoSafe); }} accessibilityRole="switch" accessibilityState={{ checked: autoSafe }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -133,6 +181,12 @@ export default function Command() {
           ) : null}
         </Card>
 
+        {anyActive ? (
+          <Pressable onPress={() => { (tasks ?? []).filter((t) => ACTIVE.includes(t.status)).forEach((t) => act(() => cancelTask(t.id))); }} accessibilityRole="button"
+            style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: theme.raised }}>
+            <Text style={{ color: '#E8837A', fontWeight: '700', fontSize: 14 }}>■ Stop everything</Text>
+          </Pressable>
+        ) : null}
         {error ? <Text style={{ color: '#F0A3A3', fontSize: 14 }}>{error}</Text> : null}
         {tasks === null ? <ActivityIndicator color={theme.accent} /> : null}
 

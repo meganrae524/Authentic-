@@ -18,7 +18,6 @@ export default function Skydive() {
   const [notes, setNotes] = useState('');
   const [msg, setMsg] = useState('');
   const load = useCallback(() => { listJumps().then(setItems).catch(() => setMsg("Couldn't load your log.")); }, []);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   const save = async () => {
