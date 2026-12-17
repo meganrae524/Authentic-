@@ -19,7 +19,7 @@ Verdict "skip": vague, duplicate, unsafe (covert tracking, accessing someone's a
 Reply with ONLY a JSON array, no other text: [{"idea":"short title","verdict":"build|human|skip","why":"one line","task":"only for build"}]`;
 
 export async function triageIdeas(dump: string): Promise<{ queued: Item[]; human: Item[]; skipped: Item[] }> {
-  const r = await askAuthentic(`${RULES}\n\nIDEAS:\n${dump.slice(0, 6000)}`, [], { model: 'haiku', effort: 'high' });
+  const r = await askAuthentic(`${RULES}\n\nIDEAS:\n${dump.slice(0, 6000)}`, [], { model: 'quick', effort: 'high' });
   const json = r.answer.match(/\[[\s\S]*\]/)?.[0];
   let items: Item[] = [];
   try { items = JSON.parse(json ?? '[]'); } catch { throw new Error("Couldn't sort those. Try again with the ideas in shorter lines."); }

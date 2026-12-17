@@ -32,7 +32,7 @@ export default function Day() {
     if (cached) { setText(cached); return; }
     setBusy(true);
     try {
-      const r = await askAuthentic(PROMPT, [], { model: 'haiku', effort: 'high' });
+      const r = await askAuthentic(PROMPT, [], { model: 'quick', effort: 'high' });
       setText(r.answer);
       if (typeof localStorage !== 'undefined') localStorage.setItem(key(), r.answer);
     } catch (e) { setErr((e as Error).message || "Couldn't get your read."); } finally { setBusy(false); }

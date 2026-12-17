@@ -5,16 +5,22 @@ import { DEMO, supabase, supabaseUrl, supabasePublishableKey } from './supabase'
 import { prefs } from './localPrefs';
 import type { MoodRead, VoiceStyle } from './feel';
 
-export type ModelKey = 'haiku' | 'sonnet' | 'opus' | 'fable';
+export type ModelKey = 'quick' | 'smart' | 'deep' | 'deepest';
+// Picks saved by older versions used other names; they mean the same levels.
+const OLD_MODEL_NAMES: Record<string, ModelKey> = { haiku: 'quick', sonnet: 'smart', opus: 'deep', fable: 'deepest' };
+export function toModelKey(v: unknown, fallback: ModelKey = 'smart'): ModelKey {
+  const k = typeof v === 'string' ? (OLD_MODEL_NAMES[v] ?? v) : '';
+  return (['quick', 'smart', 'deep', 'deepest'] as string[]).includes(k) ? (k as ModelKey) : fallback;
+}
 export type Effort = 'high' | 'xhigh' | 'max';
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 export type Attachment = { name: string; type: string; data: string; uri?: string; path?: string };
 
 export const MODEL_OPTIONS: { key: ModelKey; name: string; desc: string; badge?: string }[] = [
-  { key: 'haiku', name: 'Quick', desc: 'Quick answers, the most of them on Free' },
-  { key: 'sonnet', name: 'Smart', desc: 'Fast and smart for everyday questions' },
-  { key: 'opus', name: 'Deep', desc: 'Deep answers on anything' },
-  { key: 'fable', name: 'Deepest', desc: 'Most capable, for the hardest problems', badge: 'Highest' },
+  { key: 'quick', name: 'Quick', desc: 'Quick answers, the most of them on Free' },
+  { key: 'smart', name: 'Smart', desc: 'Fast and smart for everyday questions' },
+  { key: 'deep', name: 'Deep', desc: 'Deep answers on anything' },
+  { key: 'deepest', name: 'Deepest', desc: 'Most capable, for the hardest problems', badge: 'Highest' },
 ];
 
 export const EFFORT_OPTIONS: { key: Effort; name: string; desc: string }[] = [
@@ -137,7 +143,7 @@ export function knowledgeLabel(r: AuthenticReply): string {
   if (r.knowledge.yourData) parts.push('Your data');
   if (r.knowledge.realSources) parts.push('Searched the web');
   if (r.plan?.requested) {
-    const used = MODEL_OPTIONS.find((m) => m.key === r.model)?.name ?? r.model;
+    const used = MODEL_OPTIONS.find((m) => m.key === toModelKey(r.model))?.name ?? r.model;
     parts.push(`Answered by ${used} · upgrade in Settings for more`);
   }
   return parts.join(' · ');

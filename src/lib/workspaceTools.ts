@@ -107,7 +107,7 @@ export async function catchMeUp(channelName: string, list: WsMessage[]): Promise
   if (!list.length) return 'Nothing here yet.';
   const r = await askAuthentic(
     `Catch me up on #${channelName}. Plain language, short. Give: what's happening (2 to 3 sentences), decisions made, and anything someone is waiting on me for or that needs a follow-up, with names. Use short bullets. Messages, oldest first:\n\n${transcript(list)}`,
-    [], { model: 'haiku', effort: 'high' });
+    [], { model: 'quick', effort: 'high' });
   return r.answer.trim();
 }
 
@@ -115,6 +115,6 @@ export async function catchMeUp(channelName: string, list: WsMessage[]): Promise
 export async function draftReplyTo(target: WsMessage, context: WsMessage[], hint?: string): Promise<string> {
   const r = await askAuthentic(
     `Draft a short reply from me to this message in the team workspace, in my own voice. Keep it professional and clean (no cursing, this goes to coworkers). Reply with only the message text, nothing else.${hint ? ` What I want to say: ${hint}` : ''}\n\nRecent conversation:\n${transcript(context, 15)}\n\nMessage to reply to (${target.author_name}): ${target.body}`,
-    [], { model: 'haiku', effort: 'high' });
+    [], { model: 'quick', effort: 'high' });
   return r.answer.trim().replace(/^["“]|["”]$/g, '');
 }

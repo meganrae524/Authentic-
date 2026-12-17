@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SafeAreaView as TabSafeArea } from 'react-native-screens/experimental';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
+import { streamAuthentic, toModelKey, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { saveToFiles } from '@/lib/attach';
 import { listConversations, loadMessages, setConversationSpace, when, type Conversation } from '@/lib/chats';
 import { loadPick } from '@/lib/pickStore';
@@ -172,7 +172,7 @@ export default function Chat() {
             id: r.id, role: 'assistant', content: r.content,
             reply: r.meta?.knowledge ? {
               answer: r.content, knowledge: r.meta.knowledge, sources: r.meta.sources ?? [],
-              model: r.meta.model ?? 'sonnet', effort: r.meta.effort ?? 'high',
+              model: toModelKey(r.meta.model), effort: r.meta.effort ?? 'high',
               memories: r.meta.memories,
             } : undefined,
           }));
