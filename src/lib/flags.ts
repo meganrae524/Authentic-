@@ -50,3 +50,6 @@ export const VAULT_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_VA
 // Model picker (Haiku / Sonnet / Opus / Fable + thinking depth) in the chat box: web and Android now. Off in the
 // iPhone app until App Store review is through. Turn on with EXPO_PUBLIC_MODEL_PICKER_IOS=1.
 export const MODEL_PICKER_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_MODEL_PICKER_IOS === '1';
+// Skydive log (jumps + bucket list): web and Android now. Off in the iPhone app until a build enables it.
+// Turn on with EXPO_PUBLIC_SKYDIVE_IOS=1.
+export const SKYDIVE_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_SKYDIVE_IOS === '1';
