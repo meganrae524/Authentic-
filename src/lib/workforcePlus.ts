@@ -125,10 +125,32 @@ export function joinTyping(channelId: string, me: { id: string; name: string }, 
   };
 }
 
-/** Slash commands: /shrug, /me, /remind is not here (nothing sends later). Returns the text to send. */
+/** Slash commands: /shrug, /me, /tableflip, /poll Question | A | B. Returns the text to send. */
 export function applySlash(text: string, name: string): string {
   if (/^\/shrug\b/.test(text)) return `${text.replace(/^\/shrug\s*/, '')} ¯\\_(ツ)_/¯`.trim();
   if (/^\/me\s/.test(text)) return `_${name} ${text.replace(/^\/me\s+/, '')}_`;
+  if (/^\/poll\s/.test(text)) {
+    const [q, ...opts] = text.replace(/^\/poll\s+/, '').split('|').map((x) => x.trim()).filter(Boolean);
+    const nums = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
+    if (q && opts.length >= 2) return `📊 **${q}**\n${opts.slice(0, 5).map((o, i) => `${nums[i]} ${o}`).join('\n')}\n\nReact with a number to vote.`;
+  }
   if (/^\/tableflip\b/.test(text)) return `${text.replace(/^\/tableflip\s*/, '')} (╯°□°)╯︵ ┻━┻`.trim();
   return text;
+}
+
+/** A free video room per channel (Jitsi Meet). The channel id keeps the room name private to the team. */
+export const huddleUrl = (channelId: string) => `https://meet.jit.si/AuthenticWorkforce-${channelId.replace(/-/g, '')}`;
+export const huddleMessage = (name: string, channelId: string) => `📞 **${name} started a huddle.** Tap to join: ${huddleUrl(channelId)}`;
+
+/** "Build with Authentic": hands the channel's recent talk to Authentic chat with a ready-made ask. */
+export const BUILD_ASKS: { label: string; ask: string }[] = [
+  { label: 'Plan a product', ask: 'Turn this team conversation into a product plan: goal, who it is for, scope, milestones and who owns what.' },
+  { label: 'Design it', ask: 'Based on this team conversation, design the product: key screens, layout, colors and copy.' },
+  { label: 'Build the website', ask: 'Based on this team conversation, build the website for it. Give me the full code.' },
+  { label: 'Build the app', ask: 'Based on this team conversation, build the app for it. Give me the full code.' },
+  { label: 'Make a task list', ask: 'Turn this team conversation into a checklist of tasks with owners and due dates.' },
+];
+export function buildPrompt(ask: string, channel: string, recent: { author_name: string; body: string }[]): string {
+  const talk = recent.slice(-20).map((m) => `${m.author_name}: ${m.body}`).join('\n').slice(0, 1800);
+  return `${ask}\n\nTeam conversation from #${channel}:\n${talk}`;
 }
