@@ -43,5 +43,5 @@ export function imageAnswer(prompt: string, hadPhoto: boolean): string {
   const note = hadPhoto
     ? "\n\nHeads up: the free image engine makes a brand-new picture from your words. It can't copy your face from the photo you attached, so describe the look you want (hair, outfit, setting) and I'll keep refining."
     : '';
-  return `![${alt}](${imageUrl(prompt)})\n\nHere you go. Tap the picture to open it bigger. Want a different one? Tell me what to change.${note}`;
+  return `![${alt}](${imageUrl(prompt)})\n\nHere you go. Tap the picture to view it bigger. Want a different one? Tell me what to change.${note}`;
 }
