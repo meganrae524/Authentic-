@@ -3,7 +3,7 @@
 // Paragraphs, editorial headings, accent bullets and numbers, quotes, tables as cards,
 // code in rounded panels. Nothing raw (no **, |, ---, ``` ever shows).
 import { useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '@/lib/theme';
 import { SANS } from '@/lib/type';
 
@@ -248,10 +248,11 @@ function GeneratedImage({ alt, url }: { alt: string; url: string }) {
   const { theme } = useTheme();
   const [tries, setTries] = useState(0);
   const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
+  const [big, setBig] = useState(false);
   const src = tries ? `${url}${url.includes('?') ? '&' : '?'}retry=${tries}` : url;
   return (
     <View style={{ gap: 8 }}>
-      <Pressable onPress={() => state === 'ok' && Linking.openURL(url)} accessibilityRole="imagebutton" accessibilityLabel={alt || 'Image'}
+      <Pressable onPress={() => state === 'ok' && setBig(true)} accessibilityRole="imagebutton" accessibilityLabel={alt || 'Image'}
         style={{ width: '100%', maxWidth: 420, aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.raised, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center' }}>
         {state !== 'failed' ? (
           <Image source={{ uri: src }} accessibilityLabel={alt} resizeMode="cover" style={{ width: '100%', height: '100%', position: 'absolute' }}
@@ -275,6 +276,13 @@ function GeneratedImage({ alt, url }: { alt: string; url: string }) {
           </View>
         ) : null}
       </Pressable>
+      {/* Opens the picture inside the app, never out to another page. */}
+      <Modal visible={big} transparent animationType="fade" onRequestClose={() => setBig(false)}>
+        <Pressable onPress={() => setBig(false)} accessibilityRole="button" accessibilityLabel="Close picture"
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+          <Image source={{ uri: src }} accessibilityLabel={alt} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+        </Pressable>
+      </Modal>
     </View>
   );
 }
