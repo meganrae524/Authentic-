@@ -359,8 +359,8 @@ async function userContent(message: string, attachments: AskBody["attachments"])
 // Runs after the answer is sent; uses the small fast model. Their own data, their own rows.
 // deno-lint-ignore no-explicit-any
 async function learnFrom(db: any, userId: string, message: string, known: Memory[]) {
-  if (message.trim().length < 25) { if (APP_ASK.test(message)) await saveAppRequest(db, userId, message, ""); return; }
-  const LEARN_SYSTEM = `You maintain a person's memory for their personal AI. From the person's message, pull out only DURABLE facts they stated about themselves: who they are, people in their life, goals, projects, preferences, how they like to be talked to, what matters to them. Not passing moods, not questions, not facts about the world, not guesses. Never save passwords, card/bank/ID numbers, or anything about self-harm. Skip anything already known. Write each fact in third person, short. Separately, if the message clearly asks to add, fix or change something in the Authentic app itself (its screens, buttons, tabs, features, look or behavior), put a one-sentence description of exactly what they want in "app_request". Leave it empty for questions about whether something is ready or done, "ship it", feedback with no change asked for, and anything about other apps or websites. Reply with ONLY JSON: {"facts":[{"category":"personal|communication|emotional|values|build","content":"..."}],"app_request":""} (empty list if none, at most 3).`;
+  if (message.trim().length < 12) { if (APP_ASK.test(message)) await saveAppRequest(db, userId, message, ""); return; }
+  const LEARN_SYSTEM = `You maintain a person's memory for their personal AI. From the person's message, pull out only DURABLE facts they stated about themselves: who they are, people in their life, goals, projects, preferences, how they like to be talked to, what matters to them. ANY instruction or complaint about HOW you should answer (too shallow, too generic, sounds like a bot, "always do X", "stop doing Y", wants more depth, shorter, blunter) is a durable rule: save it at once as category "communication", written as a short imperative to the AI (e.g. "Give in-depth, specific answers the first time; never generic."), even if worded as venting. Not passing moods, not questions, not facts about the world, not guesses. Never save passwords, card/bank/ID numbers, or anything about self-harm. Skip anything already known. Write each fact in third person, short. Separately, if the message clearly asks to add, fix or change something in the Authentic app itself (its screens, buttons, tabs, features, look or behavior), put a one-sentence description of exactly what they want in "app_request". Leave it empty for questions about whether something is ready or done, "ship it", feedback with no change asked for, and anything about other apps or websites. Reply with ONLY JSON: {"facts":[{"category":"personal|communication|emotional|values|build","content":"..."}],"app_request":""} (empty list if none, at most 5).`;
   const LEARN_USER = `ALREADY KNOWN:\n${known.map((k) => "- " + k.content).join("\n").slice(0, 6000)}\n\nTHEIR MESSAGE:\n${message.slice(0, 4000)}`;
   let text = "";
   if (freeAvailable()) text = await freeComplete(LEARN_SYSTEM, LEARN_USER);
@@ -410,7 +410,7 @@ async function saveFacts(db: any, userId: string, text: string) {
   let facts: { category: string; content: string }[] = [];
   try { facts = JSON.parse(m[0]).facts ?? []; } catch { return; }
   const ok = ["personal", "communication", "emotional", "values", "build"];
-  const rows = facts.filter((f) => f?.content && f.content.length < 400).slice(0, 3)
+  const rows = facts.filter((f) => f?.content && f.content.length < 400).slice(0, 5)
     .map((f) => ({ user_id: userId, category: ok.includes(f.category) ? f.category : "personal", content: f.content.trim() }));
   if (rows.length) await db.from("memories").insert(rows);
 }
@@ -514,7 +514,13 @@ Deno.serve(async (req) => {
       : body.voiceStyle === "straight"
       ? "\nVOICE THEY PICKED: Straight talk. Direct and plain, no cushioning or reassurance padding; still kind, never cold."
       : "";
-    const voiceRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.prompt + styleRule : "");
+    // Standing rules they told us about how to answer: always sent in full, last in the prompt,
+    // so they never have to say it twice.
+    const standingList = profile.filter((m) => m.category === "communication").slice(0, 12).map((m) => "- " + m.content.slice(0, 300));
+    const standing = standingList.length
+      ? `\n\nSTANDING RULES FROM ${name.toUpperCase()} ON HOW TO ANSWER (they told you once; obey every one on every reply, never make them repeat it):\n${standingList.join("\n")}`
+      : "";
+    const voiceRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.prompt + styleRule : "") + standing;
     const q = body.message;
     const build = await buildList(supabase, user.id, q);
     const prof = fitMemories(profile, 3600);
