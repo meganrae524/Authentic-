@@ -231,7 +231,8 @@ export function Composer(props: {
     <Breathing active={FEEL && (focused || text.length > 0) && !props.busy}>
     <View
       style={{
-        backgroundColor: theme.surface, borderRadius: 22, borderWidth: 1,
+        backgroundColor: theme.surface, borderRadius: 26, borderWidth: 1,
+        shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 4,
         borderColor: dragging ? theme.accent : FEEL && focused ? `${tint}66` : theme.border,
         paddingTop: 12, paddingHorizontal: 14, paddingBottom: 8,
       }}

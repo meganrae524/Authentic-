@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 // The native tab bar's own safe area (knows the tab bar's real height on iOS 26).
 import { SafeAreaView as TabSafeArea } from 'react-native-screens/experimental';
 import { WEB_TAB_INSET } from '@/lib/layout';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { streamAuthentic, type Attachment, type AuthenticReply, type ChatTurn, type Effort, type ModelKey } from '@/lib/ask';
 import { saveToFiles } from '@/lib/attach';
 import { listConversations, loadMessages, setConversationSpace, when, type Conversation } from '@/lib/chats';
@@ -48,6 +48,16 @@ const SUGGESTIONS = [
   { title: 'Build or code something', sub: 'Step by step', send: 'I want to build something. Help me plan it and write the code step by step.' },
   { title: 'Investigate something', sub: 'Scam, catfish or link check', send: "I want to check if something is legit: a person, a business, a message or a link. Walk me through it like an OSINT analyst, and tell me what to send you." },
   { title: 'Explain a document', sub: 'Medical, legal, anything', send: "I'm going to share a document (medical, legal or anything else). Explain it to me simply, tell me what actually matters, and what I should ask about it." },
+];
+
+// One-tap shortcuts on the Chat home (the full list lives in Menu → Everything).
+const QUICK: { icon: string; label: string; href: Href }[] = [
+  { icon: '☾', label: 'Your day', href: '/day' },
+  { icon: '✉', label: 'Replies', href: '/replies' },
+  { icon: '⌘', label: 'Command', href: '/command' },
+  { icon: '#', label: 'Workforce', href: '/workspace' },
+  { icon: '◎', label: 'You', href: '/you' },
+  { icon: '▦', label: 'Everything', href: '/hub' },
 ];
 
 export default function Chat() {
@@ -404,6 +414,15 @@ export default function Chat() {
               <Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10, marginBottom: 14 }}>
                 Everything you use an AI assistant for, plus it learns how your brain works and says things the way you need to hear them.
               </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, marginBottom: 16 }} contentContainerStyle={{ gap: 8 }}>
+                {QUICK.map((qk) => (
+                  <Pressable key={qk.label} onPress={() => router.push(qk.href)} accessibilityRole="button" accessibilityLabel={qk.label}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: pressed ? theme.raised : theme.surface })}>
+                    <Text style={{ color: theme.accent, fontSize: 15 }}>{qk.icon}</Text>
+                    <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>{qk.label}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
               {recents.length ? (
                 <View style={{ marginBottom: 14 }}>
                   <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 6 }}>Recent chats</Text>
