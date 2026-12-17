@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
-// How deep Authentic thinks: Deep · Deeper · Max, right in the chat box.
+// How deep Authentic thinks: Deep · Deeper · Max, right in the chat box (only the chosen one shows its name).
 // Each level really changes the answer (more reasoning, more thorough), and glows brighter as you go deeper.
 import { Pressable, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -20,7 +20,7 @@ export function DepthDial({ value, onChange, disabled }: { value: Effort; onChan
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel="How deep Authentic thinks"
-      style={{ flexDirection: 'row', backgroundColor: theme.raised, borderRadius: 18, padding: 3, borderWidth: 1, borderColor: theme.border }}
+      style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.raised, borderRadius: 18, padding: 3 }}
     >
       {DEPTHS.map((d, i) => {
         const on = i === current;
@@ -39,7 +39,7 @@ export function DepthDial({ value, onChange, disabled }: { value: Effort; onChan
             hitSlop={4}
             style={{
               flexDirection: 'row', alignItems: 'center', gap: 5,
-              paddingVertical: 6, paddingHorizontal: 10, borderRadius: 15,
+              paddingVertical: 6, paddingHorizontal: on ? 11 : 9, borderRadius: 15,
               backgroundColor: on ? theme.accent : 'transparent',
               // Deeper levels glow more.
               shadowColor: theme.accent, shadowOpacity: on ? 0.35 + i * 0.2 : 0, shadowRadius: on ? 6 + i * 5 : 0, shadowOffset: { width: 0, height: 0 },
@@ -54,7 +54,8 @@ export function DepthDial({ value, onChange, disabled }: { value: Effort; onChan
                 }} />
               ))}
             </View>
-            <Text style={{ color: on ? theme.onAccent : theme.soft, fontSize: 13, fontWeight: on ? '700' : '500' }}>{d.name}</Text>
+            {/* Only the chosen level spells out its name; the others are just their marks. */}
+            {on ? <Text style={{ color: theme.onAccent, fontSize: 13, fontWeight: '700' }}>{d.name}</Text> : null}
           </Pressable>
         );
       })}
