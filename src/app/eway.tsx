@@ -36,7 +36,7 @@ export default function EWay() {
   const run = async () => {
     setTesting(true); setTest('');
     try {
-      const r = await askAuthentic('Say hi in one short sentence and tell me you are running on a free engine.', [], { model: 'haiku', effort: 'high' });
+      const r = await askAuthentic('Say hi in one short sentence and tell me you are running on a free engine.', [], { model: 'quick', effort: 'high' });
       setTest(`${r.answer}\n\nEngine: ${r.model}`);
     } catch (e) { setTest((e as Error).message || 'The test failed.'); } finally { setTesting(false); }
   };

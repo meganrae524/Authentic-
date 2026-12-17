@@ -23,9 +23,15 @@ import { strFromU8, unzipSync } from "npm:fflate@0.8";
 
 // Model picker. The app sends one of these keys; they pick how fast or deep the free engine goes
 // (free.ts maps depth to its open models). No paid model is ever called.
-const MODELS = { haiku: {}, sonnet: {}, opus: {}, fable: {} } as Record<"haiku" | "sonnet" | "opus" | "fable", Record<string, never>>;
+const MODELS = { quick: {}, smart: {}, deep: {}, deepest: {} } as Record<"quick" | "smart" | "deep" | "deepest", Record<string, never>>;
 type ModelKey = keyof typeof MODELS;
-const DEFAULT_MODEL: ModelKey = (Deno.env.get("AUTHENTIC_DEFAULT_MODEL") as ModelKey) ?? "opus";
+// Older app builds still send the old picker names; they map to the same levels.
+const OLD_NAMES: Record<string, ModelKey> = { haiku: "quick", sonnet: "smart", opus: "deep", fable: "deepest" };
+const modelFrom = (v: unknown): ModelKey | null => {
+  const k = typeof v === "string" ? (OLD_NAMES[v] ?? v) : "";
+  return k in MODELS ? (k as ModelKey) : null;
+};
+const DEFAULT_MODEL: ModelKey = modelFrom(Deno.env.get("AUTHENTIC_DEFAULT_MODEL")) ?? "deep";
 
 // Thinking depth picker. "high" = Deep, "xhigh" = Deeper, "max" = Max.
 const EFFORTS = ["high", "xhigh", "max"] as const;
@@ -39,14 +45,14 @@ const MAX_MEMORIES = 30;
 type Tier = "free" | "go" | "plus" | "max" | "owner";
 type Rules = { models: ModelKey[]; fallback: ModelKey; efforts: Effort[]; searches: number };
 const env = (k: string, d: string) => Number(Deno.env.get(k) ?? d);
-const ALL: ModelKey[] = ["haiku", "sonnet", "opus", "fable"];
+const ALL: ModelKey[] = ["quick", "smart", "deep", "deepest"];
 const TIERS: Record<Tier, Rules> = {
-  free:  { models: ["haiku", "sonnet"],         fallback: "haiku",  efforts: ["high"],                 searches: 2 },
-  go:    { models: ["haiku", "sonnet"],         fallback: "sonnet", efforts: ["high", "xhigh"],          searches: 5 },
-  plus:  { models: ["haiku", "sonnet", "opus"], fallback: "opus",   efforts: ["high", "xhigh"],          searches: 8 },
-  max:   { models: ALL,                         fallback: "opus",   efforts: ["high", "xhigh", "max"],    searches: 8 },
+  free:  { models: ["quick", "smart"],         fallback: "quick", efforts: ["high"],                 searches: 2 },
+  go:    { models: ["quick", "smart"],         fallback: "smart", efforts: ["high", "xhigh"],          searches: 5 },
+  plus:  { models: ["quick", "smart", "deep"], fallback: "deep",  efforts: ["high", "xhigh"],          searches: 8 },
+  max:   { models: ALL,                        fallback: "deep",  efforts: ["high", "xhigh", "max"],    searches: 8 },
   // Owner: everything, no daily share.
-  owner: { models: ALL,                         fallback: "opus",   efforts: ["high", "xhigh", "max"], searches: 8 },
+  owner: { models: ALL,                        fallback: "deep",    efforts: ["high", "xhigh", "max"], searches: 8 },
 };
 // Free engine: answers per person per day (shared free AI allowance, so everyone gets a fair share).
 const FREE_DAILY = env("AUTHENTIC_FREE_DAILY", "60");
@@ -74,7 +80,7 @@ interface ChatTurn { role: Role; content: string }
 interface AskBody {
   message: string;
   history?: ChatTurn[];
-  model?: ModelKey;   // "haiku" | "sonnet" | "opus" | "fable"
+  model?: string;     // "quick" | "smart" | "deep" | "deepest" (older builds: haiku/sonnet/opus/fable)
   effort?: Effort;    // "high" | "xhigh" | "max"
   space?: string;     // "all" | "mind" | "relationships" | "work" | "health" | "money" | "growth" | "reflect" | "personal"
   timeZone?: string;  // e.g. "America/New_York"
@@ -495,11 +501,11 @@ Deno.serve(async (req) => {
     }
 
     // Ask for a model/depth your plan doesn't include → use the best one it does (no dead ends).
-    const wantModel: ModelKey = body.model && body.model in MODELS ? body.model : DEFAULT_MODEL;
+    const wantModel: ModelKey = modelFrom(body.model) ?? DEFAULT_MODEL;
     const wantEffort: Effort = body.effort && EFFORTS.includes(body.effort) ? body.effort : DEFAULT_EFFORT;
-    // Voice mode needs answers in seconds, so it talks with the fast model (Sonnet) at normal depth.
+    // Voice mode needs answers in seconds, so it talks with the fast level (Smart) at normal depth.
     const modelKey: ModelKey = body.voice
-      ? (rules.models.includes("sonnet") ? "sonnet" : rules.fallback)
+      ? (rules.models.includes("smart") ? "smart" : rules.fallback)
       : rules.models.includes(wantModel) ? wantModel : rules.fallback;
     // The free engine offers every depth to everyone.
     const effort: Effort = body.voice ? "high" : wantEffort;
