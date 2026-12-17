@@ -23,7 +23,7 @@ jobs:
         run: |
           for n in $NAMES; do
             case "$n" in
-              ask|agent|builder|leads|mail|market|osint|reply|work) ;;
+              ask|agent|builder|companion|leads|mail|market|osint|reply|work) ;;
               *) echo "skipping $n (not allowed from here)"; continue ;;
             esac
             supabase functions deploy "$n" --project-ref fnjxtrlnvdahcpeqvxcg --use-api --yes

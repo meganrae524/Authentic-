@@ -1,0 +1,36 @@
+{
+  "name": "authentic-companion",
+  "version": "1.0.0",
+  "description": "Authentic Companion: voice control, on-screen pointer and dictation for your Mac (Intel, macOS 12+).",
+  "main": "src/main.js",
+  "author": "Megan Ansley",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.authentic.companion",
+    "productName": "Authentic Companion",
+    "files": ["src/**/*", "package.json"],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": ["dmg", "zip"],
+      "identity": null,
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSMicrophoneUsageDescription": "Authentic Companion listens when you press the talk shortcut.",
+        "NSScreenCaptureUsageDescription": "Authentic Companion looks at your screen when you ask it about what you see.",
+        "NSAppleEventsUsageDescription": "Authentic Companion types your dictation into the app you're using."
+      }
+    },
+    "dmg": { "title": "Authentic Companion" },
+    "artifactName": "Authentic-Companion-${version}-${arch}.${ext}"
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><script>
+let rec=null,chunks=[],stream=null,ctx=null,raf=0,cancelled=false;
+async function start(){
+  cancelled=false;chunks=[];
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  const mime=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":"audio/webm";
+  rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:32000});
+  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=async()=>{
+    cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();
+    if(cancelled)return;
+    const blob=new Blob(chunks,{type:"audio/webm"});
+    const buf=new Uint8Array(await blob.arrayBuffer());
+    let s="";for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+    window.companion.recorded({b64:btoa(s),mime:"audio/webm",bytes:buf.length});
+  };
+  rec.start(250);
+  ctx=new AudioContext();const an=ctx.createAnalyser();an.fftSize=512;ctx.createMediaStreamSource(stream).connect(an);
+  const data=new Uint8Array(an.fftSize);
+  const tick=()=>{an.getByteTimeDomainData(data);let m=0;for(const v of data)m=Math.max(m,Math.abs(v-128));window.companion.level(Math.min(1,m/60));raf=requestAnimationFrame(tick)};tick();
+}
+window.companion.onRec(m=>{
+  if(m==="start")start().catch(()=>window.companion.recorded(null));
+  else if(m==="stop"&&rec&&rec.state!=="inactive")rec.stop();
+  else if(m==="cancel"){cancelled=true;if(rec&&rec.state!=="inactive")rec.stop();}
+});
+</script>
