@@ -25,7 +25,8 @@
         "image": "macos-tahoe-26.6-xcode-27.1"
       },
       "env": {
-        "EXPO_PUBLIC_AI_CONSENT_IOS": "1"
+        "EXPO_PUBLIC_AI_CONSENT_IOS": "1",
+        "EXPO_PUBLIC_MAIL_IOS": "1"
       }
     },
     "testflight": {
