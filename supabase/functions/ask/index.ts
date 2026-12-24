@@ -534,7 +534,7 @@ Deno.serve(async (req) => {
     // so they never have to say it twice.
     const standingList = profile.filter((m) => m.category === "communication").slice(0, 12).map((m) => "- " + m.content.slice(0, 300));
     const standing = standingList.length
-      ? `\n\nSTANDING RULES FROM ${name.toUpperCase()} ON HOW TO ANSWER (they told you once; obey every one on every reply, never make them repeat it):\n${standingList.join("\n")}`
+      ? `\n\nSTANDING RULES FROM ${name.first.toUpperCase()} ON HOW TO ANSWER (they told you once; obey every one on every reply, never make them repeat it):\n${standingList.join("\n")}`
       : "";
     const voiceRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.prompt + styleRule : "") + standing;
     const q = body.message;
