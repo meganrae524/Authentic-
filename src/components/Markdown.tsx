@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '@/lib/theme';
 import { SANS } from '@/lib/type';
+import { ContactText } from './Contactable';
 
 const SERIF = Platform.select({
   web: 'PlayfairDisplay_700Bold, "Playfair Display", Didot, Georgia, serif',
@@ -60,7 +61,7 @@ function Inline({ text, color, size = BODY }: { text: string; color: string; siz
         }
         if ((p.startsWith('*') && p.endsWith('*') && p.length > 2) || (p.startsWith('_') && p.endsWith('_') && p.length > 2))
           return <Text key={i} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;
-        return <Text key={i} style={{ color }}>{p}</Text>;
+        return <ContactText key={i} text={p} color={color} />;
       })}
     </>
   );
