@@ -260,7 +260,7 @@ export async function streamFree(
   systemPrivate: string,
   messages: AnyMsg[],
   opts: {
-    voice: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void;
+    voice: boolean; forceWeb?: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void;
     slim?: { system: string; systemPrivate: string; messages: AnyMsg[] };
   },
 ): Promise<FreeResult> {
@@ -273,7 +273,7 @@ export async function streamFree(
   const groqKey = KEYS.groq;
   const geminiKey = KEYS.gemini;
   const media = hasMedia(messages);
-  const web = !opts.voice && NEEDS_WEB.test(textOf(messages[messages.length - 1]?.content));
+  const web = !opts.voice && (!!opts.forceWeb || NEEDS_WEB.test(textOf(messages[messages.length - 1]?.content)));
 
   // Engines without live web access must not pretend they searched.
   const NO_WEB = web

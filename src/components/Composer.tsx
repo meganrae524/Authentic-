@@ -44,6 +44,9 @@ export function Composer(props: {
   /** The message they're replying to (shown above the text box), and how to cancel it. */
   replyTo?: ReplyQuote | null;
   onCancelReply?: () => void;
+  /** Search toggle: look across the web and every connected platform. */
+  searchAll?: boolean;
+  onToggleSearch?: () => void;
 }) {
   const { theme } = useTheme();
   const [text, setText] = useState('');
@@ -316,6 +319,17 @@ export function Composer(props: {
             })}>
             <PlusIcon size={20} color={menu ? theme.accent : theme.text} />
           </Pressable>
+          {props.onToggleSearch ? (
+            <Pressable
+              onPress={() => { Haptics.selectionAsync().catch(() => {}); props.onToggleSearch?.(); }}
+              accessibilityRole="button" accessibilityState={{ selected: !!props.searchAll }}
+              accessibilityLabel={props.searchAll ? 'Search is on: web and all platforms' : 'Turn on search: web and all platforms'} hitSlop={6}
+              style={{ height: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1,
+                borderColor: props.searchAll ? theme.accent : theme.border, backgroundColor: props.searchAll ? theme.accentSoft : theme.raised }}>
+              <Text style={{ fontSize: 14 }}>🔎</Text>
+              <Text style={{ color: props.searchAll ? theme.accent : theme.soft, fontSize: 13, fontWeight: '600' }}>Search</Text>
+            </Pressable>
+          ) : null}
           {SHOW_MODEL_PICKER ? <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} /> : (
             <DepthDial value={props.effort} onChange={(e) => props.onPick(props.model, e)} />
           )}
