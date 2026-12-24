@@ -18,7 +18,8 @@ import { FlowLine, LandCheck, MemoryChips, Ripple } from './Feel';
 import { FEEL } from '@/lib/feel';
 import { SANS } from '@/lib/type';
 import { splitQuote } from '@/lib/replyQuote';
-import { CheckIcon, CopyIcon, FlagIcon, SelectIcon } from './Icons';
+import { CheckIcon, CopyIcon, FlagIcon, PlusIcon, SelectIcon } from './Icons';
+import { addBuild } from '@/lib/buildList';
 
 /** uri: a local preview (this session). path: where it's saved in their private Files, so it opens again later. */
 export type MessageFile = { name: string; type: string; uri?: string; path?: string | null };
@@ -45,6 +46,7 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
   const [selecting, setSelecting] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [note, setNote] = useState('');
   const { quote, body } = m.role === 'user' ? splitQuote(m.content) : { quote: null, body: m.content };
   const text = m.role === 'assistant' ? plainText(m.content) : body;
   const accent = tint ?? theme.accent;
@@ -55,6 +57,16 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
+  };
+  const doAddBuild = async () => {
+    try {
+      await addBuild(text);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setNote('Added to build list');
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Couldn't add that.");
+    }
+    setTimeout(() => setNote(''), 2400);
   };
   const hold = () => {
     if (!m.content || (m.role === 'assistant' && m.streaming)) return;
@@ -67,6 +79,7 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
       <HoldMenu visible={sheet} onClose={() => setSheet(false)}
         onCopy={() => { setSheet(false); doCopy(); }}
         onSelect={() => { setSheet(false); setSelecting(true); }}
+        onAddBuild={() => { setSheet(false); doAddBuild(); }}
         onReply={onReply ? () => { setSheet(false); onReply(); } : undefined}
         onReport={m.role === 'assistant' ? () => { setSheet(false); setReporting(true); } : undefined} />
       <SelectText visible={selecting} text={text} onClose={() => setSelecting(false)} />
@@ -101,6 +114,7 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
           </Pressable>
         ) : null}
         {copied ? <Text style={{ color: theme.muted, fontSize: 12 }}>Copied</Text> : null}
+        {note ? <Text style={{ color: theme.muted, fontSize: 12 }}>{note}</Text> : null}
         {menus}
       </View>
     );
@@ -135,6 +149,7 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
       {m.streaming && m.content && m.status && m.status !== 'Thinking…' ? (
         <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{m.status}</Text>
       ) : null}
+      {note ? <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{note}</Text> : null}
       {done && !focus && (
         <View style={{ marginTop: 12, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -195,7 +210,7 @@ function MenuRow({ label, icon, onPress }: { label: string; icon: React.ReactNod
 }
 
 // Press-and-hold menu (iPhone/iPad).
-function HoldMenu({ visible, onClose, onCopy, onSelect, onReport, onReply }: { visible: boolean; onClose: () => void; onCopy: () => void; onSelect: () => void; onReport?: () => void; onReply?: () => void }) {
+function HoldMenu({ visible, onClose, onCopy, onSelect, onAddBuild, onReport, onReply }: { visible: boolean; onClose: () => void; onCopy: () => void; onSelect: () => void; onAddBuild: () => void; onReport?: () => void; onReply?: () => void }) {
   const { theme } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -210,6 +225,8 @@ function HoldMenu({ visible, onClose, onCopy, onSelect, onReport, onReply }: { v
           <MenuRow label="Copy" icon={<CopyIcon size={20} color={theme.text} />} onPress={onCopy} />
           <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
           <MenuRow label="Select text" icon={<SelectIcon size={20} color={theme.text} />} onPress={onSelect} />
+          <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
+          <MenuRow label="Add to build" icon={<PlusIcon size={20} color={theme.text} />} onPress={onAddBuild} />
           {onReport ? (
             <>
               <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 54 }} />
