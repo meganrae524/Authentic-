@@ -485,7 +485,7 @@ Deno.serve(async (req) => {
     if (!body.voice && (body.search === true || WANTS_SEARCH.test(body.message))) {
       const sr = await searchEverywhere(supabase, body.message, tz, typeof body.conversationId === "string" ? body.conversationId : null);
       platformFound = sr.found;
-      if (sr.text) live.text = (live.text ? live.text + "\n\n" : "") + sr.text;
+      if (sr.text) live.text = sr.text + (live.text ? "\n\n" + live.text : "");
       live.used = live.used || sr.found.length > 0;
     }
     const nowText = new Date().toLocaleString("en-US", { timeZone: tz, weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
