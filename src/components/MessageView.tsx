@@ -160,6 +160,15 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
             <ActionChip label="Report" onPress={() => setReporting(true)} icon={<FlagIcon color={theme.soft} />} />
             {r ? <Text style={{ color: theme.muted, fontSize: 12, flexShrink: 1 }}>{knowledgeLabel(r)}</Text> : null}
           </View>
+          {r?.found?.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {r.found.map((f) => (
+                <View key={f.source} style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: theme.accentSoft, borderWidth: 1, borderColor: theme.border }}>
+                  <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '600' }}>{f.source} · {f.count}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
           {r?.sources.filter((s) => s.cited).slice(0, 4).map((s) => (
             <Pressable key={s.url} onPress={() => Linking.openURL(s.url)}>
               <Text numberOfLines={1} style={{ color: theme.accent, fontSize: 13, textDecorationLine: 'underline' }}>

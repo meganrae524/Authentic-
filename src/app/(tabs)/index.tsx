@@ -68,6 +68,7 @@ export default function Chat() {
   const [effort, setEffort] = useState<Effort>(initial.effort);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
+  const [searchAll, setSearchAll] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
   // Follow the conversation to the newest message unless they've scrolled up to read.
@@ -173,7 +174,7 @@ export default function Chat() {
             reply: r.meta?.knowledge ? {
               answer: r.content, knowledge: r.meta.knowledge, sources: r.meta.sources ?? [],
               model: toModelKey(r.meta.model), effort: r.meta.effort ?? 'high',
-              memories: r.meta.memories,
+              memories: r.meta.memories, found: r.meta.found,
             } : undefined,
           }));
     }).catch(() => {});
@@ -270,7 +271,7 @@ export default function Chat() {
     setMessages((prev) => [
       ...prev,
       { id: uid, role: 'user', content, files: files.map((f) => ({ name: f.name, type: f.type, uri: f.uri })) },
-      { id: aid, role: 'assistant', content: '', streaming: true, status: depthLevel(effort) === 2 ? 'Going all the way in…' : depthLevel(effort) === 1 ? 'Thinking deeper…' : 'Thinking…', depth: depthLevel(effort) },
+      { id: aid, role: 'assistant', content: '', streaming: true, status: searchAll ? 'Searching the web and your platforms…' : depthLevel(effort) === 2 ? 'Going all the way in…' : depthLevel(effort) === 1 ? 'Thinking deeper…' : 'Thinking…', depth: depthLevel(effort) },
     ]);
     setBusy(true);
 
@@ -295,7 +296,7 @@ export default function Chat() {
         setMessages((prev) => prev.map((m) => (m.id === uid && m.role === 'user'
           ? { ...m, files: withPaths.map((f) => ({ name: f.name, type: f.type, uri: f.uri, path: f.path ?? null })) } : m)));
       }
-      const reply: AuthenticReply = await streamAuthentic(content, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null }, {
+      const reply: AuthenticReply = await streamAuthentic(content, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null, search: searchAll }, {
         delta: (t) => { pending += t; },
         status: setStatus,
         conversation: (id) => {
@@ -523,6 +524,8 @@ export default function Chat() {
               onPick={(m, e) => { setModel(m); setEffort(e); }}
               onSend={(t, f) => { const q = replyTo; setReplyTo(null); send(t, f, false, q); }}
               replyTo={replyTo}
+              searchAll={searchAll}
+              onToggleSearch={() => setSearchAll((v) => !v)}
               onCancelReply={() => setReplyTo(null)}
               onVoice={() => setVoiceOn(true)}
               tint={tint}

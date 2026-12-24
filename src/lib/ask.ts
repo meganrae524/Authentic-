@@ -40,6 +40,8 @@ export interface AuthenticReply {
   // Emotional layer: which tone it used (for "Did that land?") and saved memories it drew on.
   tone?: { mood: MoodRead['mood']; style: string };
   memories?: { text: string; category: string | null; at: string | null }[];
+  // Which connected platforms the search turned something up in (iMessages, Calendar, Slack...).
+  found?: { source: string; count: number; samples: string[] }[];
 }
 
 export async function askAuthentic(
@@ -70,7 +72,7 @@ export async function askAuthentic(
 export async function streamAuthentic(
   message: string,
   history: ChatTurn[],
-  opts: { model: ModelKey; effort: Effort; space?: string; voice?: boolean; conversationId?: string | null; attachments?: Attachment[]; mood?: MoodRead | null; voiceStyle?: VoiceStyle | null },
+  opts: { model: ModelKey; effort: Effort; space?: string; voice?: boolean; conversationId?: string | null; attachments?: Attachment[]; mood?: MoodRead | null; voiceStyle?: VoiceStyle | null; search?: boolean },
   on: { delta: (t: string) => void; status?: (s: string) => void; conversation?: (id: string) => void },
 ): Promise<AuthenticReply> {
   if (DEMO) {
@@ -84,6 +86,7 @@ export async function streamAuthentic(
   const body = JSON.stringify({
     message, history, model: opts.model, effort: opts.effort, space: opts.space, voice: opts.voice, curse: prefs.curse(),
     conversationId: opts.conversationId ?? null, stream: true,
+    ...(opts.search ? { search: true } : {}),
     ...(opts.mood ? { mood: opts.mood } : {}),
     ...(opts.voiceStyle && opts.voiceStyle !== 'auto' ? { voiceStyle: opts.voiceStyle } : {}),
     attachments: (opts.attachments ?? []).map((a) => ({ name: a.name, type: a.type, data: a.data, path: a.path })),

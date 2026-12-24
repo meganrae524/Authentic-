@@ -11,7 +11,7 @@ export type SavedMessage = {
   role: 'user' | 'assistant';
   content: string;
   attachments: { name: string; type: string; path?: string | null }[];
-  meta: { sources?: AuthenticReply['sources']; knowledge?: AuthenticReply['knowledge']; model?: ModelKey; effort?: Effort; memories?: AuthenticReply['memories'] } | null;
+  meta: { sources?: AuthenticReply['sources']; knowledge?: AuthenticReply['knowledge']; model?: ModelKey; effort?: Effort; memories?: AuthenticReply['memories']; found?: AuthenticReply['found'] } | null;
 };
 
 export async function listConversations(search = '', space: SpaceKey = 'all'): Promise<Conversation[]> {

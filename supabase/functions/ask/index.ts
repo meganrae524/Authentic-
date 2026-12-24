@@ -17,6 +17,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
 import { cleanMood, memoriesUsed, toneFor } from "./feel.ts";
+import { WANTS_SEARCH, searchEverywhere, type Found } from "./search.ts";
 import { freeAvailable, freeComplete, freeStatus, loadFreeKeys, streamFree } from "./free.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@3";
 import { strFromU8, unzipSync } from "npm:fflate@0.8";
@@ -92,6 +93,7 @@ interface AskBody {
   mood?: { mood: string; strength: number }; // newer apps: an on-device mood label for this message (never the text)
   eway?: boolean;     // E-Way screen: report which free engines are live (no answer is written)
   voiceStyle?: "auto" | "sweet" | "straight"; // newer apps: how they want it to talk
+  search?: boolean;   // Search toggle: look across every connected platform + the web
 }
 interface Memory { content: string; category: string | null; created_at?: string | null }
 
@@ -478,6 +480,14 @@ Deno.serve(async (req) => {
       loadPerson(supabase, user.id, body.message),
       loadLifeContext(supabase, body.message, space, tz),
     ]);
+    // Search across every connected platform (iMessages, calendar, Slack, Teams, memory, past chats...) in one go.
+    let platformFound: Found[] = [];
+    if (!body.voice && (body.search === true || WANTS_SEARCH.test(body.message))) {
+      const sr = await searchEverywhere(supabase, body.message, tz, typeof body.conversationId === "string" ? body.conversationId : null);
+      platformFound = sr.found;
+      if (sr.text) live.text = (live.text ? live.text + "\n\n" : "") + sr.text;
+      live.used = live.used || sr.found.length > 0;
+    }
     const nowText = new Date().toLocaleString("en-US", { timeZone: tz, weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
     const name = await whoIs(supabase, user);
     const clientHistory = (body.history ?? []).slice(-30).filter((t) => typeof t?.content === "string" && t.content.trim()).map((t) => ({ role: t.role, content: t.content }));
@@ -549,7 +559,7 @@ Deno.serve(async (req) => {
       const out = (t: string) => { const c = t.replace(KEYCAP, ""); sent += c; if (c) onText(c); };
       const slimConvo = [...fitHistory(rawHistory, 4000), convo[convo.length - 1]];
       const f = await streamFree(system, systemBare, convo, {
-        voice: !!body.voice, depth: effort, onText: out, onStatus,
+        voice: !!body.voice, forceWeb: body.search === true, depth: effort, onText: out, onStatus,
         slim: { system: slimSys, systemPrivate: systemBare, messages: slimConvo },
       });
       return { text: f.text.replace(KEYCAP, ""), sources: f.sources, usedWeb: f.usedWeb, cost: 0, model: `free:${f.engine}` };
@@ -565,6 +575,7 @@ Deno.serve(async (req) => {
         answer: r.text,
         knowledge: { emotionalProfile: profile.length > 0, yourData: relatedCount > 0 || live.used, realSources: r.usedWeb },
         sources: r.sources,
+        ...(platformFound.length ? { found: platformFound } : {}),
         model: r.model,
         effort,
         ...(feel ? { tone: feel.tone, memories: memoriesUsed(related, r.text) } : {}),
@@ -610,6 +621,7 @@ Deno.serve(async (req) => {
           const atts = (body.attachments ?? []).map((a) => ({ name: a.name, type: a.type, path: a.path ?? null }));
           if (convId) await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "user", content: body.message, attachments: atts });
 
+          if (platformFound.length || body.search === true) send({ t: "status", text: platformFound.length ? `Searched ${platformFound.map((f) => f.source).join(", ")}…` : "Searched your platforms…" });
           const r = await answer((t) => send({ t: "delta", text: t }), (st) => send({ t: "status", text: st }));
           await logUsage(r);
           if (!r.text) {
@@ -617,7 +629,7 @@ Deno.serve(async (req) => {
           } else {
             const reply = replyOf(r);
             if (convId) {
-              await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: r.text, meta: { sources: reply.sources, knowledge: reply.knowledge, model: r.model, effort, ...(reply.memories?.length ? { memories: reply.memories } : {}) } });
+              await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: r.text, meta: { sources: reply.sources, ...(platformFound.length ? { found: platformFound } : {}), knowledge: reply.knowledge, model: r.model, effort, ...(reply.memories?.length ? { memories: reply.memories } : {}) } });
               await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
             }
             send({ t: "done", reply });
