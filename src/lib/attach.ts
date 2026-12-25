@@ -182,3 +182,13 @@ export async function deleteFile(path: string) {
   const { error } = await supabase.storage.from('files').remove([path]);
   if (error) throw error;
 }
+
+/** True when the message is just a path to a file on the person's device (a path can't be opened from here, the file has to be picked). */
+export function looksLikeLocalPath(text: string): boolean {
+  const t = text.trim().replace(/^["'`]|["'`]$/g, '');
+  if (!t || t.length > 400 || /\n/.test(t)) return false;
+  const start = /^(file:\/\/|~\/|\/(Users|home|storage|sdcard|var|private|Volumes|mnt)\/|[A-Za-z]:[\\/]|\\\\)/;
+  const hasExt = /\.(pdf|docx?|xlsx?|pptx?|csv|tsv|txt|md|json|rtf|html?|png|jpe?g|gif|webp|heic)$/i.test(t);
+  // Either a full path to a file, or a bare file name with a known extension and no spaces around it.
+  return (start.test(t) && hasExt) || (/^[\w\-. ()]+\.(pdf|docx?|xlsx?|pptx?|csv|txt|md|json)$/i.test(t) && t.split(' ').length <= 6);
+}
