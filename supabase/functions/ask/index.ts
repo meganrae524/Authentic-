@@ -434,6 +434,9 @@ VOICE MODE: This answer will be spoken out loud, in a live back-and-forth conver
 // Errors people can understand (the technical detail stays in the logs).
 function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
+  if (/^free-limit/i.test(m) && /too large|413|reduce your message size/i.test(m) && !/try again in/i.test(m)) {
+    return "That message plus our chat history is too long for Authentic's free AI. Start a new chat, or send it in smaller pieces, and I'll pick right back up.";
+  }
   if (/^free-limit|no engine|No free AI engine/i.test(m)) {
     // "try again in 27m24.6s" / "26s" from the provider tells us when the free allowance comes back.
     const t = m.match(/try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)?s?/i);
