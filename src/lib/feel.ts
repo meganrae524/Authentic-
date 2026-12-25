@@ -34,6 +34,9 @@ export const feelPrefs = {
   /** Soft haptics on replies (iPhone). */
   haptics: () => FEEL && read<boolean>('authentic.feel.haptics', true),
   setHaptics: (on: boolean) => write('authentic.feel.haptics', on),
+  /** Web only: a soft tick sound with each keystroke and reply cue (off by default; desktops have no haptics). */
+  sound: () => FEEL && read<boolean>('authentic.feel.sound', false),
+  setSound: (on: boolean) => write('authentic.feel.sound', on),
   /** How it talks to you: Auto (reads you), Sweet, or Straight talk. */
   voiceStyle: () => read<VoiceStyle>('authentic.feel.voice', 'auto'),
   setVoiceStyle: (v: VoiceStyle) => write('authentic.feel.voice', v),
@@ -125,13 +128,58 @@ export function moodTint(accent: string, mood: Mood | null | undefined, amount =
 
 // ---------- Haptics: the "touch" of a reply ----------
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const can = () => Platform.OS !== 'web' && feelPrefs.haptics();
+const isWeb = Platform.OS === 'web';
+const can = () => !isWeb && feelPrefs.haptics();
+
+// Desktop web has no haptic motor, so the same moments get a visual pulse on the composer
+// (and, if turned on in Settings, a soft sound). Phones with a vibration motor in the browser buzz too.
+export type Cue = 'tick' | 'nod' | 'grip' | 'exhale';
+const cueListeners = new Set<(c: Cue) => void>();
+export function onCue(fn: (c: Cue) => void) { cueListeners.add(fn); return () => { cueListeners.delete(fn); }; }
+
+let audio: AudioContext | null = null;
+function blip(freq: number, ms: number, vol: number) {
+  try {
+    const g = globalThis as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+    const AC = g.AudioContext ?? g.webkitAudioContext;
+    if (!AC) return;
+    audio = audio ?? new AC();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const o = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime;
+    o.type = 'sine'; o.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.connect(gain); gain.connect(audio.destination);
+    o.start(t); o.stop(t + ms / 1000);
+  } catch { /* ignore */ }
+}
+const CUE_TONE: Record<Cue, [number, number, number]> = { tick: [1100, 22, 0.015], nod: [660, 120, 0.03], grip: [440, 140, 0.04], exhale: [330, 500, 0.025] };
+function webCue(c: Cue) {
+  if (!isWeb || !FEEL || !feelPrefs.haptics()) return;
+  cueListeners.forEach((l) => l(c));
+  if (feelPrefs.sound()) { const [f, ms, v] = CUE_TONE[c]; blip(f, ms, v); }
+  try {
+    const nav = (globalThis as { navigator?: { vibrate?: (p: number | number[]) => boolean } }).navigator;
+    nav?.vibrate?.(c === 'tick' ? 6 : c === 'nod' ? 12 : c === 'grip' ? [18, 60, 18] : [20, 40, 14, 60, 8]);
+  } catch { /* ignore */ }
+}
+
+let lastTick = 0;
+/** A tiny tick while you type: haptic on phones, a composer pulse (and optional sound) on the web. */
+export function typeTick() {
+  const now = Date.now();
+  if (now - lastTick < 70) return;
+  lastTick = now;
+  if (isWeb) { webCue('tick'); return; }
+  if (can()) Haptics.selectionAsync().catch(() => {});
+}
 
 export const touch = {
   /** A gentle nod: one soft tick when it meets you where you are. */
-  nod: () => { if (can()) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {}); },
+  nod: () => { if (isWeb) webCue('nod'); else if (can()) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {}); },
   /** A firmer double-tap: this part matters. */
   grip: async () => {
+    if (isWeb) { webCue('grip'); return; }
     if (!can()) return;
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid).catch(() => {});
     await wait(140);
@@ -139,6 +187,7 @@ export const touch = {
   },
   /** A slow exhale: soft taps that fade out over about a second. */
   exhale: async () => {
+    if (isWeb) { webCue('exhale'); return; }
     if (!can()) return;
     const steps = [Haptics.ImpactFeedbackStyle.Medium, Haptics.ImpactFeedbackStyle.Soft, Haptics.ImpactFeedbackStyle.Soft, Haptics.ImpactFeedbackStyle.Light, Haptics.ImpactFeedbackStyle.Light];
     for (const [i, s] of steps.entries()) { await Haptics.impactAsync(s).catch(() => {}); await wait(120 + i * 60); }
@@ -150,7 +199,7 @@ const HARD_TRUTH = /\b(hard truth|real talk|i('m| am) going to be (straight|hone
 
 /** Picks the haptic that fits a finished reply, from how they came in and how it answered. */
 export function touchFor(reply: string, read: MoodRead | null, userText: string) {
-  if (!can()) return;
+  if (!isWeb && !can()) return;
   if (HARD_TRUTH.test(reply.slice(0, 1200))) { touch.grip(); return; }
   const heavy = read && (read.mood === 'stressed' || read.mood === 'low');
   if (heavy && userText.length > 280) { touch.exhale(); return; }

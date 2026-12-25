@@ -36,6 +36,7 @@ export default function Settings() {
   const [moodOn, setMoodOn] = useState(feelPrefs.moodRead());
   const [ringOn, setRingOn] = useState(feelPrefs.moodRing());
   const [hapticsOn, setHapticsOn] = useState(feelPrefs.haptics());
+  const [soundOn, setSoundOn] = useState(feelPrefs.sound());
   const [cleared, setCleared] = useState<string | null>(null);
   const [icon, setIconState] = useState<IconId>(currentIcon());
   const [imsg, setImsg] = useState<string | null>(null);
@@ -242,13 +243,20 @@ export default function Settings() {
                 </View>
                 <Switch value={ringOn} onValueChange={(v) => { setRingOn(v); feelPrefs.setMoodRing(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
               </View>
-              {Platform.OS !== 'web' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: theme.text, fontSize: 16 }}>{Platform.OS === 'web' ? 'Typing pulse' : 'Soft haptics'}</Text>
+                  <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>{Platform.OS === 'web' ? 'A soft glow around the message box as you type and when it gets you (computers have no vibration, so this stands in)' : 'A gentle tap when it gets you, a firmer one when something matters'}</Text>
+                </View>
+                <Switch value={hapticsOn} onValueChange={(v) => { setHapticsOn(v); feelPrefs.setHaptics(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+              </View>
+              {Platform.OS === 'web' ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: theme.text, fontSize: 16 }}>Soft haptics</Text>
-                    <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>A gentle tap when it gets you, a firmer one when something matters</Text>
+                    <Text style={{ color: theme.text, fontSize: 16 }}>Soft typing sound</Text>
+                    <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>A quiet tick with each key and a low tone when it gets you</Text>
                   </View>
-                  <Switch value={hapticsOn} onValueChange={(v) => { setHapticsOn(v); feelPrefs.setHaptics(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+                  <Switch value={soundOn} onValueChange={(v) => { setSoundOn(v); feelPrefs.setSound(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
                 </View>
               ) : null}
               <Pressable accessibilityRole="button" style={{ marginTop: 14 }}

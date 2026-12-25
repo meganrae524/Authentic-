@@ -8,13 +8,13 @@ import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Attachment, Effort, ModelKey } from '@/lib/ask';
-import { fromWebFile, MAX_TOTAL_BASE64, pasteFromClipboard, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
+import { fromWebFile, looksLikeLocalPath, MAX_TOTAL_BASE64, pasteFromClipboard, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { ModelPicker } from './ModelPicker';
 import { AddBuildSheet } from './AddBuildSheet';
 import { DepthDial } from './DepthDial';
-import { Breathing, Ripple } from './Feel';
-import { FEEL, VOICE_STYLES, type VoiceStyle } from '@/lib/feel';
+import { Breathing, PulseRing, Ripple } from './Feel';
+import { FEEL, VOICE_STYLES, typeTick, type VoiceStyle } from '@/lib/feel';
 import { SANS } from '@/lib/type';
 import { MODEL_PICKER_ENABLED as SHOW_MODEL_PICKER } from '@/lib/flags';
 import { cleanChange, cleanPaste } from '@/lib/cleanPaste';
@@ -77,6 +77,7 @@ export function Composer(props: {
   const onChangeText = (raw: string) => {
     // Ordinary typing (spaces included) goes straight in, untouched. Only text that arrives with
     // bold markup in it gets cleaned.
+    if (FEEL && raw.length > text.length) typeTick();
     if (Platform.OS !== 'ios' && !/[*_<]/.test(raw)) { setText(raw); return; }
     const prev = text.replace(/\u200B/g, '');
     const { text: clean, pasted } = cleanChange(prev, raw.replace(/\u200B/g, ''));
@@ -94,6 +95,13 @@ export function Composer(props: {
 
   const send = () => {
     if (!canSend) return;
+    // A bare file path can't be opened from here: open the file picker instead of sending it.
+    if (!files.length && looksLikeLocalPath(text)) {
+      setText('');
+      run('files');
+      setNote('I can\'t open a path from here, but I can read the file itself. Pick it and I\'ll read it.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     props.onSend(text.replace(/\u200B/g, '').trim(), files);
     setText('');
@@ -240,6 +248,7 @@ export function Composer(props: {
         paddingTop: 12, paddingHorizontal: 14, paddingBottom: 8,
       }}
     >
+      {FEEL && Platform.OS === 'web' ? <PulseRing color={tint} /> : null}
       {dragging ? <DropZone /> : null}
       {adding ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>

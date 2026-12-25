@@ -277,7 +277,11 @@ async function readSSE(body: ReadableStream<Uint8Array>, onData: (data: string) 
 
 // Keys come from the function's secrets, or from the server-only vault (private.app_secrets,
 // read through get_app_secret, which only the service role can call). Never from the app.
-const KEYS: { groq?: string; gemini?: string; cerebras?: string; openrouter?: string; xai?: string; loadedAt?: number } = {};
+// Each secret may hold several keys separated by commas (from different free accounts). Requests spread across
+// them and fall through to the next one when one account's allowance is used up.
+const KEYS: { groq?: string; gemini?: string; cerebras?: string; openrouter?: string; xai?: string; groqAll: string[]; geminiAll: string[]; cerebrasAll: string[]; openrouterAll: string[]; loadedAt?: number } =
+  { groqAll: [], geminiAll: [], cerebrasAll: [], openrouterAll: [] };
+const pool = (v?: string) => { const a = (v ?? "").split(/[,\s]+/).filter(Boolean); const i = a.length > 1 ? Math.floor(Math.random() * a.length) : 0; return [...a.slice(i), ...a.slice(0, i)]; };
 // deno-lint-ignore no-explicit-any
 export async function loadFreeKeys(admin: any) {
   if (KEYS.loadedAt && Date.now() - KEYS.loadedAt < 5 * 60_000) return;
@@ -290,6 +294,8 @@ export async function loadFreeKeys(admin: any) {
   KEYS.cerebras = Deno.env.get("CEREBRAS_API_KEY") || await fromVault("CEREBRAS_API_KEY");
   KEYS.openrouter = Deno.env.get("OPENROUTER_API_KEY") || await fromVault("OPENROUTER_API_KEY");
   KEYS.xai = Deno.env.get("XAI_API_KEY") || await fromVault("XAI_API_KEY");
+  KEYS.groqAll = pool(KEYS.groq); KEYS.geminiAll = pool(KEYS.gemini); KEYS.cerebrasAll = pool(KEYS.cerebras); KEYS.openrouterAll = pool(KEYS.openrouter);
+  KEYS.groq = KEYS.groqAll[0]; KEYS.gemini = KEYS.geminiAll[0]; KEYS.cerebras = KEYS.cerebrasAll[0]; KEYS.openrouter = KEYS.openrouterAll[0];
   KEYS.loadedAt = Date.now();
 }
 
@@ -338,19 +344,19 @@ export async function streamFree(
   type Step = { name: string; run: () => Promise<{ text: string; sources: Source[]; usedWeb: boolean }> };
   // Text-only models reached with a photo attached means photo reading is busy: be honest about it.
   const NO_EYES = media ? "\n\nThey attached a photo or file, but photo and file reading is busy for a moment. Say that in one short line and ask them to send it again in a minute. Don't guess what it shows and don't say you can never see images." : "";
-  const groqSteps: Step[] = groqKey ? GROQ_MODELS.map((m) => ({
-    name: `groq:${m}`,
-    run: async () => ({ text: await groq(groqKey, m, S() + deep + NO_WEB + NO_EYES, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
-  })) : [];
-  const geminiSteps: Step[] = geminiKey ? GEMINI_MODELS.map((m) => ({
-    name: `gemini:${m}`,
+  const groqSteps: Step[] = groqKey ? GROQ_MODELS.flatMap((m) => KEYS.groqAll.map((gk, ki) => ({
+    name: `groq:${m}${ki ? "#" + (ki + 1) : ""}`,
+    run: async () => ({ text: await groq(gk, m, S() + deep + NO_WEB + NO_EYES, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
+  }))) : [];
+  const geminiSteps: Step[] = geminiKey ? GEMINI_MODELS.flatMap((m) => KEYS.geminiAll.map((gk, ki) => ({
+    name: `gemini:${m}${ki ? "#" + (ki + 1) : ""}`,
     run: async () => {
       if (web) opts.onStatus("Searching the web…");
       // Only the newest message (plus its photo/file) goes to Google's free tier, never the chat history.
-      const r = await gemini(geminiKey, m, SP() + deep + (web ? "" : NO_WEB), M().slice(-1), web, opts.voice, emit, depth);
+      const r = await gemini(gk, m, SP() + deep + (web ? "" : NO_WEB), M().slice(-1), web, opts.voice, emit, depth);
       return { ...r, usedWeb: web && r.sources.length > 0 };
     },
-  })) : [];
+  }))) : [];
 
   const extraSteps: Step[] = [
     ...(KEYS.cerebras ? CEREBRAS_MODELS.map((m) => ({
@@ -400,7 +406,7 @@ export async function streamFree(
   // Small everyday asks go to the small model first: it has its own daily allowance, so the big one lasts longer.
   const lastText = textOf(messages[messages.length - 1]?.content);
   const small = !media && !web && depth === "high" && lastText.length < 240;
-  const groqOrdered = small ? [...groqSteps].sort((a, b) => Number(b.name.endsWith("gpt-oss-20b")) - Number(a.name.endsWith("gpt-oss-20b"))) : groqSteps;
+  const groqOrdered = small ? [...groqSteps].sort((a, b) => Number(b.name.includes("gpt-oss-20b")) - Number(a.name.includes("gpt-oss-20b"))) : groqSteps;
   // A long request (big paste, long chat) won't fit Groq's free minute allowance: try the roomy engines first.
   const big = size(S(), M()) > 12000;
   const roomy = [...extraSteps, ...geminiSteps];

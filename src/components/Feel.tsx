@@ -6,7 +6,7 @@ import { Animated, Easing, Pressable, Text, View, type ViewStyle } from 'react-n
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '@/lib/theme';
 import { MISS_REASONS, sendFeedback, type MissReason, type MoodDay, type Tone } from '@/lib/moodData';
-import { MOOD_DOT, MOOD_WORD, useReduceMotion } from '@/lib/feel';
+import { MOOD_DOT, MOOD_WORD, onCue, useReduceMotion, type Cue } from '@/lib/feel';
 import { SANS } from '@/lib/type';
 
 const loop = (v: Animated.Value, ms: number, delay = 0) => Animated.loop(Animated.sequence([
@@ -38,25 +38,48 @@ export function Ripple({ size = 44, color }: { size?: number; color?: string }) 
   const c = color ?? theme.accent;
   const reduce = useReduceMotion();
   const [rings] = useState(() => [new Animated.Value(0), new Animated.Value(0), new Animated.Value(0)]);
+  const [soft] = useState(() => new Animated.Value(0.25));
   useEffect(() => {
-    if (reduce) return;
+    // Reduce Motion: no expanding rings, but still a slow fade in place so "thinking" is visible.
+    if (reduce) {
+      const l = Animated.loop(Animated.sequence([
+        Animated.timing(soft, { toValue: 0.8, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(soft, { toValue: 0.25, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]));
+      l.start();
+      return () => l.stop();
+    }
     const ls = rings.map((r, i) => loop(r, 2400, i * 800));
     ls.forEach((l) => l.start());
     return () => ls.forEach((l) => l.stop());
-  }, [rings, reduce]);
+  }, [rings, reduce, soft]);
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
       {rings.map((r, i) => (
         <Animated.View key={i} style={{
           position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 1.5, borderColor: c,
           backgroundColor: i === 0 ? `${c}14` : 'transparent',
-          opacity: reduce ? 0.35 : r.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.7, 0] }),
+          opacity: reduce ? (i === 0 ? soft : 0) : r.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.7, 0] }),
           transform: [{ scale: reduce ? 0.7 : r.interpolate({ inputRange: [0, 1], outputRange: [0.15, 1] }) }],
         }} />
       ))}
-      <View style={{ width: size * 0.16, height: size * 0.16, borderRadius: size, backgroundColor: c, opacity: 0.85 }} />
+      <Animated.View style={{ width: size * 0.16, height: size * 0.16, borderRadius: size, backgroundColor: c, opacity: reduce ? soft : 0.85 }} />
     </View>
   );
+}
+
+/** Web stand-in for haptics: a soft ring that lights up around the composer on each keystroke and reply cue. */
+export function PulseRing({ color, radius = 26 }: { color: string; radius?: number }) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => onCue((c: Cue) => {
+    v.stopAnimation();
+    const hit = (to: number, ms: number) => Animated.timing(v, { toValue: to, duration: ms, useNativeDriver: true });
+    if (c === 'tick') { v.setValue(0.5); hit(0, 220).start(); }
+    else if (c === 'nod') { v.setValue(0.9); hit(0, 520).start(); }
+    else if (c === 'grip') { v.setValue(1); Animated.sequence([hit(0.1, 140), hit(1, 1), hit(0, 420)]).start(); }
+    else { v.setValue(1); hit(0, 1300).start(); }
+  }), [v]);
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: radius + 2, borderWidth: 2, borderColor: color, opacity: v }} />;
 }
 
 /** "Writing": a soft gradient that flows left to right, a stream of thought (instead of bouncing dots). */

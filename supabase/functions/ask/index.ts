@@ -57,6 +57,9 @@ const TIERS: Record<Tier, Rules> = {
 };
 // Free engine: answers per person per day (shared free AI allowance, so everyone gets a fair share).
 const FREE_DAILY = env("AUTHENTIC_FREE_DAILY", "60");
+// Scale guards (answers per minute): per person, and across the whole app. Raise GLOBAL once a paid engine is set.
+const USER_PER_MIN = env("AUTHENTIC_USER_PER_MIN", "6");
+const GLOBAL_PER_MIN = env("AUTHENTIC_GLOBAL_PER_MIN", "30");
 
 // deno-lint-ignore no-explicit-any
 async function loadPlan(admin: any, userId: string) {
@@ -337,6 +340,33 @@ function officeText(b64: string, name: string): string {
   }
 }
 
+// Long documents: the free engines only take a few thousand words per request, so keep the
+// sections that best match the question (plus the opening), in page order, and say so.
+const DOC_BUDGET = 12000; // characters of one document sent to the engine
+function fitDoc(text: string, question: string, budget = DOC_BUDGET): string {
+  if (text.length <= budget) return text;
+  const size = 2500;
+  const chunks: string[] = [];
+  for (let i = 0; i < text.length; i += size) chunks.push(text.slice(i, i + size));
+  const words = [...new Set(question.toLowerCase().match(/[a-z0-9]{4,}/g) ?? [])];
+  const score = chunks.map((c, i) => {
+    const low = c.toLowerCase();
+    return (i === 0 ? 1000 : 0) + words.reduce((n, w) => n + (low.includes(w) ? 1 : 0), 0) * 10 - i * 0.001;
+  });
+  const picked = new Set<number>();
+  const maxChunks = Math.max(1, Math.floor(budget / size));
+  [...chunks.keys()].sort((a, b) => score[b] - score[a]).slice(0, maxChunks).forEach((i) => picked.add(i));
+  // No question words matched anything: spread the picks across the whole document instead.
+  if (!words.length || [...picked].every((i) => score[i] < 10)) {
+    picked.clear();
+    picked.add(0);
+    for (let k = 1; k < maxChunks; k++) picked.add(Math.round((k * (chunks.length - 1)) / (maxChunks - 1 || 1)));
+  }
+  const order = [...picked].sort((a, b) => a - b);
+  return `[Long document: ${text.length.toLocaleString()} characters. Showing ${order.length} of ${chunks.length} sections, the ones that best fit the question. Say so if something they ask about isn't here, and offer to look at a specific part.]\n` +
+    order.map((i) => `(section ${i + 1} of ${chunks.length})\n${chunks[i]}`).join("\n...\n");
+}
+
 async function userContent(message: string, attachments: AskBody["attachments"]) {
   const files = (attachments ?? []).filter((a) => a && typeof a.data === "string" && a.data.length > 0).slice(0, 6);
   if (!files.length) return message;
@@ -349,13 +379,13 @@ async function userContent(message: string, attachments: AskBody["attachments"])
     else if (type === "application/pdf" || /\.pdf$/i.test(f.name)) {
       const text = await pdfText(f.data!);
       // Readable text → send the text (any engine can use it). Scanned/image-only PDF → send the file itself.
-      if (text.length > 40) extra += `\n\n--- ${f.name} (PDF) ---\n` + text.slice(0, 80000);
+      if (text.length > 40) extra += `\n\n--- ${f.name} (PDF) ---\n` + fitDoc(text, message);
       else parts.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name });
     } else if (OFFICE.test(f.name) || type.includes("officedocument")) {
       const text = officeText(f.data!, f.name);
-      extra += `\n\n--- ${f.name} ---\n` + (text ? text.slice(0, 80000) : "(Couldn't read this file. It may be password-protected or empty.)");
+      extra += `\n\n--- ${f.name} ---\n` + (text ? fitDoc(text, message) : "(Couldn't read this file. It may be password-protected or empty.)");
     } else if (type.startsWith("text/") || /\.(txt|md|csv|tsv|json|html?|xml|rtf)$/i.test(f.name)) {
-      try { extra += `\n\n--- ${f.name} ---\n` + new TextDecoder().decode(Uint8Array.from(atob(f.data!), (c) => c.charCodeAt(0))).slice(0, 60000); } catch { /* skip */ }
+      try { extra += `\n\n--- ${f.name} ---\n` + fitDoc(new TextDecoder().decode(Uint8Array.from(atob(f.data!), (c) => c.charCodeAt(0))), message); } catch { /* skip */ }
     }
   }
   parts.push({ type: "text", text: (message || "Look at what I attached.") + extra });
@@ -511,6 +541,13 @@ Deno.serve(async (req) => {
       const dayStart = new Date(Date.now() - 24 * 3600_000).toISOString();
       const { count } = await admin.from("usage_log").select("id", { count: "exact", head: true }).eq("user_id", user.id).like("model", "free%").gte("created_at", dayStart);
       if ((count ?? 0) >= FREE_DAILY) return json({ error: "You've used today's free answers. More open up over the next day.", limit: true, tier: plan.tier });
+      // Burst guard: one person can't fire off a stream of requests and eat everyone's per-minute allowance.
+      const minAgo = new Date(Date.now() - 60_000).toISOString();
+      const { count: mine } = await admin.from("usage_log").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", minAgo);
+      if ((mine ?? 0) >= USER_PER_MIN) return json({ error: "Slow down a second. Give me a few seconds and ask again.", limit: true, retryAfter: 20, tier: plan.tier });
+      // Shared guard: when the whole app is near the engine's per-minute ceiling, ask people to retry shortly instead of failing.
+      const { count: everyone } = await admin.from("usage_log").select("id", { count: "exact", head: true }).gte("created_at", minAgo);
+      if ((everyone ?? 0) >= GLOBAL_PER_MIN) return json({ error: "Authentic is really busy right now. Try again in about 20 seconds.", limit: true, retryAfter: 20, tier: plan.tier });
     }
 
     // Ask for a model/depth your plan doesn't include → use the best one it does (no dead ends).
