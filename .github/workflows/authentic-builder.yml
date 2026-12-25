@@ -197,6 +197,7 @@ jobs:
             echo "- Follow the existing style: useTheme() colors (never hard-coded colors), SANS / display() type, calm layouts, no boxes around sections."
             echo "- Make the smallest change that fully does what was asked. Keep everything else working exactly as it is."
             echo "- Text the user sees is warm, short and plain English."
+            echo "- If the request is too broad or vague to do properly in one change (for example 'set up the whole app'), make NO changes and reply with one line starting NEEDS_DETAIL: followed by what is missing."
           } > ../prompt.txt
           # Free tiers have daily limits per model, so if one is used up, try the next.
           XAI_FIRST=""; [ -n "$XAI_API_KEY" ] && XAI_FIRST="xai/grok-4.20-0309-non-reasoning xai/grok-4.7"  # paid key: builder runs on its own pool, never sharing chat's free quota
@@ -233,6 +234,14 @@ jobs:
           git status --porcelain | grep -v '\.aider' | grep -vE '^.. (src|assets|supabase/functions)/' | sed 's/^...//' | while read -r f; do git checkout -q -- "$f" 2>/dev/null || rm -rf "$f"; done || true
           git status --porcelain | grep -v '\.aider' > ../changed.txt || true
           echo "Changed files:"; cat ../changed.txt
+          # Too vague to build honestly: either the model said so, or it only made a token 1-2 line change for a long request.
+          changed_lines=$(git diff --numstat | awk '{n+=$1+$2} END{print n+0}')
+          words=$(wc -w < ../request.txt)
+          if grep -q 'NEEDS_DETAIL' ../aider.log && [ ! -s ../changed.txt ]; then echo "result=vague" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -s ../changed.txt ] && [ "$changed_lines" -le 2 ] && [ "$words" -ge 6 ] && ! grep -qiE 'comment|typo|spelling|rename|wording|text|copy|color|colour|label|title' ../request.txt; then
+            git checkout -q -- . ; git clean -fdq src assets supabase/functions
+            echo "result=vague" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           if [ ! -s ../changed.txt ]; then echo "result=nothing" >> "$GITHUB_OUTPUT"; exit 0; fi
           if grep -vE '^.. (src|assets|supabase/functions)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
           if grep -E '^.. supabase/functions/(builder|stripe-webhook|delete-account)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -310,6 +319,7 @@ jobs:
           id="${{ steps.next.outputs.id }}"
           case "$RESULT" in
             ok)      if [ "$MERGED" = yes ]; then status=shipped; summary="Built, checked and put live. Changed: $(tail -1 stat.txt 2>/dev/null). Web and any backend change deploy within a few minutes; phones get it on the next update."; else status=ready; summary="Built and checked, but it couldn't merge by itself. Changed: $(tail -1 stat.txt 2>/dev/null)."; fi ;;
+            vague)   status=failed; summary="This one is too broad to build as a single change, so nothing was changed. Break it into specific asks (which screen, what it should do) and add each one separately." ;;
             nothing) status=failed; summary="The builder couldn't work out what to change. Try asking again with a bit more detail (which screen, what it should do)." ;;
             outside) status=failed; summary="This one needs changes outside the app screens (server or build settings), so it's been passed to a human builder." ;;
             broken)  status=failed; summary="The builder's first try broke a check, so nothing was changed. It's been passed to a human builder." ;;
