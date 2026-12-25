@@ -115,7 +115,6 @@ export default function Chat() {
   }, [ringIdx, ring, reduceMotion]);
   const ringAt = (k: 'bg' | 'text' | 'muted') => ring.interpolate({ inputRange: [0, 1, 2], outputRange: RING_ORDER.map((s) => looks[s][k]) });
   const ringBg = ringOn ? ringAt('bg') : undefined;
-  const barText = ringOn ? looks[RING_ORDER[ringIdx]].text : theme.text;
   const barMuted = ringOn ? looks[RING_ORDER[ringIdx]].muted : theme.muted;
 
   // Contextual screen: the tool an ask calls for (code studio, calendar, checklist, canvas) takes
@@ -378,7 +377,7 @@ export default function Chat() {
           <IconButton glyph="✎" label="New chat" onPress={newChat} />
         </Animated.View>
         <Animated.View style={{ alignItems: 'center', opacity: chrome }}>
-          <Wordmark size={34} center color={ringOn ? barText : undefined} line={ringOn ? barText : undefined} />
+          <Wordmark size={34} center />
           {/* Tagline only on the welcome screen, so the bar stays clean once a chat is going */}
           {onHome ? <Text style={{ color: barMuted, fontSize: 11, marginTop: 5, letterSpacing: 0.3 }}>{TAGLINE}</Text> : null}
         </Animated.View>
