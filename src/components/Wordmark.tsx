@@ -3,10 +3,11 @@
 // spaced-out serif capitals in the accent color with a short rounded line underneath.
 // The letters are ALWAYS the theme's accent (pink on Olive + baby pink), never white or cream,
 // and lit by the Glow setting (Settings → Glow).
-import { useId } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { useEffect, useId, useRef } from 'react';
+import { Animated, Easing, Platform, Text, View } from 'react-native';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '@/lib/theme';
+import { useReduceMotion } from '@/lib/feel';
 
 const SERIF = Platform.select({
   web: 'PlayfairDisplay_700Bold, "Playfair Display", Didot, "Bodoni 72", Georgia, serif',
@@ -18,11 +19,23 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const letters = size * 0.72;
   const up = glow === 'glowUp';
+  const reduce = useReduceMotion();
+  // Soft breathing of the halo (matte: just light, no shine). Still when Reduce Motion is on.
+  const breathe = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduce || glow === 'off') { breathe.setValue(1); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(breathe, { toValue: 0.55, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(breathe, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [reduce, glow, breathe]);
   const w = letters * 14, h = letters * 5.4;
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', alignSelf: center ? 'center' : 'flex-start' }}>
       {glow !== 'off' ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: '50%', top: '50%', width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2 }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: '50%', top: '50%', width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, opacity: breathe }}>
           <Svg width={w} height={h}>
             <Defs>
               <RadialGradient id={`wm${id}`} cx="50%" cy="50%" r="50%">
@@ -33,7 +46,7 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
             </Defs>
             <Ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill={`url(#wm${id})`} />
           </Svg>
-        </View>
+        </Animated.View>
       ) : null}
       <Text
         accessibilityRole="header"
