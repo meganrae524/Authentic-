@@ -200,11 +200,30 @@ jobs:
           } > ../prompt.txt
           # Free tiers have daily limits per model, so if one is used up, try the next.
           XAI_FIRST=""; [ -n "$XAI_API_KEY" ] && XAI_FIRST="xai/grok-4.20-0309-non-reasoning xai/grok-4.7"  # paid key: builder runs on its own pool, never sharing chat's free quota
+          # Hand aider the files most likely to need editing (it only edits files it is given): rank source files by how
+          # many of the request's words they contain, plus any file path the request names.
+          tr -cs 'A-Za-z0-9' '\n' < ../request.txt | tr 'A-Z' 'a-z' | awk 'length>3' | sort -u \
+            | grep -vxE 'that|this|with|from|have|make|authentic|build|list|add|the|into|they|them|what|when|your|will|should|there|feature|please' > ../words.txt || true
+          : > ../filescore.txt
+          git ls-files src supabase/functions | grep -E '\.(tsx?|ts)$' | grep -vE 'supabase/functions/(builder|stripe-webhook|delete-account)/' | while read -r f; do
+            sc=$(grep -ciFf ../words.txt "$f" 2>/dev/null || echo 0)
+            base=$(basename "$f" | sed 's/\.[a-z]*$//' | tr 'A-Z' 'a-z')
+            grep -qxF "$base" ../words.txt && sc=$((sc + 50))
+            echo "$sc $f" >> ../filescore.txt
+          done
+          { grep -oE '(src|supabase/functions)/[A-Za-z0-9_./-]+\.tsx?' ../request.txt || true; sort -rn ../filescore.txt | head -6 | awk '$1>0{print $2}'; } | awk '!s[$0]++' | while read -r f; do [ -f "$f" ] && echo "$f"; done > ../files.txt
+          echo "Giving aider these files:"; cat ../files.txt
+          {
+            echo
+            echo "Files already added to the chat for you to edit: $(tr '\n' ' ' < ../files.txt)"
+            echo "Edit them directly with SEARCH/REPLACE blocks. Never ask me to add files; if you need another file, create or edit it with a block anyway."
+          } >> ../prompt.txt
           for m in $XAI_FIRST $MODEL groq/qwen/qwen3.8-27b groq/openai/gpt-oss-20b; do
+            rm -f ../aider.chat.md ../aider.input ../.aider* .aider* 2>/dev/null || true   # no stale context from earlier requests
             aider --model "$m" --yes-always --no-auto-commits --no-check-update --no-show-model-warnings \
                   --no-gitignore --no-analytics --read AGENTS.md --map-tokens "$([ "${m%%/*}" = groq ] && echo 1024 || echo 4096)" \
-                  --chat-history-file ../aider.chat.md --input-history-file ../aider.input \
-                  --message-file ../prompt.txt > ../aider.log 2>&1 || true
+                  --chat-history-file ../aider.chat.md --input-history-file ../aider.input --no-restore-chat-history \
+                  --message-file ../prompt.txt $(cat ../files.txt | tr '\n' ' ') > ../aider.log 2>&1 || true
             if git status --porcelain | grep -vq '\.aider'; then break; fi
             grep -qE 'RateLimitError|InternalServerError|NotFoundError' ../aider.log || break
             echo "$m unavailable, trying the next free model"
