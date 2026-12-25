@@ -88,6 +88,8 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
   );
 
   if (m.role === 'user') {
+    // Your bubble: the theme's own raised tone with a touch of the accent, never a bright slab of it.
+    const bubbleBg = blend(theme.raised, theme.accent, 0.22);
     return (
       <View style={{ alignItems: 'flex-end', marginVertical: 8, gap: 6 }}>
         {m.files?.length ? (
@@ -105,12 +107,12 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
         {body ? (
           <Pressable onLongPress={hold} delayLongPress={350} accessibilityHint="Press and hold to copy or reply"
             style={{
-              backgroundColor: theme.accent, borderRadius: 20, borderBottomRightRadius: 6,
+              backgroundColor: bubbleBg, borderRadius: 20, borderBottomRightRadius: 6,
               paddingHorizontal: 14, paddingVertical: 10, maxWidth: '85%',
-              borderWidth: 1, borderColor: theme.accentRing,
+              borderWidth: 1, borderColor: theme.accentRing === 'transparent' ? `${accent}55` : theme.accentRing,
             }}
           >
-            <Text selectable={Platform.OS === 'web'} style={{ color: theme.onAccent, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{body}</Text>
+            <Text selectable={Platform.OS === 'web'} style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{body}</Text>
           </Pressable>
         ) : null}
         {copied ? <Text style={{ color: theme.muted, fontSize: 12 }}>Copied</Text> : null}
@@ -375,4 +377,12 @@ function SentFile({ f }: { f: MessageFile }) {
       <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, maxWidth: 160 }}>{f.name}</Text>
     </Pressable>
   );
+}
+
+/** Mixes two #rrggbb colors; t is how much of b to take. */
+function blend(a: string, b: string, t: number) {
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return a;
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const mix = (sh: number) => Math.round(((x >> sh) & 255) * (1 - t) + ((y >> sh) & 255) * t);
+  return `#${((mix(16) << 16) | (mix(8) << 8) | mix(0)).toString(16).padStart(6, '0')}`;
 }
