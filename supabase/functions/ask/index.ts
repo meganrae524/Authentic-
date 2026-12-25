@@ -57,6 +57,9 @@ const TIERS: Record<Tier, Rules> = {
 };
 // Free engine: answers per person per day (shared free AI allowance, so everyone gets a fair share).
 const FREE_DAILY = env("AUTHENTIC_FREE_DAILY", "60");
+// Scale guards (answers per minute): per person, and across the whole app. Raise GLOBAL once a paid engine is set.
+const USER_PER_MIN = env("AUTHENTIC_USER_PER_MIN", "6");
+const GLOBAL_PER_MIN = env("AUTHENTIC_GLOBAL_PER_MIN", "30");
 
 // deno-lint-ignore no-explicit-any
 async function loadPlan(admin: any, userId: string) {
@@ -508,6 +511,13 @@ Deno.serve(async (req) => {
       const dayStart = new Date(Date.now() - 24 * 3600_000).toISOString();
       const { count } = await admin.from("usage_log").select("id", { count: "exact", head: true }).eq("user_id", user.id).like("model", "free%").gte("created_at", dayStart);
       if ((count ?? 0) >= FREE_DAILY) return json({ error: "You've used today's free answers. More open up over the next day.", limit: true, tier: plan.tier });
+      // Burst guard: one person can't fire off a stream of requests and eat everyone's per-minute allowance.
+      const minAgo = new Date(Date.now() - 60_000).toISOString();
+      const { count: mine } = await admin.from("usage_log").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", minAgo);
+      if ((mine ?? 0) >= USER_PER_MIN) return json({ error: "Slow down a second. Give me a few seconds and ask again.", limit: true, retryAfter: 20, tier: plan.tier });
+      // Shared guard: when the whole app is near the engine's per-minute ceiling, ask people to retry shortly instead of failing.
+      const { count: everyone } = await admin.from("usage_log").select("id", { count: "exact", head: true }).gte("created_at", minAgo);
+      if ((everyone ?? 0) >= GLOBAL_PER_MIN) return json({ error: "Authentic is really busy right now. Try again in about 20 seconds.", limit: true, retryAfter: 20, tier: plan.tier });
     }
 
     // Ask for a model/depth your plan doesn't include → use the best one it does (no dead ends).
