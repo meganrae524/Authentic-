@@ -107,7 +107,7 @@ export function ModelPicker(props: { model: ModelKey; effort: Effort; onChange: 
           </View>
           <Text style={{ color: theme.muted, fontSize: 13, marginTop: 8, marginLeft: 4 }}>{depth.desc}</Text>
           <Text style={{ color: theme.muted, fontSize: 12, marginTop: 12, marginLeft: 4, lineHeight: 17 }}>
-            If your plan doesn't include a pick, Authentic answers with the best one it does, so you're never stuck.
+            If your plan doesn&apos;t include a pick, Authentic answers with the best one it does, so you&apos;re never stuck.
           </Text>
         </View>
       </Modal>
