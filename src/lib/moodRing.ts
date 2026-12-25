@@ -5,7 +5,9 @@
 //   calm     soft theme-accent tint (baby pink in the default theme). Shown when the read is
 //            stressed or low: the bar softens and soothes instead of mirroring the stress.
 //   focused  the plain olive surface (steady, the default; also a calm / neutral read).
-//   excited  a brighter, warmer accent tint.
+//   excited  a warmer, golden tint.
+//
+// Tints stay dark enough that the logo keeps its own accent color (pink) in every mood.
 //
 // Text on the bar is always checked against WCAG AA (4.5:1) and flips light/dark if it must.
 import type { Mood } from '@/lib/feel';
@@ -52,9 +54,9 @@ export function ringLooks(theme: Theme): Record<RingState, RingLook> {
   const base = hexOk(theme.surface) ? theme.surface : '#353F2C';
   const accent = hexOk(theme.accent) ? theme.accent : '#F4B6C2';
   const bgs: Record<RingState, string> = {
-    calm: mix(base, accent, 0.5),
+    calm: mix(base, accent, 0.16),
     focused: base,
-    excited: mix(base, mix(accent, '#E8C77A', 0.45), 0.75),
+    excited: mix(base, mix(accent, '#E8C77A', 0.7), 0.2),
   };
   const out = {} as Record<RingState, RingLook>;
   for (const s of RING_ORDER) {

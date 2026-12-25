@@ -34,6 +34,10 @@ export const prefs = {
   setupDoneFor: (userId: string) => read<boolean>(`authentic.setupDone.${userId}`, false),
   setSetupDoneFor: (userId: string) => write(`authentic.setupDone.${userId}`, true),
 
+  // Settings → Glow: how much the logo is lit.
+  glow: () => read<string>('authentic.glow', 'glow'),
+  setGlow: (level: string) => write('authentic.glow', level),
+
   // Settings → "Authentic can curse". On: it matches how you talk. Off: always clean.
   curse: () => read<boolean>('authentic.curse', true),
   setCurse: (on: boolean) => write('authentic.curse', on),
