@@ -240,7 +240,7 @@ jobs:
           grep -oE 'supabase/functions/[a-z0-9-]+/' ../changed.txt | cut -d/ -f3 | sort -u | tr '\n' ' ' > ../fns.txt || true
           echo "fns=$(cat ../fns.txt)" >> "$GITHUB_OUTPUT"
           deno_ok=true
-          for f in $(cat ../fns.txt); do deno check "supabase/functions/$f/index.ts" >> ../check.log 2>&1 || deno_ok=false; done
+          for f in $(cat ../fns.txt); do deno check --node-modules-dir=auto "supabase/functions/$f/index.ts" >> ../check.log 2>&1 || deno_ok=false; done
           if [ "$deno_ok" = true ] && npx tsc --noEmit >> ../check.log 2>&1 && npx expo lint >> ../check.log 2>&1; then
             echo "result=ok" >> "$GITHUB_OUTPUT"
           else
