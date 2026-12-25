@@ -22,13 +22,12 @@ const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"];
 const OPENROUTER_MODELS = ["openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"];
+// xAI (paid key, used first for plain chat when saved). Model names can be changed with the AUTHENTIC_XAI_MODELS secret.
+const XAI_URL = "https://api.x.ai/v1/chat/completions";
+const XAI_MODELS = (Deno.env.get("AUTHENTIC_XAI_MODELS") ?? "grok-4.20-0309-non-reasoning,grok-4.7").split(",").map((x) => x.trim()).filter(Boolean);
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 // Groq model tried with photos when Gemini isn't set up or is busy (falls through if it can't see them).
 const GROQ_VISION = "qwen/qwen3.8-27b";
-
-// xAI Grok (OpenAI-style). Optional: used when XAI_API_KEY is saved in the vault or as a function secret.
-const XAI_URL = "https://api.x.ai/v1/chat/completions";
-const XAI_MODELS = ["grok-4-fast-non-reasoning", "grok-3-mini"];
 
 type Source = { title: string; url: string; cited: boolean };
 export type FreeResult = { text: string; sources: Source[]; usedWeb: boolean; engine: string };
@@ -301,11 +300,11 @@ export async function loadFreeKeys(admin: any) {
 
 /** Which free engines have a key (never the keys themselves). Used by the E-Way screen. */
 export function freeStatus() {
-  return { groq: !!KEYS.groq, gemini: !!KEYS.gemini, cerebras: !!KEYS.cerebras, openrouter: !!KEYS.openrouter, xai: !!KEYS.xai };
+  return { xai: !!KEYS.xai, groq: !!KEYS.groq, gemini: !!KEYS.gemini, cerebras: !!KEYS.cerebras, openrouter: !!KEYS.openrouter };
 }
 
 export function freeAvailable() {
-  return !!(KEYS.groq || KEYS.gemini || KEYS.cerebras || KEYS.openrouter || KEYS.xai);
+  return !!(KEYS.xai || KEYS.groq || KEYS.gemini || KEYS.cerebras || KEYS.openrouter);
 }
 
 /**
@@ -358,14 +357,15 @@ export async function streamFree(
     },
   }))) : [];
 
+  const xaiSteps: Step[] = KEYS.xai && !media ? XAI_MODELS.map((m) => ({
+    name: `xai:${m}`,
+    run: async () => ({ text: await oaiFree("xai", XAI_URL, KEYS.xai!, m, S() + deep + NO_WEB, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
+  })) : [];
+
   const extraSteps: Step[] = [
     ...(KEYS.cerebras ? CEREBRAS_MODELS.map((m) => ({
       name: `cerebras:${m}`,
       run: async () => ({ text: await oaiFree("cerebras", CEREBRAS_URL, KEYS.cerebras!, m, S() + deep + NO_WEB + NO_EYES, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
-    })) : []),
-    ...(KEYS.xai ? XAI_MODELS.map((m) => ({
-      name: `xai:${m}`,
-      run: async () => ({ text: await oaiFree("xai", XAI_URL, KEYS.xai!, m, S() + deep + NO_WEB + NO_EYES, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
     })) : []),
     ...(KEYS.openrouter ? OPENROUTER_MODELS.map((m) => ({
       name: `openrouter:${m}`,
@@ -410,7 +410,7 @@ export async function streamFree(
   // A long request (big paste, long chat) won't fit Groq's free minute allowance: try the roomy engines first.
   const big = size(S(), M()) > 12000;
   const roomy = [...extraSteps, ...geminiSteps];
-  const order = big && !media && !web ? [...roomy, ...groqOrdered] : media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...groqOrdered, ...extraSteps, ...geminiSteps];
+  const order = big && !media && !web ? [...xaiSteps, ...roomy, ...groqOrdered] : media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...xaiSteps, ...groqOrdered, ...extraSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   let wait = Infinity;
   for (let pass = 0; pass < 2; pass++) {

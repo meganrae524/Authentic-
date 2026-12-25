@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { supabase } from '@/lib/supabase';
-import { buildTheme, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
+import { buildTheme, GLOW_CHOICES, THEME_CHOICES, useTheme, type Theme } from '@/lib/theme';
 import { connect, permissionStatus, syncNow, type SourceKey } from '@/lib/icloudSync';
 import { prefs } from '@/lib/localPrefs';
 import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
@@ -27,7 +27,7 @@ const SOURCES: { key: SourceKey; label: string; desc: string }[] = [
 const BRIDGE_GUIDE = BRIDGE_GUIDE_URL;
 
 export default function Settings() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, glow, setGlow } = useTheme();
   const [perms, setPerms] = useState<Record<SourceKey, boolean>>({ calendar: false, reminders: false, contacts: false });
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
@@ -359,6 +359,21 @@ export default function Settings() {
             </Pressable>
           );
         })}
+
+        {/* Glow: how lit the logo is, in the theme's own color */}
+        <Label theme={theme}>Glow</Label>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10 }}>
+          {GLOW_CHOICES.map((g) => {
+            const on = g.id === glow;
+            return (
+              <Pressable key={g.id} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                onPress={() => { Haptics.selectionAsync().catch(() => {}); setGlow(g.id); }}
+                style={{ flex: 1, paddingVertical: 14, borderRadius: 16, alignItems: 'center', backgroundColor: theme.surface, borderWidth: on ? 2 : 1, borderColor: on ? theme.accent : theme.border }}>
+                <Text style={{ color: on ? theme.accent : theme.text, fontSize: 15, fontWeight: on ? '700' : '400' }}>{g.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <Pressable onPress={() => supabase.auth.signOut()}
           style={{ marginTop: 24, padding: 14, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center' }}>
