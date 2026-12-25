@@ -12,7 +12,7 @@ import { mailStatus } from '@/lib/mail';
 import { healthReady } from '@/lib/health';
 import { skydiveReady } from '@/lib/skydive';
 import { supabase } from '@/lib/supabase';
-import { DAY_ENABLED, EWAY_ENABLED, FRIENDS_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, MAIL_ENABLED, OSINT_ENABLED, SKYDIVE_ENABLED, VAULT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { CRM_ENABLED, DAY_ENABLED, EWAY_ENABLED, FRIENDS_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, MAIL_ENABLED, OSINT_ENABLED, SKYDIVE_ENABLED, VAULT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 
 type Item = { icon: string; label: string; blurb: string; href: Href; show?: boolean };
 type Group = { title: string; items: Item[] };
@@ -53,6 +53,7 @@ export default function Hub() {
       { icon: '#', label: 'Authentic Workforce', blurb: 'Your team, channels and DMs', href: '/workspace' },
       { icon: '✉', label: 'Email', blurb: 'Gmail and Outlook, triaged', href: '/mail', show: MAIL_ENABLED && mailOk },
       { icon: '✦', label: 'Slack & Teams', blurb: 'Triage your connected inboxes', href: '/work', show: WORK_ENABLED },
+      { icon: '$', label: 'Salesforce', blurb: 'Open tasks, leads and deals, with next steps', href: '/crm', show: CRM_ENABLED },
       { icon: '⚡', label: 'E-Way', blurb: 'Free AI engines: live status and a test', href: '/eway', show: EWAY_ENABLED },
       { icon: '⌕', label: 'Research', blurb: 'OSINT research tools', href: '/osint', show: OSINT_ENABLED },
     ] },

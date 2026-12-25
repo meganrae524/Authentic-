@@ -41,6 +41,7 @@
         "EXPO_PUBLIC_EXPORT_IOS": "1",
         "EXPO_PUBLIC_KNOW_IOS": "1",
         "EXPO_PUBLIC_DAY_IOS": "1",
+        "EXPO_PUBLIC_CRM_IOS": "1",
         "EXPO_PUBLIC_AI_CONSENT_IOS": "1"
       }
     }
