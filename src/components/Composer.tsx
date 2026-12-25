@@ -8,7 +8,7 @@ import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Attachment, Effort, ModelKey } from '@/lib/ask';
-import { fromWebFile, MAX_TOTAL_BASE64, pasteFromClipboard, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
+import { fromWebFile, looksLikeLocalPath, MAX_TOTAL_BASE64, pasteFromClipboard, pickFiles, pickPhotos, takePhoto } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { ModelPicker } from './ModelPicker';
 import { AddBuildSheet } from './AddBuildSheet';
@@ -95,6 +95,13 @@ export function Composer(props: {
 
   const send = () => {
     if (!canSend) return;
+    // A bare file path can't be opened from here: open the file picker instead of sending it.
+    if (!files.length && looksLikeLocalPath(text)) {
+      setText('');
+      run('files');
+      setNote('I can\'t open a path from here, but I can read the file itself. Pick it and I\'ll read it.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     props.onSend(text.replace(/\u200B/g, '').trim(), files);
     setText('');

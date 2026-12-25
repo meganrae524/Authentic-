@@ -337,6 +337,33 @@ function officeText(b64: string, name: string): string {
   }
 }
 
+// Long documents: the free engines only take a few thousand words per request, so keep the
+// sections that best match the question (plus the opening), in page order, and say so.
+const DOC_BUDGET = 12000; // characters of one document sent to the engine
+function fitDoc(text: string, question: string, budget = DOC_BUDGET): string {
+  if (text.length <= budget) return text;
+  const size = 2500;
+  const chunks: string[] = [];
+  for (let i = 0; i < text.length; i += size) chunks.push(text.slice(i, i + size));
+  const words = [...new Set(question.toLowerCase().match(/[a-z0-9]{4,}/g) ?? [])];
+  const score = chunks.map((c, i) => {
+    const low = c.toLowerCase();
+    return (i === 0 ? 1000 : 0) + words.reduce((n, w) => n + (low.includes(w) ? 1 : 0), 0) * 10 - i * 0.001;
+  });
+  const picked = new Set<number>();
+  const maxChunks = Math.max(1, Math.floor(budget / size));
+  [...chunks.keys()].sort((a, b) => score[b] - score[a]).slice(0, maxChunks).forEach((i) => picked.add(i));
+  // No question words matched anything: spread the picks across the whole document instead.
+  if (!words.length || [...picked].every((i) => score[i] < 10)) {
+    picked.clear();
+    picked.add(0);
+    for (let k = 1; k < maxChunks; k++) picked.add(Math.round((k * (chunks.length - 1)) / (maxChunks - 1 || 1)));
+  }
+  const order = [...picked].sort((a, b) => a - b);
+  return `[Long document: ${text.length.toLocaleString()} characters. Showing ${order.length} of ${chunks.length} sections, the ones that best fit the question. Say so if something they ask about isn't here, and offer to look at a specific part.]\n` +
+    order.map((i) => `(section ${i + 1} of ${chunks.length})\n${chunks[i]}`).join("\n...\n");
+}
+
 async function userContent(message: string, attachments: AskBody["attachments"]) {
   const files = (attachments ?? []).filter((a) => a && typeof a.data === "string" && a.data.length > 0).slice(0, 6);
   if (!files.length) return message;
@@ -349,13 +376,13 @@ async function userContent(message: string, attachments: AskBody["attachments"])
     else if (type === "application/pdf" || /\.pdf$/i.test(f.name)) {
       const text = await pdfText(f.data!);
       // Readable text → send the text (any engine can use it). Scanned/image-only PDF → send the file itself.
-      if (text.length > 40) extra += `\n\n--- ${f.name} (PDF) ---\n` + text.slice(0, 80000);
+      if (text.length > 40) extra += `\n\n--- ${f.name} (PDF) ---\n` + fitDoc(text, message);
       else parts.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data }, title: f.name });
     } else if (OFFICE.test(f.name) || type.includes("officedocument")) {
       const text = officeText(f.data!, f.name);
-      extra += `\n\n--- ${f.name} ---\n` + (text ? text.slice(0, 80000) : "(Couldn't read this file. It may be password-protected or empty.)");
+      extra += `\n\n--- ${f.name} ---\n` + (text ? fitDoc(text, message) : "(Couldn't read this file. It may be password-protected or empty.)");
     } else if (type.startsWith("text/") || /\.(txt|md|csv|tsv|json|html?|xml|rtf)$/i.test(f.name)) {
-      try { extra += `\n\n--- ${f.name} ---\n` + new TextDecoder().decode(Uint8Array.from(atob(f.data!), (c) => c.charCodeAt(0))).slice(0, 60000); } catch { /* skip */ }
+      try { extra += `\n\n--- ${f.name} ---\n` + fitDoc(new TextDecoder().decode(Uint8Array.from(atob(f.data!), (c) => c.charCodeAt(0))), message); } catch { /* skip */ }
     }
   }
   parts.push({ type: "text", text: (message || "Look at what I attached.") + extra });
