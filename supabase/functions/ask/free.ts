@@ -50,6 +50,39 @@ function textOf(content: unknown): string {
   return "";
 }
 
+
+// ---------- Hard size budget ----------
+// Groq's free tier refuses any request over ~8,000 tokens a minute, so a prompt that's too long fails every
+// time. Before sending, trim to a character budget: oldest chat turns go first, then the middle of the
+// system prompt, then the middle of the newest message. The newest message's start and end are always kept.
+const GROQ_MAX_CHARS = 15000; // ~4,700 tokens, leaves room for the answer inside Groq's 8k minute allowance
+const BIG_MAX_CHARS = 60000; // Cerebras / OpenRouter / xAI / Gemini take far more
+const LOCAL_MAX_CHARS = 9000; // a laptop reads prompts slowly, so keep it short
+const squeeze = (t: string, max: number) => (t.length <= max ? t : t.slice(0, Math.floor(max * 0.6)) + "\n[…trimmed to fit…]\n" + t.slice(t.length - Math.floor(max * 0.4)));
+function fitBudget(system: string, messages: AnyMsg[], maxChars: number): { system: string; messages: AnyMsg[] } {
+  const len = (m: AnyMsg) => textOf(m.content).length;
+  let msgs = messages.slice();
+  const total = () => system.length + msgs.reduce((n, m) => n + len(m), 0);
+  while (msgs.length > 1 && total() > maxChars) msgs.shift();
+  while (msgs.length > 1 && msgs[0].role !== "user") msgs.shift();
+  if (total() > maxChars) {
+    // Keep Authentic's own voice (the system prompt) whole as long as possible: shrink the newest
+    // message first (down to 3,000 characters), and only then the middle of the system prompt.
+    const last = msgs[msgs.length - 1];
+    const lastMax = Math.max(3000, maxChars - system.length);
+    const trimLast = (room: number) => {
+      if (typeof last.content === "string") msgs[msgs.length - 1] = { ...last, content: squeeze(last.content, room) };
+      else if (Array.isArray(last.content)) {
+        // deno-lint-ignore no-explicit-any
+        msgs[msgs.length - 1] = { ...last, content: last.content.map((p: any) => (p?.type === "text" && typeof p.text === "string" ? { ...p, text: squeeze(p.text, room) } : p)) };
+      }
+    };
+    trimLast(lastMax);
+    if (total() > maxChars) system = squeeze(system, Math.max(6000, maxChars - len(msgs[msgs.length - 1])));
+  }
+  return { system, messages: msgs };
+}
+
 class RateLimited extends Error {
   retryAfter?: number;
   tooLarge?: boolean;
@@ -82,7 +115,8 @@ function fitTokens(want: number, system: string, messages: AnyMsg[]): number {
   return Math.max(700, Math.min(want, GROQ_TPM_BUDGET - promptTokens));
 }
 
-async function groq(key: string, model: string, system: string, messages: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
+async function groq(key: string, model: string, system0: string, messages0: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
+  const { system, messages } = fitBudget(system0, messages0, GROQ_MAX_CHARS);
   const res = await fetch(GROQ_URL, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -123,7 +157,8 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
 }
 
 // ---------- Cerebras / OpenRouter (OpenAI-style streaming, text only) ----------
-async function oaiFree(label: string, url: string, key: string, model: string, system: string, messages: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
+async function oaiFree(label: string, url: string, key: string, model: string, system0: string, messages0: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
+  const { system, messages } = fitBudget(system0, messages0, BIG_MAX_CHARS);
   const res = await fetch(url, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -149,7 +184,9 @@ async function oaiFree(label: string, url: string, key: string, model: string, s
 
 // ---------- Groq web search (gpt-oss + built-in browser search) on the same free Groq key ----------
 // Used for live-fact questions when Gemini isn't set up (or is busy). Returns the sources it read.
-async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: (t: string) => void, depth: Depth = "high") {
+async function groqWeb(key: string, system0: string, messages0: AnyMsg[], onText: (t: string) => void, depth: Depth = "high") {
+  const { system, messages: fitted } = fitBudget(system0, messages0.slice(-8), GROQ_MAX_CHARS);
+  messages0 = fitted;
   const res = await fetch(GROQ_URL, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -158,8 +195,8 @@ async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: 
       tools: [{ type: "browser_search" }],
       tool_choice: "auto",
       reasoning_effort: "medium",
-      max_completion_tokens: fitTokens(DEPTH[depth].tokens, system, messages.slice(-8)),
-      messages: [{ role: "system", content: system }, ...messages.slice(-8).map((m) => ({ role: m.role, content: textOf(m.content) }))],
+      max_completion_tokens: fitTokens(DEPTH[depth].tokens, system, messages0),
+      messages: [{ role: "system", content: system }, ...messages0.map((m) => ({ role: m.role, content: textOf(m.content) }))],
     }),
   });
   if (!res.ok) throw await refusal("groq web", res);
@@ -178,7 +215,8 @@ async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: 
 }
 
 // ---------- Gemini (native API: photos, PDFs, Google Search) ----------
-async function gemini(key: string, model: string, system: string, messages: AnyMsg[], web: boolean, voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
+async function gemini(key: string, model: string, system0: string, messages0: AnyMsg[], web: boolean, voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
+  const { system, messages } = fitBudget(system0, messages0, BIG_MAX_CHARS);
   const contents = messages.map((m) => {
     // deno-lint-ignore no-explicit-any
     const parts: any[] = [];
@@ -281,6 +319,8 @@ export async function streamFree(
   opts: {
     voice: boolean; forceWeb?: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void;
     slim?: { system: string; systemPrivate: string; messages: AnyMsg[] };
+    /** Last resort: their own Mac (see local.ts). Only passed when that Mac is on and ready. */
+    local?: (messages: { role: string; content: string }[], maxTokens: number, onText: (t: string) => void) => Promise<{ text: string; model: string }>;
   },
 ): Promise<FreeResult> {
   // Start slim if the full request is clearly bigger than the free tier allows (~4 characters per token).
@@ -370,7 +410,10 @@ export async function streamFree(
   const lastText = textOf(messages[messages.length - 1]?.content);
   const small = !media && !web && depth === "high" && lastText.length < 240;
   const groqOrdered = small ? [...groqSteps].sort((a, b) => Number(b.name.includes("gpt-oss-20b")) - Number(a.name.includes("gpt-oss-20b"))) : groqSteps;
-  const order = media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...xaiSteps, ...groqOrdered, ...extraSteps, ...geminiSteps];
+  // A long request (big paste, long chat) won't fit Groq's free minute allowance: try the roomy engines first.
+  const big = size(S(), M()) > 12000;
+  const roomy = [...extraSteps, ...geminiSteps];
+  const order = big && !media && !web ? [...xaiSteps, ...roomy, ...groqOrdered] : media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...xaiSteps, ...groqOrdered, ...extraSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   let wait = Infinity;
   for (let pass = 0; pass < 2; pass++) {
@@ -383,7 +426,9 @@ export async function streamFree(
         lastErr = e;
         console.error("free engine fell through", step.name, slim ? "(slim)" : "", e instanceof Error ? e.message.slice(0, 200) : e);
         // If words were already shown, don't start over on another engine (it would repeat).
-        if (emitted || !(e instanceof RateLimited)) { pass = 2; break; }
+        if (emitted) { pass = 2; break; }
+        // Couldn't reach that engine at all (network trouble): the next one may still be up.
+        if (!(e instanceof RateLimited)) continue;
         // Too big: retry this same engine with the slimmer request.
         if (e.tooLarge && opts.slim && !slim) { slim = true; i--; continue; }
         if (e.retryAfter != null) wait = Math.min(wait, e.retryAfter);
@@ -395,6 +440,21 @@ export async function streamFree(
       await new Promise((r) => setTimeout(r, Math.ceil(wait * 1000) + 300));
       wait = Infinity;
     } else break;
+  }
+  // Every hosted engine is used up or down: the person's own Mac answers, if it's on.
+  if (opts.local && !emitted) {
+    try {
+      opts.onStatus("Thinking on your Mac…");
+      const base = opts.slim ?? { system, messages };
+      const fit = fitBudget(base.system + NO_WEB + NO_EYES, base.messages, LOCAL_MAX_CHARS);
+      const r = await opts.local(
+        [{ role: "system", content: fit.system }, ...fit.messages.map((m) => ({ role: m.role, content: textOf(m.content) }))],
+        opts.voice ? 300 : 900, emit,
+      );
+      return { text: r.text, sources: [], usedWeb: false, engine: `mac:${r.model}` };
+    } catch (e) {
+      console.error("free engine fell through", "mac", e instanceof Error ? e.message.slice(0, 200) : e);
+    }
   }
   throw lastErr instanceof RateLimited ? new Error("free-limit: " + (lastErr as Error).message + (Number.isFinite(wait) ? ` | try again in ${Math.ceil(wait)}s` : "")) : lastErr;
 }

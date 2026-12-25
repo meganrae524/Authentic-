@@ -20,6 +20,7 @@ replies you approved in Authentic (or people you set to auto-reply), to that one
   python3 authentic_bridge.py send     # just send approved replies now
   python3 authentic_bridge.py commands # run the command-center steps you approved, now
   python3 authentic_bridge.py trust on|off  # on: approved steps that change things skip the Mac prompt
+  python3 authentic_bridge.py brain on|off  # let this Mac answer (with Ollama) when the online engines run out
   python3 authentic_bridge.py status   # show what's been synced
   python3 authentic_bridge.py install  # run tick automatically every minute
   python3 authentic_bridge.py uninstall
@@ -127,6 +128,15 @@ def setup() -> None:
 
 
 def _access_token(cfg: dict) -> tuple[str, str]:
+    # The minute sync and the local brain are separate processes sharing one rotating sign-in: take turns.
+    import fcntl
+    APP_DIR.mkdir(mode=0o700, exist_ok=True)
+    with open(APP_DIR / "session.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _refresh_session(cfg)
+
+
+def _refresh_session(cfg: dict) -> tuple[str, str]:
     sess = _read(SESSION, None)
     if not sess:
         sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
@@ -392,7 +402,7 @@ BLOCKED = [
     (r"\b(csrutil|spctl\s+--master-disable|spctl\s+--global-disable|tccutil\s+reset|fdesetup|nvram)\b", "Would change the Mac's built-in security."),
     (r"\bsecurity\s+(find-(generic|internet)-password|dump-keychain|export|unlock-keychain|delete-keychain)", "Would read your saved passwords."),
     (r"(\.ssh/|\.aws/|\.gnupg/|\.netrc|\.config/gh/hosts|Keychains?/|Cookies|Login Data|\.npmrc|\.pypirc|\.docker/config\.json|\.kube/config|id_(rsa|ed25519|ecdsa))", "Would touch your keys, passwords or browser sign-ins."),
-    (r"\.authentic\b|com\.authentic\.bridge", "Would change Authentic's own sign-in or helper."),
+    (r"\.authentic\b|com\.authentic\.(bridge|brain)", "Would change Authentic's own sign-in or helper."),
     (r"\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba|z|da|fi|k)?sh\b|\b(ba|z)?sh\s+-c\s+[\"']?\$\((curl|wget)", "Runs a downloaded script without looking at it first."),
     (r":\(\)\s*\{\s*:\|:&\s*\}\s*;\s*:", "That's a fork bomb."),
     (r"\bchmod\s+(-R\s+)?[0-7]*777\s+/(\s|$)|\bchown\s+-R\s+\S+\s+/(\s|$)", "Would change permissions on the whole disk."),
@@ -543,6 +553,143 @@ def tick() -> None:
     send_approved(cfg, token)
 
 
+# ---------------------------------------------------------------- local brain (Ollama)
+# When every online engine is used up, Authentic leaves the question in your private account and this
+# Mac answers it with Ollama. The Mac reaches out for work; nothing here listens to the internet. A question
+# is only ever read by the model as text: it can't run commands or open files.
+OLLAMA = "http://127.0.0.1:11434"
+DEFAULT_MODEL = "llama3.2:3b"  # about 2 GB; runs on most Macs with 8 GB of memory
+BRAIN_POLL = 3
+BRAIN_CHECKIN = 30
+TOKEN_LIFE = 45 * 60
+
+
+def _ollama_models() -> list[str] | None:
+    """Installed model names, or None if Ollama isn't running."""
+    try:
+        with urllib.request.urlopen(f"{OLLAMA}/api/tags", timeout=5) as r:
+            return [m["name"] for m in json.loads(r.read()).get("models") or []]
+    except (OSError, ValueError):
+        return None
+
+
+def _ollama_stream(path: str, body: dict, timeout: int):
+    req = urllib.request.Request(f"{OLLAMA}{path}", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        for line in r:
+            if line.strip():
+                ev = json.loads(line)
+                if ev.get("error"):
+                    raise RuntimeError(str(ev["error"]))
+                yield ev
+
+
+def answer_job(cfg: dict, base: dict, model: str) -> bool:
+    """Answer the oldest waiting question, if there is one."""
+    import time
+    jobs = f"{cfg['url']}/rest/v1/local_ai_jobs"
+    waiting = _http("GET", f"{jobs}?status=eq.queued&select=id&order=created_at&limit=1", base)
+    if not waiting:
+        return False
+    row = f"{jobs}?id=eq.{waiting[0]['id']}"
+    keep = {**base, "Prefer": "return=representation"}
+    # Claim it first, so two Macs never answer the same question.
+    got = _http("PATCH", f"{row}&status=eq.queued&select=messages,max_tokens", keep, {"status": "running", "model": model})
+    if not got:
+        return True
+    text, last = "", time.time()
+    try:
+        for ev in _ollama_stream("/api/chat", {
+            "model": model, "messages": got[0]["messages"], "stream": True, "keep_alive": "10m",
+            "options": {"num_ctx": 6144, "num_predict": got[0]["max_tokens"], "temperature": 0.6},
+        }, timeout=120):
+            text += (ev.get("message") or {}).get("content") or ""
+            if text and time.time() - last > 0.8:
+                last = time.time()
+                if not _http("PATCH", f"{row}&select=id", keep, {"text": text}):
+                    return True  # Authentic stopped waiting
+        _http("PATCH", f"{row}&select=id", keep, {"text": text, "status": "done"})
+        print("Answered one question on this Mac.", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("Local answer failed:", e, flush=True)
+        _http("PATCH", f"{row}&select=id", keep, {"text": text, "status": "failed", "error": str(e)[:300]})
+    return True
+
+
+def _check_in(cfg: dict, base: dict, user_id: str, model: str | None) -> None:
+    _http("POST", f"{cfg['url']}/rest/v1/agent_devices?on_conflict=user_id,device",
+          {**base, "Prefer": "resolution=merge-duplicates,return=minimal"},
+          {"user_id": user_id, **_device(cfg), "local_model": model,
+           "local_seen": datetime.now(timezone.utc).isoformat() if model else None})
+
+
+def brain_run() -> None:
+    """Stay on and answer questions as they come in. macOS restarts this if it ever stops."""
+    import time
+    cfg = _read(CONFIG, None)
+    if not cfg:
+        sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
+    base, user_id, token_at, checked_at, model = {}, "", 0.0, 0.0, None
+    while True:
+        try:
+            if time.time() - token_at > TOKEN_LIFE:
+                token, user_id = _access_token(cfg)
+                base, token_at = {"apikey": cfg["key"], "Authorization": f"Bearer {token}"}, time.time()
+            if time.time() - checked_at > BRAIN_CHECKIN:
+                want = cfg.get("local_model") or DEFAULT_MODEL
+                model = want if want in (_ollama_models() or []) else None
+                _check_in(cfg, base, user_id, model)
+                checked_at = time.time()
+            if model and answer_job(cfg, base, model):
+                continue
+            time.sleep(BRAIN_POLL if model else BRAIN_CHECKIN)
+        except Exception as e:  # noqa: BLE001 - offline, asleep, or signed out: wait and try again
+            print("Local brain:", e, flush=True)
+            if str(e).startswith("401"):
+                token_at = 0.0
+            time.sleep(BRAIN_CHECKIN)
+
+
+def brain(arg: str = "", model: str = "") -> None:
+    cfg = _read(CONFIG, None)
+    if not cfg:
+        sys.exit("Not set up yet. Run: python3 authentic_bridge.py setup")
+    if arg == "run":
+        brain_run()
+    elif arg == "on":
+        have = _ollama_models()
+        if have is None:
+            sys.exit("Ollama isn't running. Install it from https://ollama.com/download (needs macOS 14 or newer), open it once, then run this again.")
+        want = model or cfg.get("local_model") or DEFAULT_MODEL
+        if ":" not in want:
+            want += ":latest"
+        if want not in have:
+            print(f"Downloading {want} (one time, a few minutes)...")
+            shown = ""
+            for ev in _ollama_stream("/api/pull", {"model": want}, timeout=600):
+                now = ev.get("status", "")
+                if ev.get("total") and ev.get("completed"):
+                    now += f" {ev['completed'] * 100 // ev['total'] // 10 * 10}%"
+                if now != shown:
+                    print("  ", now)
+                    shown = now
+        cfg["local_model"] = want
+        _write(CONFIG, cfg)
+        _write_agent(BRAIN_PLIST, BRAIN_LABEL, ["brain", "run"], "brain.log")
+        print(f"On. When the online engines run out, this Mac answers with {want}.")
+        print("It works while the Mac is awake, online and Ollama is open. Check it in the app: E-Way > Your Mac.")
+    elif arg == "off":
+        os.system(f"launchctl unload '{BRAIN_PLIST}' 2>/dev/null")
+        BRAIN_PLIST.unlink(missing_ok=True)
+        token, user_id = _access_token(cfg)
+        _check_in(cfg, {"apikey": cfg["key"], "Authorization": f"Bearer {token}"}, user_id, None)
+        print("Off. This Mac won't answer questions.")
+    else:
+        print("Local brain:", f"on ({cfg.get('local_model')})" if BRAIN_PLIST.exists() else "off")
+        print("Ollama:", "running" if _ollama_models() is not None else "not running")
+        print("Change it: python3 authentic_bridge.py brain on   (or off)")
+
+
 def status() -> None:
     st = _read(STATE, {})
     print("Set up:", "yes" if CONFIG.exists() and SESSION.exists() else "no")
@@ -552,6 +699,21 @@ def status() -> None:
 
 LABEL = "com.authentic.bridge"
 PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+BRAIN_LABEL = "com.authentic.brain"
+BRAIN_PLIST = HOME / "Library" / "LaunchAgents" / f"{BRAIN_LABEL}.plist"
+
+
+def _write_agent(plist: Path, label: str, args: list[str], log: str) -> None:
+    """Install a macOS LaunchAgent that keeps this file running with `args`, and start it."""
+    import plistlib
+    APP_DIR.mkdir(mode=0o700, exist_ok=True)
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    plist.write_bytes(plistlib.dumps({
+        "Label": label, "ProgramArguments": [sys.executable, "-u", str(Path(__file__).resolve()), *args],
+        "KeepAlive": True, "RunAtLoad": True,
+        "StandardOutPath": str(APP_DIR / log), "StandardErrorPath": str(APP_DIR / log),
+    }))
+    os.system(f"launchctl unload '{plist}' 2>/dev/null; launchctl load '{plist}'")
 
 
 def install() -> None:
@@ -588,6 +750,9 @@ def uninstall() -> None:
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "sync"
+    if cmd == "brain":
+        brain(*sys.argv[2:4])
+        sys.exit(0)
     if cmd == "trust":
         trust(sys.argv[2] if len(sys.argv) > 2 else "")
         sys.exit(0)

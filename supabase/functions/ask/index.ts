@@ -18,6 +18,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
 import { cleanMood, memoriesUsed, toneFor } from "./feel.ts";
 import { WANTS_SEARCH, searchEverywhere, type Found } from "./search.ts";
+import { askLocal, localModel } from "./local.ts";
 import { freeAvailable, freeComplete, freeStatus, loadFreeKeys, streamFree } from "./free.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@3";
 import { strFromU8, unzipSync } from "npm:fflate@0.8";
@@ -464,6 +465,9 @@ VOICE MODE: This answer will be spoken out loud, in a live back-and-forth conver
 // Errors people can understand (the technical detail stays in the logs).
 function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
+  if (/^free-limit/i.test(m) && /too large|413|reduce your message size/i.test(m) && !/try again in/i.test(m)) {
+    return "That message plus our chat history is too long for Authentic's free AI. Start a new chat, or send it in smaller pieces, and I'll pick right back up.";
+  }
   if (/^free-limit|no engine|No free AI engine/i.test(m)) {
     // "try again in 27m24.6s" / "26s" from the provider tells us when the free allowance comes back.
     const t = m.match(/try again in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)?s?/i);
@@ -498,7 +502,7 @@ Deno.serve(async (req) => {
 
     const body = (await req.json()) as AskBody;
     // E-Way: which free engines are switched on. Nothing is generated and no usage is logged.
-    if (body.eway === true) return json({ eway: { engines: freeStatus(), paid: false } });
+    if (body.eway === true) return json({ eway: { engines: { ...freeStatus(), mac: !!(await localModel(admin, user.id)) }, paid: false } });
     body.message = typeof body.message === "string" ? body.message : "";
     if (!body.message.trim() && !body.attachments?.length) return json({ error: "message is required" }, 400);
     if (tooBig(body.attachments)) return json({ error: "Those files are too big to send together. Try one or two at a time (about 20 MB max)." });
@@ -595,9 +599,11 @@ Deno.serve(async (req) => {
       // No emoji numbers (1️⃣ 2️⃣): they read like a template. Strip them as the words arrive.
       const out = (t: string) => { const c = t.replace(KEYCAP, ""); sent += c; if (c) onText(c); };
       const slimConvo = [...fitHistory(rawHistory, 4000), convo[convo.length - 1]];
+      const macReady = await localModel(admin, userId).catch(() => null);
       const f = await streamFree(system, systemBare, convo, {
         voice: !!body.voice, forceWeb: body.search === true, depth: effort, onText: out, onStatus,
         slim: { system: slimSys, systemPrivate: systemBare, messages: slimConvo },
+        ...(macReady ? { local: (m, max, onWords) => askLocal(admin, userId, m, max, onWords) } : {}),
       });
       return { text: f.text.replace(KEYCAP, ""), sources: f.sources, usedWeb: f.usedWeb, cost: 0, model: `free:${f.engine}` };
     };
