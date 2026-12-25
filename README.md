@@ -1,6 +1,6 @@
 # AUTHENTIC
 
-*Your life, understood.*
+*The AI that gets it.*
 
 Most tools make you start over every time.
 
@@ -48,7 +48,9 @@ It protects your time instead of adding to the load.
 
 ## What it looks like
 
-Calm on purpose. A flat, matte green with zero gloss, a simple flat **A** for a mark, generous breathing room and nothing competing for your eyes. The intended identity is matte green with the tagline *Your life, understood.*, and the app's look is being brought in line with it.
+Calm on purpose. **Olive and baby pink**, flat and matte, with a soft glow around the Authentic mark, generous breathing room and nothing competing for your eyes.
+
+Prefer something else? Settings has a few other looks, including espresso with champagne gold and a sage-and-sky option, plus a glow you can turn off.
 
 Three tabs sit at the bottom: **Chat**, **Invest** and **You**. The Today board is built and kept out of sight until you want it.
 
