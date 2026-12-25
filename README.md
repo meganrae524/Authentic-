@@ -281,15 +281,15 @@ Your life is scattered across a patient portal, a camera roll of screenshots, a 
 **🔜 Building next**
 
 - **Apple Health and Health Records:** labs, medications, conditions, immunizations and visit notes from your providers, plus sleep and activity, so *"why am I so tired this week?"* is answered with your actual data.
-- **Important documents vault:** insurance cards, leases, car titles, warranties and passports, behind Face ID, searchable by asking: *"When does my car insurance renew?"*
+- **Vault, live now:** documents and medical records behind Face ID, searchable by asking: *"When does my car insurance renew?"* Still to come: richer insurance, title and warranty tracking.
 - **iCloud Drive, Notes and Photos:** everything you already saved, searchable and understood.
-- **Memories from other AIs:** bring over everything ChatGPT or Claude already knows about you, so you never start from zero.
+- **Memories from other AIs, live now:** **Menu → Import** brings over your ChatGPT, Claude, Gemini and Wispr Flow chats and memories, so you never start from zero.
 
 ---
 
 ## Friends: like Co-Star, except it actually knows you both
 
-**🔜 Building next**
+**✅ Live now (add by code, compatibility); 🔜 the rest is building next**
 
 - **Add friends** by username or by scanning their code in person.
 - **See each other's chart, type and strengths:** sun, moon and rising, Enneagram, Myers-Briggs, Big Five, love language, whatever each person chooses to share.
@@ -465,6 +465,48 @@ flowchart LR
     H -.learns from what you share.-> C
 ```
 
+## More things it does
+
+| Feature | What it is | Where |
+|---|---|---|
+| **Workforce** | A Slack/Teams-style space inside Authentic: channels, live messages, thread replies and an invite code, so a small team can work in one place. | Menu → Workforce |
+| **Work (Slack + Teams triage)** | Connect your own Slack or Microsoft Teams account. Authentic pulls recent threads, flags what's urgent, sums each up in a line and drafts a reply. It never sends on its own; a reply goes out only when you tap Send. | Menu → Work |
+| **Email triage (Gmail + Outlook)** | Read-only. Pulls recent unread mail, flags urgent ones and drafts a reply you can copy. It never sends or changes anything in your mailbox. | Menu → Email |
+| **Import** | Bring your chats and memories from ChatGPT, Claude, Gemini and Wispr Flow. Files are read on your device, previewed with counts, and only what you keep is saved. No AI is used and nothing goes to a third party. | Menu → Import |
+| **Export my data** | Download everything it knows about you, or a single chat. | Settings → Export, and "Export this chat" |
+| **Vault and Health log** | Documents and medical records behind Face ID, and a log of how you've been feeling, both searchable by asking. | Menu → Vault, Health |
+| **Friends** | Add each other by code and see compatibility, sharing only what each person chooses. | Menu → Friends |
+| **Know yourself** | Quick free personality tests that feed your profile. | Menu → Know yourself |
+| **Your day** | A daily read plus a Getting started guide. | Menu → Your day |
+| **Skydive** | A jump log and a bucket list of jumps you want to do. | Menu → Skydive |
+| **Leads** | Finder and Writer agents that look up real businesses and draft personal outreach. You send it yourself; nothing goes out without you seeing it. | Menu → Leads |
+| **Model picker** | Pick the model and thinking depth right in the chat box. | Chat box |
+| **E-Way** | Shows which free AI engines are live right now, with a live test answer. No keys are shown. | Menu → E-Way |
+| **File drag and drop, and path paste** | Drop files into chat on the web, or paste a file path, and Authentic attaches and reads it (PDFs are chunked for long documents). | Chat box |
+| **Build list** | Ask Authentic to add or change something in the app and watch your request move from "new" to "ready" to "shipped". See [The builder](#the-builder-ask-for-a-feature-and-it-gets-built). | Menu → Build list |
+| **Everything** | One page that lists every feature, grouped by category. | Menu → Everything |
+
+Some of these ship on the web and Android first and switch on in the iPhone app once the current App Store review is through. See [Feature flags](#feature-flags).
+
+## Companions: Mac helper, Mac Companion app, Chrome extension
+
+| Piece | What it is | How to get it |
+|---|---|---|
+| **Mac helper** (`bridge/`) | A small Python script that syncs your iMessages every minute (from a temporary copy of the Messages database; it never edits or deletes anything), sends the replies you approved, and runs the Command center steps you approved. | [`bridge/README.md`](bridge/README.md) |
+| **Authentic Companion** (`mac-companion/`) | A menu-bar app for Intel Macs, macOS 12+. **Ctrl+Space** to talk (it looks at your screen and points at what to click, answers questions about what you see, or sends a task to the Command center). **Ctrl+Shift+Space** to dictate into any app with filler words removed. **Esc** stops everything. Unsigned build, so see the install steps in the release notes. | [`mac-companion/README.md`](mac-companion/README.md), built by the **Build Mac companion** workflow |
+| **Chrome extension** (`chrome-extension/`) | Manifest V3. Ask Authentic, summarize the current page, or save it to your notes (Cmd+Shift+A). Permissions are `activeTab`, `scripting` and `storage` only; it reads a page only when you press **Summarize this page**. | [`chrome-extension/README.md`](chrome-extension/README.md) |
+
+## The builder: ask for a feature and it gets built
+
+1. You ask Authentic to add or change something. The request lands on your **Build list**.
+2. The **Authentic builder** GitHub workflow (a 5-minute backstop schedule, plus an instant trigger when a request is added) claims the oldest request from the `builder` edge function, writes the code on a free engine, checks it with TypeScript, lint and `deno check`, and opens a pull request (with a web preview when `EXPO_TOKEN` is set).
+3. Authentic tells you it's ready. Say "ship it" and the next run merges it and puts it live. Requests from the owner account that pass the checks are merged and deployed automatically, and every change is its own commit, so undoing one is a single revert.
+4. Vague requests are refused honestly instead of getting a token one-line change.
+
+The builder can change app screens (`src/`, `assets/`) and backend functions (`supabase/functions/`). It can never touch the builder itself, payments, account deletion, build settings, migrations or secrets. The workflow proves who it is with a short-lived GitHub OIDC token, so no repository secret is needed to talk to Authentic.
+
+---
+
 ## Built with
 
 | Layer | Tech |
@@ -473,29 +515,167 @@ flowchart LR
 | Backend | Supabase: Postgres with row-level security, Auth, Storage and Edge Functions (Deno) |
 | AI | Free plan: an engine on Groq that switches models automatically (gpt-oss-120b for deep answers, built-in browser search for live facts with citations, Qwen for photos). Every plan runs on the same free open-model engines; plans unlock modes and depth. No Claude or Anthropic API is used. PDF text is extracted server-side (unpdf). The mood read runs on-device. |
 | Payments | Stripe payment links on the web, with a webhook that upgrades the plan. Never shown on iOS (App Store Guideline 3.1.1). |
-| Ship | EAS Build and Submit to the App Store; web on EAS Hosting |
+| Ship | EAS Build and Submit to the App Store; web at authentic.expo.app via EAS Hosting, deployed by the Web deploy workflow |
 
-<details>
-<summary><b>Run it yourself</b></summary>
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Clients
+      APP[Expo app: iOS / iPad / web / Android]
+      MAC[Mac helper + Companion]
+      EXT[Chrome extension]
+    end
+    APP & EXT --> EF
+    MAC --> EF
+    subgraph SB[Supabase]
+      EF[Edge Functions - Deno]
+      DB[(Postgres + RLS)]
+      AUTH[Auth]
+      ST[Storage]
+    end
+    EF <--> DB
+    EF --> ENG[Free AI engines: Groq, Gemini, Cerebras, OpenRouter, optional xAI]
+    EF --> WEB[Live web search]
+    GH[GitHub Actions: builder, deploys, iOS release] --> EF
+    GH --> HOST[authentic.expo.app + TestFlight]
+```
+
+- **App:** Expo SDK 58, React Native 0.88, Expo Router (file-based routes), strict TypeScript. One codebase for iPhone, iPad, web and Android.
+- **Backend:** Supabase Postgres with row-level security on every table (each person sees only their own rows), Auth, Storage and Deno Edge Functions. Every table references `auth.users` with `ON DELETE CASCADE`, so deleting an account deletes everything.
+- **AI:** free engines only, no paid credits. Groq is the main engine (`gpt-oss-120b`, then `qwen3`, then `gpt-oss-20b` as each model's free daily allowance runs out). Gemini's free tier handles photos, PDFs and live-web questions, and gets only the bare prompt (no profile, memories, texts, calendar or contacts). Cerebras and OpenRouter free models are optional extras, and xAI is optional. No Claude or Anthropic API is used.
+
+### Repo layout
+
+```
+src/app/           Screens (Expo Router). (tabs)/ = Home, Today, Invest, You. The rest are Menu screens.
+src/components/    Composer, MessageView, ModelPicker, VoiceMode, Feel, Stage (contextual UI) ...
+src/lib/           Client logic: ask, supabase, theme, flags, feel (mood), replies, icloudSync, importers ...
+supabase/functions/  Edge functions (below)
+supabase/migrations/ SQL migrations, dated, applied in order
+bridge/            Mac helper (Python) + setup guide
+mac-companion/     Menu-bar voice + screen app
+chrome-extension/  MV3 extension
+scripts/           copyright headers, bridge page, web install
+docs/              SETUP.md, APP_STORE.md, screenshots, Slack manifest
+.github/workflows/ CI, deploys, builder, iOS release
+```
+
+### Edge functions
+
+| Function | What it does |
+|---|---|
+| `ask` | The brain. Builds each answer from your profile, relevant life context, mood and (when needed) live web sources, then streams it. |
+| `reply` | Reply like me: scans iMessages, drafts per-person replies, handles pasted text and screenshots, issues the iPhone Shortcut key. |
+| `agent` | Command center: plans steps, waits for your approval, reads results, plans the next steps. Safety rules live in `safety.ts`. |
+| `companion` | Voice and screen engine for the Mac Companion (Groq Whisper, Gemini, Groq vision). |
+| `osint` | Public-source checks: domain, URL, email, IP and company. |
+| `work` | Slack and Teams OAuth, thread sync, urgency flags and drafts. |
+| `mail` | Read-only Gmail and Outlook triage. |
+| `leads` | Finder and Writer agents. |
+| `market` | Stock quotes and price history for the Invest tab (Yahoo Finance, Stooq fallback). No sign-in needed. |
+| `builder` | The build-list endpoint the builder workflow talks to. |
+| `stripe-webhook` | Turns Stripe payments into plans. |
+| `delete-account` | In-app account deletion (App Review 5.1.1(v)). |
+
+---
+
+## Run it yourself
+
+**Prerequisites:** Node 20+, a free [Supabase](https://supabase.com) project, the [Supabase CLI](https://supabase.com/docs/guides/cli), and a free Groq API key. For iPhone builds you also need an Apple Developer account and an Expo account.
+
+### 1. App
 
 ```bash
 npm install
-cp .env.example .env              # your Supabase URL + publishable key
-npx expo start
+cp .env.example .env     # fill in your Supabase URL + publishable key
+npx expo start           # press w for web, i for iOS simulator, or scan the QR in Expo Go
 ```
 
-Backend:
+Demo mode (no backend, sample answers; used for the screenshots): `EXPO_PUBLIC_DEMO=1 npx expo start`
+
+Before you call anything done: `npm run typecheck` and `npm run lint`. For anything that needs native modules (iCloud calendar, contacts, Face ID, alternate icons) use a development build (`eas build --profile development`); Expo Go does not include them.
+
+### 2. Backend
 
 ```bash
 supabase link --project-ref YOUR_PROJECT_REF
-supabase db push
-supabase secrets set GROQ_API_KEY=...        # GEMINI_API_KEY is optional
-supabase functions deploy ask
+supabase db push                                  # applies supabase/migrations in order
+supabase secrets set GROQ_API_KEY=...             # required
+supabase functions deploy ask                     # then the others you want
+supabase functions deploy mail work stripe-webhook --no-verify-jwt   # these check the user themselves or are called by a third party
 ```
 
-Demo mode (no backend, sample answers; used for these screenshots): `EXPO_PUBLIC_DEMO=1 npx expo start`
+Or let GitHub do it: **Actions → Deploy functions → Run workflow**, with names like `ask work`.
 
-</details>
+### 3. Environment variables and secrets (names only, never commit values)
+
+**App (`.env`, public by design):**
+
+| Name | Purpose |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (safe to ship) |
+| `EXPO_PUBLIC_GO_URL`, `_PLUS_URL`, `_MAX_URL` | Stripe Payment Links. Upgrade buttons stay hidden until set. |
+| `EXPO_PUBLIC_MANAGE_URL` | Stripe customer portal login link |
+| `EXPO_PUBLIC_DEMO` | `1` for demo mode |
+
+**Edge function secrets (Supabase → Edge Functions → Secrets):**
+
+| Name | Needed for |
+|---|---|
+| `GROQ_API_KEY` | Main engine (required) |
+| `GEMINI_API_KEY` | Photos, PDFs, live-web grounding (optional but recommended) |
+| `CEREBRAS_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY` | Extra engines (optional) |
+| `BRAVE_API_KEY`, `TAVILY_API_KEY` | Extra web-search providers (optional) |
+| `STRIPE_WEBHOOK_SECRET`, `STRIPE_LINK_GO`, `STRIPE_LINK_PLUS`, `STRIPE_LINK_MAX` | Payments |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Email triage (and Teams) sign-in |
+| Slack app credentials | Work (see [`docs/work-slack-teams.md`](docs/work-slack-teams.md) and `docs/slack-app-manifest.json`) |
+| `AUTHENTIC_DEFAULT_MODEL`, `AUTHENTIC_EFFORT`, `AUTHENTIC_MAX_SEARCHES`, `AUTHENTIC_XAI_MODELS`, `AUTHENTIC_AGENT_DAILY`, `AUTHENTIC_OSINT_DAILY` | Optional tuning knobs and daily limits |
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are provided to edge functions by Supabase. The service-role key must never go in the app.
+
+**GitHub repository secrets:** `SUPABASE_ACCESS_TOKEN` (function deploys), `EXPO_TOKEN` (web deploy, phone updates, iOS builds, builder previews), `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID` (App Store Connect), optionally `XAI_API_KEY` for the builder.
+
+### 4. Deploy
+
+| Workflow | What it does | Trigger |
+|---|---|---|
+| **Web deploy** | Puts the web app and legal/help pages live at <https://authentic.expo.app> (EAS Hosting) | Every push to `main`, or by hand. Needs `EXPO_TOKEN`. |
+| **Deploy ask function** | Deploys `ask` with full files | When it changes on `main`, or by hand |
+| **Deploy functions** | Deploys any edge functions by name | By hand, or by the builder after a merge |
+| **Phone update** | Ships JavaScript-only changes to iPhone/iPad instantly (no App Store review) | By hand |
+| **iOS release** | Builds on GitHub's Mac runners (Xcode 27) and uploads to TestFlight. Profile `testflight` switches every feature flag on. | By hand |
+| **iOS release (Expo cloud)** | Same, built on Expo's servers, for when no free Mac runner is available | By hand |
+| **TestFlight crashes** | Reads crash reports testers send | By hand |
+| **Build Mac companion** | Builds the unsigned Companion app and attaches it to a GitHub Release | When `mac-companion/` changes, or by hand |
+| **Authentic builder** | Builds feature requests (see above) | Every 5 minutes as a backstop, plus instant dispatch |
+
+App Store steps and listing copy are in [`docs/APP_STORE.md`](docs/APP_STORE.md); the full first-time walkthrough (Expo Go, TestFlight, iCloud connection, themes, icons) is in [`docs/SETUP.md`](docs/SETUP.md).
+
+### Feature flags
+
+Several features ship on the web and Android first, and are off in the iPhone app until the current App Store review is through, so the build Apple is reviewing doesn't change. Turn each on with `EXPO_PUBLIC_<NAME>_IOS=1` (set in `eas.json`, where the `testflight` profile turns them all on). They live in `src/lib/flags.ts`: `WORK`, `IMPORT`, `AI_CONSENT`, `KNOW`, `EXPORT`, `EWAY`, `DAY`, `MAIL`, `HEALTH`, `FRIENDS`, `VAULT`, `MODEL_PICKER`, `SKYDIVE`, and (via the same pattern) `FEEL` and `STAGE`. `EXPO_PUBLIC_OSINT_IOS=0` hides OSINT on iOS if you ever need to.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| The AI says it is "resting" | The free engines share a daily allowance per model and it comes back on its own. Check **Menu → E-Way** to see which engines are live. Adding `GEMINI_API_KEY` (or Cerebras/OpenRouter) adds more daily capacity. |
+| Calendar, reminders or contacts won't connect | They need the native iPhone/iPad app, not the web or Expo Go. Check iOS Settings → Authentic. |
+| iMessages say "Not connected" | Re-run the Mac helper setup, confirm Terminal has Full Disk Access, and read `~/.authentic/bridge.log`. See [`bridge/README.md`](bridge/README.md). |
+| A new screen is missing on iPhone | It's behind an iOS feature flag. Use the TestFlight profile or set the flag. |
+| `Web deploy` does nothing | The `EXPO_TOKEN` repo secret is missing. |
+| An edge function change isn't live | Run **Deploy functions** with its name. Functions that Stripe or OAuth call must be deployed with `--no-verify-jwt`. |
+| iOS release is stuck "not acquired by Runner" | GitHub has no free Mac runner right now. Use **iOS release (Expo cloud)**. |
+| Alternate app icons don't switch | They need a real build, not Expo Go. |
+| Expo APIs behave differently than you remember | Expo changes every SDK. Check the versioned docs for SDK 58 first (see `AGENTS.md`). |
+
+## Contributing
+
+Authentic is proprietary and the repository is private, so changes come from the owner and from the builder. Open a pull request against `main`, keep each change small and its own commit, run `npm run typecheck` and `npm run lint`, add migrations as new dated files in `supabase/migrations/` (never edit an applied one), and never commit keys. Every source file starts with the copyright header (`node scripts/copyright-headers.mjs`).
+
+
 
 ---
 
