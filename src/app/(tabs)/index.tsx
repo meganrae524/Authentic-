@@ -405,7 +405,7 @@ export default function Chat() {
               <View style={{ alignItems: 'center', justifyContent: 'center', minHeight: 150 }}>
                 <Aura size={300} level={depthLevel(effort)} style={{ position: 'absolute' }} />
                 <Text style={{ color: theme.text, ...display(32), textAlign: 'center' }}>
-                  {firstName ? `Hey ${firstName}, what's on your mind?` : "What's on your mind?"}
+                  {firstName ? `Hey ${firstName}, what's up?` : "Hey, what's up?"}
                 </Text>
                 <Text style={{ color: theme.accent, fontSize: 12, fontWeight: '700', letterSpacing: 1.6, marginTop: 10, textTransform: 'uppercase' }}>
                   {`${DEPTHS[depthLevel(effort)].name} mode · ${DEPTHS[depthLevel(effort)].hint}`}
