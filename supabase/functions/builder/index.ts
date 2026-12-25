@@ -16,7 +16,7 @@ async function fromGitHub(token: string) {
   if (!token) return false;
   try {
     const { payload } = await jwtVerify(token, JWKS, { issuer: "https://token.actions.githubusercontent.com", audience: "authentic-builder" });
-    return payload.repository === "meganrae524/authentic-" && payload.ref === "refs/heads/main";
+    return String(payload.repository).toLowerCase() === "meganrae524/authentic-" && payload.ref === "refs/heads/main";
   } catch { return false; }
 }
 
