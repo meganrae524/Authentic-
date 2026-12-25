@@ -1,167 +1,105 @@
 # AUTHENTIC
 
-**The AI that gets it.**
+*Your life, understood.*
 
-Authentic is a personal intelligence built by one person, for one person first. It stops her from carrying everyone else, and from repeating herself to tools that never learn her.
+Most tools make you start over every time.
 
-It runs on web, iPhone and iPad. [Open the live app](https://authentic.expo.app).
+You explain who you are, what you meant, who the people in your life are, what you already told them yesterday. Then you do it again tomorrow. If you are the one everyone leans on, that repetition is its own kind of tired.
 
----
+Authentic was built by someone who was exhausted from carrying everyone else while repeating herself to tools that never learned her. So it learns. It keeps what matters, it shows you everything it kept, and it never asks you for the same thing twice.
 
-## Why it exists
+This is a note about what it is, why it's different, and how it works.
 
-Every AI tool starts from zero.
+## It meets you where you are
 
-You explain your life, your tone, your people, your plans. Then you do it again tomorrow.
+When a message sounds stressed or overwhelmed, Authentic says so in one short, kind sentence, and then helps. It doesn't ask you to explain how you got there. It already knows enough to start.
 
-Authentic exists so that stops. So there is one place that already knows you, and uses that to give you independence, room to move, and more income on your terms.
+If it doesn't have what it needs, it says that plainly and asks **one** sharp question. It will not guess, and it will not invent facts about you.
 
-It is the anti-generic tool: deep, specific, protective, and built so you can keep improving it through itself.
+Your mood is read on your own device, from how you are writing right now. Only a single-word label ever leaves it, never the words behind it.
 
-## What it does differently
+## It talks the way you need to be talked to
 
-It reads you before it reads your question.
+Warm, casual, direct. It cuts to the chase.
 
-If a message sounds stressed or overwhelmed, it names that briefly and kindly, then helps. It does not make you explain it again.
+It leads with the answer and then gives the depth, in short paragraphs with room to breathe. Hard news comes with the numbers and facts first. When you are learning something, it shows you instead of lecturing. When you ask for something, you get the thing itself, word for word, not a summary of it.
 
-If data is missing, it says so and asks one sharp question. It never guesses and never invents facts about you.
+It does not lecture, over-apologize, hedge, or announce what it is. When you correct it, it makes a real change, not a near-identical redo.
 
-Your mood is read on your device. Only a one-word label leaves it, never the words behind it.
+Say a style rule once and it is saved and obeyed from then on.
 
-## How it talks
+## It knows your life, and shows you what it knows
 
-These are rules, not suggestions. They are enforced in the prompt.
+Your calendar and reminders from iCloud. Your contacts. Your iMessages, synced by a small helper on your Mac, because Apple only lets a Mac read them. Gmail and Outlook, read-only. Slack and Microsoft Teams, triaged, with replies drafted for you.
 
-- Warm, casual, direct. Cut to the chase.
-- No lecturing. No over-apologizing.
-- Lead with the answer, then the depth.
-- Short paragraphs with blank lines between.
-- Bold only the key words.
-- No emoji bullets. No "as an AI". No hedging.
-- Hard news: numbers and facts first.
-- Teaching: visuals, concrete step-by-step deliverables.
-- Never make you repeat data it already has.
+For each question it pulls only the slice that matters, which is why it feels like it has been paying attention instead of reading your whole life aloud.
 
-You can say a style rule once and it is saved and obeyed from then on.
+Everything it remembers is written as a plain sentence in **You**. Edit it, correct it or delete it, and the next answer changes. There is no secret model of you.
 
-## What it knows
+Salesforce is built and waiting to be connected. It reads your open tasks, deals, leads and contacts, never writes to them, and suggests a next step for each. It goes live once the connected app and its secrets are set up.
 
-Only what you connect, and you can see all of it.
-
-- **Memories.** Plain sentences in the You tab. Edit or delete any of them.
-- **Calendar, reminders, contacts.** From iCloud, merged across your devices.
-- **iMessages.** Synced by a small helper on your Mac, because Apple only lets a Mac read them.
-- **Email.** Gmail and Outlook, read-only.
-- **Work.** Slack and Microsoft Teams, triaged, with replies drafted for you.
-- **Salesforce.** Open tasks, deals, leads and contacts, read-only, with a next step for each. The code is merged. It goes live once the Salesforce connected app and its two secrets are set up.
-- **Files.** Photos, PDFs and documents, with a vault behind Face ID.
-
-For each question it pulls only the slice that matters. That is why it is fast, and why it feels like it was paying attention.
-
-## It writes as you
+## It sounds like you, and knows when not to
 
 Replies are drafted in your voice, learned from your own sent messages and your recent thread with that exact person.
 
-For every person you pick **Auto**, **Ask me** or **Never**.
+For every person you choose **Auto**, **Ask me** or **Never**. Anything about money, plans, legal or medical matters, or anything emotionally heavy always waits for you. Spam, codes and conversation-enders are skipped entirely.
 
-Money, plans, legal, medical and anything emotionally heavy always wait for you.
+It protects your time instead of adding to the load.
 
-## The build list
+## What it looks like
 
-Ask for a change in chat, with `/addbuild`, or by long-pressing any message and choosing **Add to build**.
+Calm on purpose. A flat, matte green with zero gloss, a simple flat **A** for a mark, generous breathing room and nothing competing for your eyes. The intended identity is matte green with the tagline *Your life, understood.*, and the app's look is being brought in line with it.
 
-A free builder on GitHub Actions writes it, runs TypeScript, lint and `deno check`, opens a pull request and previews it. You say "ship it" and it goes live.
+Three tabs sit at the bottom: **Chat**, **Invest** and **You**. The Today board is built and kept out of sight until you want it.
 
-Every request shows its real status.
+Tap the menu in Chat and everything else is one clean list: New chat, You with its memories and files, Command center, Replies in your voice, Work for Slack and Teams, Research, Add to build list, Build list, and Settings. Pictures open full-screen inside the app. Press and hold any message to reply with a quote, copy, select text, report it, or send it to the build list.
 
-| Status | Meaning |
+## It builds itself
+
+Say what you want changed, type it with `/addbuild`, or hold a message and choose **Add to build**. The request becomes a build-list entry with an honest status. A free builder on GitHub writes the change, checks it with TypeScript, lint and `deno check`, opens a pull request and makes a preview. You say "ship it" and it goes live through your own app.
+
+The builder can change screens and backend functions. It can never touch payments, account deletion, migrations or secrets. Vague requests are refused honestly instead of getting a token one-line change.
+
+## The engine under it
+
+Expo and React Native for one app on iPhone, iPad, web and Android. Supabase underneath, with row-level security on every table so each person only ever sees their own rows, and connection tokens encrypted on the server.
+
+Answers come from free engines, with no paid AI credits and no Claude or Anthropic API: xAI first when its key is set, then Groq, with Gemini for photos, PDFs and grounded live search. Real-time memory, a mood read that mirrors your energy and pace, and a "Did that land?" tap that teaches it which tone works for you in each mood.
+
+Export everything or delete everything from Settings, any time.
+
+## Why it's different
+
+It was never meant to be a general-purpose chatbot. It was meant to be one person's counterpart: her own intelligence, living in her own app, remembering her history, guarding her boundaries, and giving her time back.
+
+That is the whole idea. Everything else is detail.
+
+Open the live app at [authentic.expo.app](https://authentic.expo.app). Setup, secrets, deploy and every feature are in [docs/REFERENCE.md](docs/REFERENCE.md).
+
+## The build list today
+
+Of 78 requests so far, 36 are live, 34 were declined on purpose, 7 couldn't be built and 1 is waiting. A sample of what is live:
+
+| Request | Status |
 |---|---|
-| Waiting (`new`) | In line, built in order |
-| Building | Being built right now |
-| Preview ready (`ready`) | Open the preview, then say "ship it" |
-| Going live (`approved`) | Approved, goes out on the next release |
-| Live (`shipped`) | Built and in the app |
-| Couldn't build (`failed`) | Needs another try |
-| Not building (`declined`) | Skipped on purpose, with a note |
-
-The builder can change screens and backend functions. It can never touch payments, account deletion, migrations or secrets.
-
-## The app
-
-Bottom tabs: **Chat**, **Invest**, **You**. The Today board is built but hidden from the tab bar.
-
-The Menu holds:
-
-- New chat
-- Everything (every feature, by category)
-- You (memories and files)
-- Command center
-- Replies in your voice
-- Authentic Workforce
-- Work (Slack and Teams)
-- Salesforce
-- Research (OSINT)
-- Import
-- Your day
-- Know yourself
-- Add to build list
-- Build list
-- Repo visibility checker
-- Settings
-
-Pictures open full-screen inside the app. Press and hold any message for Reply, Copy, Select text, Add to build or Report.
-
-**Command center** plans steps in plain words, you approve each one, and your Mac runs it. Some things never run, such as sudo, disk wiping or reading passwords.
-
-**Research** is public sources only: domains, links, emails, companies, scam checks. It never tracks private people.
-
-## How it feels
-
-Flat and matte, on purpose. The default look is olive with baby pink. Three other looks are in Settings, plus a logo glow you can turn off and several app icons.
-
-Answers are set in a warm serif. Motion goes still if your phone is set to Reduce Motion.
-
-## How an answer is built
-
-1. Your message arrives with a mood label, a depth and a Space.
-2. Authentic loads your profile and style rules, then only the relevant memories, calendar, contacts, texts, email and work threads.
-3. Fresh-fact questions go to live search. The query carries nothing about you.
-4. A free engine answers, with automatic fallback: xAI first when its key is set, then Groq, with Gemini for photos, PDFs and grounded search.
-5. The answer streams in with sources you can tap.
-6. Anything new and lasting is saved as a memory you can edit.
-7. Your "Did that land?" taps teach it which tone works for you in each mood.
-
-## Built with
-
-- **App:** Expo SDK 58, React Native, Expo Router, strict TypeScript. One codebase for iPhone, iPad, web and Android.
-- **Backend:** Supabase Postgres with row-level security on every table, Auth, Storage and Deno edge functions.
-- **AI:** free engines only. No Claude or Anthropic API.
-- **Ship:** web on EAS Hosting through the Web deploy workflow, iOS through TestFlight, JavaScript-only updates over the air.
-
-Connection tokens are encrypted on the server. Export everything or delete everything from Settings.
-
-## Set it up
-
-You need Node 20+, a free [Supabase](https://supabase.com) project, the Supabase CLI and a free Groq API key.
-
-```bash
-npm install
-cp .env.example .env          # add your Supabase URL and publishable key
-npx expo start                # press w for web
-```
-
-```bash
-supabase link --project-ref YOUR_PROJECT_REF
-supabase db push
-supabase secrets set GROQ_API_KEY=...
-supabase functions deploy ask
-```
-
-Before calling anything done: `npm run typecheck` and `npm run lint`.
-
-Secrets are set by name, never committed. The full list, every workflow, the repo layout, feature flags and troubleshooting are in [docs/REFERENCE.md](docs/REFERENCE.md). First-time iPhone and App Store steps are in [docs/SETUP.md](docs/SETUP.md).
-
-Live app: **https://authentic.expo.app**
+| Live web search | Live |
+| Import your data from Claude, ChatGPT and others | Live |
+| Authentic Workforce, a team space inside Authentic | Live |
+| Image generation from a photo and a prompt | Live |
+| Export every chat as copy-and-paste text | Live |
+| Drag-and-drop file upload in chat | Live |
+| A single dashboard for every feature | Live |
+| A cleaner, quieter Know yourself | Live |
+| A deeper, more authentic voice | Live |
+| Add to build, from the menu and the press-and-hold menu | Live |
+| Keyboard no longer covering the chat box | Live |
+| Today board removed from the tab bar | Live |
+| Matte-green rename, logo and tagline | Done |
+| Real-time team chat | Declined |
+| Fixing the TestFlight crash | Declined (handled separately) |
+| Live web search, first attempt | Couldn't build |
+| Fix a 404 and restore a form | Couldn't build |
+| This README rewrite | Waiting |
 
 ---
 
