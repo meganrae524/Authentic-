@@ -22,6 +22,9 @@ const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"];
 const OPENROUTER_MODELS = ["openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"];
+// xAI (paid key, used first for plain chat when saved). Model names can be changed with the AUTHENTIC_XAI_MODELS secret.
+const XAI_URL = "https://api.x.ai/v1/chat/completions";
+const XAI_MODELS = (Deno.env.get("AUTHENTIC_XAI_MODELS") ?? "grok-4.20-0309-non-reasoning,grok-4.7").split(",").map((x) => x.trim()).filter(Boolean);
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 // Groq model tried with photos when Gemini isn't set up or is busy (falls through if it can't see them).
 const GROQ_VISION = "qwen/qwen3.8-27b";
@@ -238,7 +241,7 @@ async function readSSE(body: ReadableStream<Uint8Array>, onData: (data: string) 
 // read through get_app_secret, which only the service role can call). Never from the app.
 // Each secret may hold several keys separated by commas (from different free accounts). Requests spread across
 // them and fall through to the next one when one account's allowance is used up.
-const KEYS: { groq?: string; gemini?: string; cerebras?: string; openrouter?: string; groqAll: string[]; geminiAll: string[]; cerebrasAll: string[]; openrouterAll: string[]; loadedAt?: number } =
+const KEYS: { groq?: string; gemini?: string; cerebras?: string; openrouter?: string; xai?: string; groqAll: string[]; geminiAll: string[]; cerebrasAll: string[]; openrouterAll: string[]; loadedAt?: number } =
   { groqAll: [], geminiAll: [], cerebrasAll: [], openrouterAll: [] };
 const pool = (v?: string) => { const a = (v ?? "").split(/[,\s]+/).filter(Boolean); const i = a.length > 1 ? Math.floor(Math.random() * a.length) : 0; return [...a.slice(i), ...a.slice(0, i)]; };
 // deno-lint-ignore no-explicit-any
@@ -252,6 +255,7 @@ export async function loadFreeKeys(admin: any) {
   KEYS.gemini = Deno.env.get("GEMINI_API_KEY") || await fromVault("GEMINI_API_KEY");
   KEYS.cerebras = Deno.env.get("CEREBRAS_API_KEY") || await fromVault("CEREBRAS_API_KEY");
   KEYS.openrouter = Deno.env.get("OPENROUTER_API_KEY") || await fromVault("OPENROUTER_API_KEY");
+  KEYS.xai = Deno.env.get("XAI_API_KEY") || await fromVault("XAI_API_KEY");
   KEYS.groqAll = pool(KEYS.groq); KEYS.geminiAll = pool(KEYS.gemini); KEYS.cerebrasAll = pool(KEYS.cerebras); KEYS.openrouterAll = pool(KEYS.openrouter);
   KEYS.groq = KEYS.groqAll[0]; KEYS.gemini = KEYS.geminiAll[0]; KEYS.cerebras = KEYS.cerebrasAll[0]; KEYS.openrouter = KEYS.openrouterAll[0];
   KEYS.loadedAt = Date.now();
@@ -259,11 +263,11 @@ export async function loadFreeKeys(admin: any) {
 
 /** Which free engines have a key (never the keys themselves). Used by the E-Way screen. */
 export function freeStatus() {
-  return { groq: !!KEYS.groq, gemini: !!KEYS.gemini, cerebras: !!KEYS.cerebras, openrouter: !!KEYS.openrouter };
+  return { xai: !!KEYS.xai, groq: !!KEYS.groq, gemini: !!KEYS.gemini, cerebras: !!KEYS.cerebras, openrouter: !!KEYS.openrouter };
 }
 
 export function freeAvailable() {
-  return !!(KEYS.groq || KEYS.gemini || KEYS.cerebras || KEYS.openrouter);
+  return !!(KEYS.xai || KEYS.groq || KEYS.gemini || KEYS.cerebras || KEYS.openrouter);
 }
 
 /**
@@ -316,6 +320,11 @@ export async function streamFree(
     },
   }))) : [];
 
+  const xaiSteps: Step[] = KEYS.xai && !media ? XAI_MODELS.map((m) => ({
+    name: `xai:${m}`,
+    run: async () => ({ text: await oaiFree("xai", XAI_URL, KEYS.xai!, m, S() + deep + NO_WEB, M(), opts.voice, emit, depth), sources: [], usedWeb: false }),
+  })) : [];
+
   const extraSteps: Step[] = [
     ...(KEYS.cerebras ? CEREBRAS_MODELS.map((m) => ({
       name: `cerebras:${m}`,
@@ -361,7 +370,7 @@ export async function streamFree(
   const lastText = textOf(messages[messages.length - 1]?.content);
   const small = !media && !web && depth === "high" && lastText.length < 240;
   const groqOrdered = small ? [...groqSteps].sort((a, b) => Number(b.name.includes("gpt-oss-20b")) - Number(a.name.includes("gpt-oss-20b"))) : groqSteps;
-  const order = media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...groqOrdered, ...extraSteps, ...geminiSteps];
+  const order = media ? [...geminiSteps, ...visionSteps, ...groqOrdered, ...extraSteps] : web ? [...searchedSteps, ...geminiSteps, ...webSteps, ...groqOrdered, ...extraSteps] : [...xaiSteps, ...groqOrdered, ...extraSteps, ...geminiSteps];
   let lastErr: unknown = new Error("No free AI engine is set up.");
   let wait = Infinity;
   for (let pass = 0; pass < 2; pass++) {
