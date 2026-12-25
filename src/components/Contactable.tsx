@@ -58,7 +58,7 @@ async function addToContacts(phone?: string, email?: string) {
     await Contacts.presentFormAsync(null, {
       phoneNumbers: phone ? [{ label: 'mobile', number: phone }] : undefined,
       emails: email ? [{ label: 'work', email }] : undefined,
-    } as Contacts.Contact);
+    } as never);
   } catch {
     await copyText((phone ?? email) as string);
   }
