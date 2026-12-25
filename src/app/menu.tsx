@@ -12,7 +12,7 @@ import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
 import { runCopy, runExport } from '@/lib/exportData';
-import { EXPORT_ENABLED, IMPORT_ENABLED, DAY_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { CRM_ENABLED, EXPORT_ENABLED, IMPORT_ENABLED, DAY_ENABLED, KNOW_ENABLED, OSINT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 import { AddBuildSheet } from '@/components/AddBuildSheet';
 
 function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
@@ -151,6 +151,7 @@ export default function Menu() {
         <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
         <Row theme={theme} icon="#" label="Authentic Workforce: team & Slack/Teams" onPress={() => { router.back(); router.push('/workspace'); }} />
         {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
+        {CRM_ENABLED ? <Row theme={theme} icon="$" label="Salesforce: tasks, leads & deals" onPress={() => { router.back(); router.push('/crm'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
         {DAY_ENABLED ? <Row theme={theme} icon="☾" label="Your day: daily read & getting started" onPress={() => { router.back(); router.push('/day'); }} /> : null}

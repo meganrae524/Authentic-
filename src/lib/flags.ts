@@ -53,3 +53,6 @@ export const MODEL_PICKER_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PU
 // Skydive log (jumps + bucket list): web and Android now. Off in the iPhone app until a build enables it.
 // Turn on with EXPO_PUBLIC_SKYDIVE_IOS=1.
 export const SKYDIVE_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_SKYDIVE_IOS === '1';
+// CRM (Salesforce, read-only): web and Android now. Off in the iPhone app until a build enables it.
+// Turn on with EXPO_PUBLIC_CRM_IOS=1.
+export const CRM_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_CRM_IOS === '1';

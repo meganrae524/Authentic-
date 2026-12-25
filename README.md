@@ -41,6 +41,79 @@ Not a chatbot with a friendly voice. An AI that learns how *your* brain works: h
 
 That changes more than answers. It changes how people **learn** (explained the way their mind actually works), how they **communicate** (replies that sound like them, to the people they'd actually answer), and how they **decide** (honest input from something that knows what they value).
 
+## What Authentic is, in one breath
+
+**Authentic is one app that does what ChatGPT, Claude, Gemini and Wispr Flow do, and then does the part none of them are built for: it knows *you*.** It talks like a frontier AI, searches the live web, reads your photos and PDFs, writes and runs code, takes dictation and commands by voice, and works your Mac. But it also reads how you're feeling, learns how you need to hear things, holds your calendar, contacts, texts, email, work chats and CRM in one picture, and answers (and writes) as someone who has been paying attention for a year.
+
+| You use... | For... | Authentic does that, and also... |
+|---|---|---|
+| **ChatGPT / Claude / Gemini** | Questions, writing, code, research, photos, PDFs | Answers shaped around your mind and mood; sees your calendar, contacts, texts and email; cites live sources; remembers you on purpose, visibly, and lets you edit every memory; never trains on you. |
+| **Wispr Flow** | Dictating into any app | The Mac Companion dictates into any app with filler words removed (Ctrl+Shift+Space), and the same app can *look at your screen and point at what to click* (Ctrl+Space) or hand a task to your Command center. |
+| **Co-Star and personality apps** | Charts, Enneagram, compatibility | Your chart and every test result live in your always-on profile and change how every answer is written; friends see compatibility from what each of you chooses to share. |
+| **Your chief of staff** | Inbox, texts, Slack, CRM | Triages iMessages, Gmail/Outlook, Slack, Teams and Salesforce; drafts replies in your voice per person; never sends without you (or your per-person rule). |
+
+## The heart and soul
+
+Most AI is built to be *correct*. Authentic is built to be **understood by**, and then to be correct in a way you can actually use.
+
+**1. You are not a prompt.** A question is never just words. It's asked by a person who is tired or fired up, who learns by seeing or by numbers, who needs the hard thing said gently or straight. The same fact lands differently on two people. So Authentic treats *who is asking* as half of the input, every single time.
+
+**2. Understanding has to be earned slowly and held honestly.** Authentic learns you from a short setup, from your tests and chart, from how you write, from the people and plans in your life, and from tiny feedback taps ("Did that land?"). Everything it believes about you is written as a plain sentence in the **You** tab. You can read it, correct it, or delete it. If it's wrong, fix it and the next answer changes. It never keeps a secret model of you.
+
+**3. Honesty doesn't bend; delivery does.** How it says something changes per person. *Whether* it tells you the truth never does. It won't flatter you, and it won't just agree.
+
+**4. Your life is one picture, so your AI should see one picture.** Your calendar, reminders, contacts, texts, email, Slack, Teams, CRM, health notes and files are all parts of you. Authentic pulls in *only the slice that matters to this question*, which is why it's fast and why it feels like it's been listening.
+
+**5. It acts like you, within lines you draw.** It writes in your voice, per person. It decides whether you'd even reply. It will not touch money, plans, legal, medical or anything emotionally heavy on its own. You choose Auto, Ask me or Never for every person.
+
+**6. It's yours.** Free engines, no ads, no selling data, row-level security on every table, encrypted connection tokens, one-tap export of everything, one-tap delete of everything.
+
+**7. It should feel like something, not just say something.** The mood read, the breathing composer, the serif voice, the haptics and the quiet colors exist because a good presence is felt before it's read.
+
+## How it actually works: the full path of one question
+
+```mermaid
+sequenceDiagram
+    participant You
+    participant App as Authentic app
+    participant Ask as ask (edge function)
+    participant DB as Your private rows
+    participant Eng as Free AI engine
+    participant Web as Live web
+    You->>App: type / speak / attach / share a screenshot
+    App->>App: read mood on-device, pick Space + depth, detect what tool the ask needs (stage)
+    App->>Ask: message + mood label + depth + Space (never the words behind your mood)
+    Ask->>DB: load always-on profile, rules, relevant memories, calendar, contacts, texts, email, work, CRM
+    Ask->>Web: only if the question needs fresh facts (query only, never your data)
+    Ask->>Eng: prompt = who you are + what's relevant + sources
+    Eng-->>Ask: streamed answer
+    Ask-->>App: answer + source chips + memory chips
+    App-->>You: answer in your tone, tappable links, numbers, emails, addresses
+    Ask->>DB: quietly save anything new and lasting
+    You->>App: "Did that land?" tap
+    App->>DB: tone feedback teaches which tone works in which mood
+```
+
+1. **Input.** Text, voice, photos, PDFs, pasted file paths, screenshots, a long-press on any message (Reply, Copy, Select text, **Add to build**, Report). Drag and drop on the web, camera and library on iPhone.
+2. **On-device first.** Mood is read *on your device* from how you're writing (smoothed over your last few messages so one short text can't swing it). Only a one-word label is sent. The screen "stage" also decides locally whether this ask wants a **code studio**, a **week view**, a **checklist** or a distraction-free **canvas**, before the answer even starts.
+3. **Profile and rules.** The always-on profile (how you like to be talked to, what helps when you're stressed, what you value, tests, chart) plus your standing answer-style rules (saved the first time you state them, obeyed every time) load first.
+4. **Relevant context only.** Today items for the next 7 days, calendar from yesterday to next week, contacts for names you mention, iMessages from the last 60 days that match the people or topic, email and work threads, CRM records, investing profile when money is involved, and your newest memories.
+5. **Search, when it matters.** A **Search** toggle plus automatic detection of fresh-fact questions. Search is cross-platform (live web, and your own iMessages, calendar, Slack, Teams, memory and chats), with results placed first in the prompt and sources you can tap. Web queries carry the query only, never your data.
+6. **Engine routing, all free.** xAI (Grok) first when its key is set, then Groq (`gpt-oss-120b`, `qwen3`, `gpt-oss-20b`), with Gemini's free tier for photos, PDFs and grounded live search, and optional Cerebras and OpenRouter free models. Each model has its own free daily allowance, so falling through multiplies free answers. Multiple comma-separated keys per provider rotate. A per-user burst limit and a shared per-minute guard keep it fair, and long PDFs and docs are chunked to fit the free limits.
+7. **Voice of the answer.** The prompt pushes toward a deeper, more personal voice and away from generic assistant-speak. Answers are set in a warm serif, with memory chips showing what it remembered and sources you can tap. Phone numbers, emails and addresses in answers are tappable with an action menu.
+8. **Learning.** After the answer, anything new and lasting is saved as a plain-English memory. Your "Did that land?" taps teach it which of two tones works for you in each mood.
+
+## What makes it *different*, feature by feature
+
+- **Emotional intelligence you can feel.** Mood read on-device; tone learning; **Auto / Sweet / Straight talk** override; breathing composer; ripple instead of spinners; serif answers; soft haptics (iPhone) or a soft glow (web); **Deep Focus** that hides everything but the words; a **7-day mood wave**; Reduce Motion respected everywhere; *Read my mood* off switch and *Clear mood history*.
+- **It knows your world.** iCloud calendar, reminders, contacts (merged across devices and accounts, de-duplicated), iMessages via your Mac, Gmail/Outlook (read-only), Slack, Teams, Salesforce, Today board with Spaces, investing profile, health log, vault, files.
+- **It sounds like you, per person.** Voice learned from your own sent messages and your last 30 messages with that exact person. Spam, codes and conversation-enders are skipped. Money, plans, legal, medical and heavy emotion are marked **Needs you** and never sent on their own.
+- **It does things.** Command center plans, you approve each step, your Mac runs it, it reads the result and continues. Talk instead of type, action speed (Deliberate, Balanced, Fast), Guide me only, standing instructions, Stop everything.
+- **It builds itself.** Ask for a feature in chat (or `/addbuild`, or long-press → Add to build) and the free builder writes it, checks it, previews it and ships it on your "ship it". Instant builds: a database trigger starts the run the moment you ask.
+- **It's a real investigator.** OSINT research is a conversation, with Quick check, Deep Dive and strict public-source-only guardrails.
+- **It keeps your health, documents and people close, privately.** Vault behind Face ID (PIN on web), health log, friends by code.
+- **It's open to the rest of your tools.** Mac helper, Mac Companion, Chrome extension, Import, Export.
+
 ## Everything you expect. Then the part nobody else has.
 
 **Everything you already use AI for**
@@ -374,28 +447,27 @@ Authentic is built by someone trained in reading people and studying open-source
 
 ---
 
-## Make it yours: three themes
+## Make it yours: colors, glow, icons
+
+Authentic's look is flat, matte and earthy on purpose: colors that feel like a quiet room, not a tech dashboard.
 
 <div align="center">
 <img src="docs/screenshots/theme-classic.png" width="220" alt="Olive + baby pink theme" />&nbsp;
 <img src="docs/screenshots/theme-olive.png" width="220" alt="Olive + champagne theme" />&nbsp;
 <img src="docs/screenshots/theme-espresso.png" width="220" alt="Espresso + champagne gold theme" />
-<br/><sub>Olive + baby pink (the Authentic look) · Olive + champagne · Espresso + champagne gold</sub>
 </div>
 
-Every theme is dark, warm and calm on purpose: earthy colors that feel like a quiet room, not a tech dashboard, and easy on your eyes at night. Each theme changes everything together: the background, cards, buttons, the glow behind the question, the Deep / Deeper / Max dial and the line under the Authentic wordmark.
+| Setting | Options | Where |
+|---|---|---|
+| **Look (theme)** | **Olive + baby pink** (the default and the Authentic signature), **Espresso + champagne gold**, **Sage olive + sky blue**, **Charcoal olive + sage**. Switches instantly, no restart. Old saved looks map to the closest current one. | **Settings → Theme**, and step 2 of the first-run setup (*Pick your look*) |
+| **Logo glow** | **Off**, **Glow**, **Glow up**, always in the theme's own accent (pink on Olive + baby pink). | **Settings → Glow** |
+| **App icon** | Sage with a brown line, pink with a nude line, pink with a cocoa line, espresso + gold, brown + olive, olive + brown. Needs the real iPhone app (not Expo Go); iOS shows a short "icon changed" note, which is normal. | **Settings → App icon** |
+| **Tone** | **Auto**, **Sweet**, **Straight talk**. | Settings, and the "Did that land?" feedback |
+| **Answer-style rules** | Say a rule once ("short, numbered steps") and it's saved and obeyed. | Chat |
+| **Read my mood** | On/off, plus *Clear mood history*. | Settings |
+| **Depth and model** | Deep / Deeper / Max thinking depth, and Quick / Smart / Deep / Deepest level in the chat box model picker. | Chat box |
 
-| Theme | Background | Accent | The feel | Who it's for |
-|---|---|---|---|---|
-| **Olive + baby pink** | Olive `#2B3324` | Baby pink `#F4B6C2` | Soft but confident. Feminine without being loud. | **The Authentic look, for everyone.** Megan's signature. |
-| **Olive + champagne** | Olive `#2B3324` | Champagne `#D6BE8A` | Grounded and natural. Like a garden at dusk with warm light coming through. | Anyone who wants it earthier. |
-| **Espresso + champagne gold** | Espresso `#2A221D` | Champagne gold `#D6BE8A` | Rich and cozy. Coffee-house warmth with a touch of luxury. | Anyone who wants it deeper and warmer. |
-
-Change it anytime: **Settings → Theme**. It switches instantly, with no restart.
-
-**Matching app icons:** the Authentic wordmark in pink capitals on olive with a nude underline (the main icon), the same with a cocoa underline, or espresso with gold. Pick one in Settings and your home screen matches.
-
----
+Every theme changes everything together: background, cards, buttons, the logo glow, the mood wave and the icons. The setup guide runs once per account and the look follows your account across devices.
 
 ## Endless ways to use it
 
@@ -471,6 +543,7 @@ flowchart LR
 |---|---|---|
 | **Workforce** | A Slack/Teams-style space inside Authentic: channels, live messages, thread replies and an invite code, so a small team can work in one place. | Menu → Workforce |
 | **Work (Slack + Teams triage)** | Connect your own Slack or Microsoft Teams account. Authentic pulls recent threads, flags what's urgent, sums each up in a line and drafts a reply. It never sends on its own; a reply goes out only when you tap Send. | Menu → Work |
+| **Salesforce (CRM triage)** | Connect your own Salesforce org. Authentic pulls your open tasks, opportunities, leads and contacts, flags what's urgent (overdue, big deals closing soon with no next step, going-cold leads), and suggests the next step. Read-only: it never creates, edits or deletes anything in Salesforce, and CRM data goes only to the privacy-first engines, never Gemini. | Menu → Salesforce |
 | **Email triage (Gmail + Outlook)** | Read-only. Pulls recent unread mail, flags urgent ones and drafts a reply you can copy. It never sends or changes anything in your mailbox. | Menu → Email |
 | **Import** | Bring your chats and memories from ChatGPT, Claude, Gemini and Wispr Flow. Files are read on your device, previewed with counts, and only what you keep is saved. No AI is used and nothing goes to a third party. | Menu → Import |
 | **Export my data** | Download everything it knows about you, or a single chat. | Settings → Export, and "Export this chat" |
@@ -507,13 +580,60 @@ The builder can change app screens (`src/`, `assets/`) and backend functions (`s
 
 ---
 
+## Everything that's shipped (the complete list)
+
+**Chat and answers**
+Streaming answers (usually first words in about two seconds) · Deep / Deeper / Max depth · model picker (Quick, Smart, Deep, Deepest) · xAI, Groq, Gemini, Cerebras, OpenRouter free engines with automatic fallback and key rotation · Search toggle with cross-platform search and tappable sources · photos, PDFs and files (10 MB each), camera, drag and drop, pasted file paths open the picker, long PDFs chunked · picture generation (Flux, prompt enhance, smart framing) with pictures opening inside the app · voice mode · saved chats that always resume the last one, recent chats on home, **Spaces** filter on the chat list, move chats between Spaces · one-tap shortcut row, softer composer, cleaner chat header · press-and-hold menu (Reply with quote, Copy, Select text, Add to build, Report this answer) · tappable phone numbers, emails and addresses in answers · answer-style rules saved the first time you say them · standing rules header · code studio, week view, checklist and canvas **screen takeover** ("stage") · Export this chat.
+
+**Emotional layer ("feel")**
+On-device mood read and smoothing · tone learning from "Did that land?" · Auto / Sweet / Straight talk · breathing composer, ripple loading, writing line · warm serif answers · haptics (iPhone) and web cues (soft glow, typing pulse and sound, theme-matched bubbles) · memory chips · Deep Focus · 7-day mood wave · Reduce Motion fallback · Read my mood and Clear mood history.
+
+**You, memory and life data**
+You tab with plain-English memories (edit, delete, add) · setup guide (once per account) · Know yourself quick tests with a quiet editorial look · personality tests, chart and astrology slot in the always-on profile · Today board and Spaces (Mind, Relationships, Work, Health, Money, Growth, Personal, Everything) · iCloud calendar, reminders, contacts (many devices, many accounts) · iMessages via the Mac helper · **Replies in your voice** (per-person Auto / Ask me / Never, iPhone Shortcut, screenshot or paste) · emails drafted in your voice · Invest tab (goals, holdings, watchlist, stock quotes and charts) · Your day (daily read and getting started) · Friends by code with compatibility · Vault (Face ID, PIN on web) · Health log · Skydive jump log and bucket list · Files in the You tab.
+
+**Work and CRM**
+Authentic Workforce (channels with categories, live messages, thread replies, huddles, polls, people panel, tappable links, build-with-Authentic shortcuts, Slack and Teams connected apps section, invite code) · Work: Slack and Microsoft Teams triage with drafted replies · Email triage: Gmail and Outlook, read-only · **Salesforce triage: tasks, opportunities, leads and contacts, read-only** · Leads: Finder and Writer agents.
+
+**Do things and build things**
+Command center (plan, approve, run on your Mac, read result, continue; talk, action speed, Guide me only, standing instructions, Stop everything) · fixed safety rules enforced on the server and on the Mac · Authentic Companion Mac app (Ctrl+Space, Ctrl+Shift+Space, Esc) · Chrome extension · the free builder with instant builds, preview links, "ship it", auto-merge for owner requests that pass TypeScript, lint and `deno check` · Build list with real statuses · `/addbuild` and long-press → Add to build · `/ideas` sorts a brain dump and queues only what the builder can really build · Everything hub listing every feature by category.
+
+**Research and safety**
+OSINT Research as a conversation (domain, URL, email, IP, company) · Quick check · Deep Dive from public and declassified records · scam and catfish checks · link and sender checks · analyst coaching · strict public-sources-only line · 988/911 handling for crisis language · Report this answer (Guideline 1.2) · AI consent gate (Guideline 5.1.2(i)) · in-app account deletion (5.1.1(v)) · support and legal pages.
+
+**Bring, keep, leave**
+Import from ChatGPT, Claude, Gemini, Wispr Flow and Instagram exports (bio and your own captions) · Export my data and Export this chat · delete account deletes everything.
+
+**Look and platform**
+Four looks, logo glow, six app icons · Face ID lock · start-up crash guard that shows errors on screen instead of closing the app · E-Way engine status screen with a live test · scale guards and an `ai_health` view · web at authentic.expo.app, iPhone and iPad via TestFlight, Android via the same codebase · Stripe plans on the web only (Free, Go $7.99, Plus $19.99, Max $99.99); the iPhone app never shows a buy button (App Store Guideline 3.1.1).
+
+## Roadmap: still to ship (planned, not live)
+
+Nothing in this list is claimed as working today.
+
+| Area | Planned | Notes |
+|---|---|---|
+| **Salesforce** | Go-live of the shipped read-only triage | Needs a Salesforce connected app (callback `https://<project>.supabase.co/functions/v1/salesforce`, scopes `api` and `refresh_token`), the `SALESFORCE_CLIENT_ID` and `SALESFORCE_CLIENT_SECRET` secrets, the migration applied and `salesforce` deployed. Then: logging a call or updating a stage from a drafted note (with your tap), and merging deals into the Today board. |
+| **Apple Health** | HealthKit sync (sleep, activity, labs, medications) | Needs a native build with the HealthKit entitlement. Today the Health log is manual entry. |
+| **Native Mac app** | Signed and notarized Companion, plus an on-screen drawing overlay and automatic dictation-versus-command detection | The Companion is an unsigned Intel Electron build today. |
+| **Apple In-App Purchase** | Paid plans on iPhone through StoreKit | Plans are web-only until then, to follow Guideline 3.1.1. |
+| **Inbox** | Full inbox triage including iCloud Mail, with learned reply patterns per sender | Gmail and Outlook are read-only triage today. |
+| **Instagram** | Live account linking | Needs Meta review. Import covers exports today. |
+| **Location** | Consent-only location awareness | Not started. |
+| **Twin** | Learns the calls you'd make, protects your energy on hard days, twin-to-twin planning | Stages 3, 5 and 6 of the twin table. |
+| **Investigate** | "Are they who they say they are", reverse-image checks, your own footprint audit, case board with graded sources | Planned next. |
+| **Know yourself** | Full in-app Enneagram, Big Five and more, a Co-Star-style daily read tied to your calendar, compatibility with your contacts | Quick tests are live. |
+| **Care** | Face-to-face video conversation, private journal and check-ins, bridge to licensed therapists | Voice mode is live. |
+| **Command center** | Scheduled routines, browser actions, iPhone Shortcuts actions | Mac steps are live. |
+| **Everyone** | Authentic for people beyond its first owner, with the same privacy rules | Separate private accounts already work. |
+| **Platform** | iPhone builds on Xcode 27 as soon as a Mac runner is available; every iOS-flagged feature switched on once the current App Store review is through | See [Feature flags](#feature-flags). |
+
 ## Built with
 
 | Layer | Tech |
 |---|---|
 | App | Expo SDK 58 · React Native · Expo Router · TypeScript (strict) · streaming answers · voice · camera, photos and files |
 | Backend | Supabase: Postgres with row-level security, Auth, Storage and Edge Functions (Deno) |
-| AI | Free plan: an engine on Groq that switches models automatically (gpt-oss-120b for deep answers, built-in browser search for live facts with citations, Qwen for photos). Every plan runs on the same free open-model engines; plans unlock modes and depth. No Claude or Anthropic API is used. PDF text is extracted server-side (unpdf). The mood read runs on-device. |
+| AI | xAI (Grok) first when its key is set, then Groq, with Gemini's free tier for photos, PDFs and grounded search; the engine switches models automatically. Groq models: gpt-oss-120b for deep answers and Qwen as a backup. Live facts use Gemini search grounding (plus Brave/Tavily/DuckDuckGo fallbacks) with citations. Every plan runs on the same free open-model engines; plans unlock modes and depth. No Claude or Anthropic API is used. PDF text is extracted server-side (unpdf). The mood read runs on-device. |
 | Payments | Stripe payment links on the web, with a webhook that upgrades the plan. Never shown on iOS (App Store Guideline 3.1.1). |
 | Ship | EAS Build and Submit to the App Store; web at authentic.expo.app via EAS Hosting, deployed by the Web deploy workflow |
 
@@ -571,6 +691,7 @@ docs/              SETUP.md, APP_STORE.md, screenshots, Slack manifest
 | `companion` | Voice and screen engine for the Mac Companion (Groq Whisper, Gemini, Groq vision). |
 | `osint` | Public-source checks: domain, URL, email, IP and company. |
 | `work` | Slack and Teams OAuth, thread sync, urgency flags and drafts. |
+| `salesforce` | Salesforce OAuth (with PKCE), read-only sync of tasks, opportunities, leads and contacts, urgency flags and next steps. |
 | `mail` | Read-only Gmail and Outlook triage. |
 | `leads` | Finder and Writer agents. |
 | `market` | Stock quotes and price history for the Invest tab (Yahoo Finance, Stooq fallback). No sign-in needed. |
@@ -603,7 +724,7 @@ supabase link --project-ref YOUR_PROJECT_REF
 supabase db push                                  # applies supabase/migrations in order
 supabase secrets set GROQ_API_KEY=...             # required
 supabase functions deploy ask                     # then the others you want
-supabase functions deploy mail work stripe-webhook --no-verify-jwt   # these check the user themselves or are called by a third party
+supabase functions deploy mail work salesforce stripe-webhook --no-verify-jwt   # these check the user themselves or are called by a third party
 ```
 
 Or let GitHub do it: **Actions → Deploy functions → Run workflow**, with names like `ask work`.
@@ -630,6 +751,7 @@ Or let GitHub do it: **Actions → Deploy functions → Run workflow**, with nam
 | `BRAVE_API_KEY`, `TAVILY_API_KEY` | Extra web-search providers (optional) |
 | `STRIPE_WEBHOOK_SECRET`, `STRIPE_LINK_GO`, `STRIPE_LINK_PLUS`, `STRIPE_LINK_MAX` | Payments |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Email triage (and Teams) sign-in |
+| `SALESFORCE_CLIENT_ID`, `SALESFORCE_CLIENT_SECRET` | Salesforce sign-in (callback `/functions/v1/salesforce`, scopes `api refresh_token`) |
 | Slack app credentials | Work (see [`docs/work-slack-teams.md`](docs/work-slack-teams.md) and `docs/slack-app-manifest.json`) |
 | `AUTHENTIC_DEFAULT_MODEL`, `AUTHENTIC_EFFORT`, `AUTHENTIC_MAX_SEARCHES`, `AUTHENTIC_XAI_MODELS`, `AUTHENTIC_AGENT_DAILY`, `AUTHENTIC_OSINT_DAILY` | Optional tuning knobs and daily limits |
 
@@ -655,7 +777,7 @@ App Store steps and listing copy are in [`docs/APP_STORE.md`](docs/APP_STORE.md)
 
 ### Feature flags
 
-Several features ship on the web and Android first, and are off in the iPhone app until the current App Store review is through, so the build Apple is reviewing doesn't change. Turn each on with `EXPO_PUBLIC_<NAME>_IOS=1` (set in `eas.json`, where the `testflight` profile turns them all on). They live in `src/lib/flags.ts`: `WORK`, `IMPORT`, `AI_CONSENT`, `KNOW`, `EXPORT`, `EWAY`, `DAY`, `MAIL`, `HEALTH`, `FRIENDS`, `VAULT`, `MODEL_PICKER`, `SKYDIVE`, and (via the same pattern) `FEEL` and `STAGE`. `EXPO_PUBLIC_OSINT_IOS=0` hides OSINT on iOS if you ever need to.
+Several features ship on the web and Android first, and are off in the iPhone app until the current App Store review is through, so the build Apple is reviewing doesn't change. Turn each on with `EXPO_PUBLIC_<NAME>_IOS=1` (set in `eas.json`, where the `testflight` profile turns them all on). They live in `src/lib/flags.ts`: `WORK`, `CRM`, `IMPORT`, `AI_CONSENT`, `KNOW`, `EXPORT`, `EWAY`, `DAY`, `MAIL`, `HEALTH`, `FRIENDS`, `VAULT`, `MODEL_PICKER`, `SKYDIVE`, and (via the same pattern) `FEEL` and `STAGE`. `EXPO_PUBLIC_OSINT_IOS=0` hides OSINT on iOS if you ever need to.
 
 ## Troubleshooting
 
