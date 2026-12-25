@@ -7,6 +7,18 @@
 //   POST { action: "approved" }  → requests the person said "ship it" to: { requests: [{id, pr_url}] }
 //   POST { action: "report", id, status: "ready"|"failed"|"shipped", summary?, preview_url?, pr_url? }
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
+
+// GitHub Actions proves who it is with a short-lived OIDC token (no stored secret needed). Only this
+// repo's workflows on main are accepted.
+const JWKS = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
+async function fromGitHub(token: string) {
+  if (!token) return false;
+  try {
+    const { payload } = await jwtVerify(token, JWKS, { issuer: "https://token.actions.githubusercontent.com", audience: "authentic-builder" });
+    return payload.repository === "meganrae524/authentic-" && payload.ref === "refs/heads/main";
+  } catch { return false; }
+}
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b) + "\n", { status, headers: { "content-type": "application/json" } });
 
@@ -21,10 +33,23 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: key } = await admin.rpc("get_app_secret", { secret_name: "BUILDER_KEY" });
-  if (typeof key !== "string" || !same(req.headers.get("x-builder-key") ?? "", key)) return json({ error: "not allowed" }, 401);
+  const keyOk = typeof key === "string" && same(req.headers.get("x-builder-key") ?? "", key);
+  const oidcOk = keyOk ? false : await fromGitHub(req.headers.get("x-github-oidc") ?? "");
+  if (!keyOk && !oidcOk) return json({ error: "not allowed" }, 401);
 
   const body = await req.json().catch(() => ({}));
   const now = new Date().toISOString();
+
+  // The AI keys the builder writes code with (kept in the private vault, handed only to this repo's own workflow).
+  if (body.action === "keys") {
+    if (!oidcOk) return json({ error: "not allowed" }, 401);
+    const out: Record<string, string> = {};
+    for (const n of ["GROQ_API_KEY", "GEMINI_API_KEY"]) {
+      const { data: v } = await admin.rpc("get_app_secret", { secret_name: n });
+      if (typeof v === "string" && v) out[n] = v;
+    }
+    return json(out);
+  }
 
   if (body.action === "next") {
     // Anything stuck in "building" for over 2 hours goes back on the list.

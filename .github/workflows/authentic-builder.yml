@@ -13,18 +13,25 @@
 # Requests from the OWNER account are checked (TypeScript + lint, deno check) and, if they pass, merged and
 # deployed automatically. Every change is its own commit, so undoing one is a single revert.
 #
-# Repository secrets: BUILDER_KEY and GROQ_API_KEY (or GEMINI_API_KEY). EXPO_TOKEN is optional.
+# No repository secrets are needed to talk to Authentic: this workflow proves who it is with a GitHub OIDC token,
+# and the builder function hands it the AI keys from Authentic's private vault. EXPO_TOKEN is optional (web + phones).
+#
+# Instant: a database trigger starts this the moment a request is added (needs the GITHUB_DISPATCH_TOKEN vault
+# secret), and each run starts the next one while requests are waiting. The 5-minute schedule is only a backstop.
 name: Authentic builder
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
+  repository_dispatch:
+    types: [build-request]
 
 permissions:
   contents: write
   pull-requests: write
   actions: write
+  id-token: write
 
 concurrency:
   group: authentic-builder
@@ -41,15 +48,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Sign in to Authentic
+        run: |
+          cat > /tmp/bcall.sh <<'EOS'
+          #!/usr/bin/env bash
+          # usage: bcall.sh '<json body>'   -> prints the builder function's reply
+          tok=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=authentic-builder" | jq -r .value)
+          curl -sf -X POST "https://fnjxtrlnvdahcpeqvxcg.supabase.co/functions/v1/builder" -H "content-type: application/json" -H "x-github-oidc: $tok" -d "$1"
+          EOS
+          chmod +x /tmp/bcall.sh
+
       - name: Anything approved?
         id: approved
-        env:
-          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
         run: |
-          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | grep -oE '[0-9a-f]{64}' | head -1 || true); echo "builder key looks right: $([ ${#BUILDER_KEY} -eq 64 ] && echo yes || echo no)"  # pasted keys can carry extra text
-          # Not set up yet (secrets missing): do nothing, quietly.
-          if [ -z "$BUILDER_KEY" ]; then echo "count=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" -d '{"action":"approved"}' > approved.json
+          /tmp/bcall.sh '{"action":"approved"}' > approved.json
           echo "count=$(jq '.requests | length' approved.json)" >> "$GITHUB_OUTPUT"
 
       - if: steps.approved.outputs.count != '0'
@@ -101,13 +113,9 @@ jobs:
 
       - if: steps.approved.outputs.count != '0'
         name: Tell Authentic
-        env:
-          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
         run: |
-          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | grep -oE '[0-9a-f]{64}' | head -1 || true); echo "builder key looks right: $([ ${#BUILDER_KEY} -eq 64 ] && echo yes || echo no)"  # pasted keys can carry extra text
           jq -r '.requests[].id' approved.json | while read -r id; do
-            curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" \
-              -d "$(jq -n --arg id "$id" '{action:"report", id:$id, status:"shipped", summary:"Live now on the web. Phones get it the next time Authentic opens."}')"
+            /tmp/bcall.sh "$(jq -n --arg id "$id" '{action:"report", id:$id, status:"shipped", summary:"Live now on the web. Phones get it the next time Authentic opens."}')"
           done
 
   build:
@@ -117,14 +125,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Sign in to Authentic
+        run: |
+          cat > /tmp/bcall.sh <<'EOS'
+          #!/usr/bin/env bash
+          # usage: bcall.sh '<json body>'   -> prints the builder function's reply
+          tok=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=authentic-builder" | jq -r .value)
+          curl -sf -X POST "https://fnjxtrlnvdahcpeqvxcg.supabase.co/functions/v1/builder" -H "content-type: application/json" -H "x-github-oidc: $tok" -d "$1"
+          EOS
+          chmod +x /tmp/bcall.sh
+
       - name: Take the next request
         id: next
-        env:
-          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
         run: |
-          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | grep -oE '[0-9a-f]{64}' | head -1 || true); echo "builder key looks right: $([ ${#BUILDER_KEY} -eq 64 ] && echo yes || echo no)"  # pasted keys can carry extra text
-          if [ -z "$BUILDER_KEY" ]; then echo "id=" >> "$GITHUB_OUTPUT"; exit 0; fi
-          curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" -d '{"action":"next"}' > next.json
+          /tmp/bcall.sh '{"action":"next"}' > next.json
           id=$(jq -r '.request.id // empty' next.json)
           echo "id=$id" >> "$GITHUB_OUTPUT"
           jq -r '.request.request // empty' next.json > request.txt
@@ -162,10 +176,11 @@ jobs:
         name: Write the code
         id: code
         working-directory: repo
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
+          keys=$(/tmp/bcall.sh '{"action":"keys"}')
+          GROQ_API_KEY=$(echo "$keys" | jq -r '.GROQ_API_KEY // empty'); GEMINI_API_KEY=$(echo "$keys" | jq -r '.GEMINI_API_KEY // empty')
+          [ -n "$GROQ_API_KEY" ] && echo "::add-mask::$GROQ_API_KEY"; [ -n "$GEMINI_API_KEY" ] && echo "::add-mask::$GEMINI_API_KEY"
+          export GROQ_API_KEY GEMINI_API_KEY
           if [ -n "$GEMINI_API_KEY" ]; then MODEL="$BUILDER_MODEL"; else MODEL="groq/openai/gpt-oss-120b"; fi
           GROQ_API_KEY=$(printf %s "$GROQ_API_KEY" | grep -oE 'gsk_[A-Za-z0-9]+' | head -1 || true); export GROQ_API_KEY  # pasted keys can carry extra text
           {
@@ -237,6 +252,7 @@ jobs:
         run: |
           echo "merged=yes" >> "$GITHUB_OUTPUT"
           gh workflow run web-deploy.yml --ref main || true
+          gh workflow run phone-update.yml --ref main -f message="Build list: $(head -c 60 ../request.txt | tr '\n' ' ')" || true
           if [ -n "$FNS" ]; then gh workflow run deploy-functions.yml --ref main -f names="$FNS" || true; fi
 
       - if: steps.code.outputs.result == 'ok' && steps.merge.outputs.merged != 'yes' && env.HAS_EXPO == 'true'
@@ -261,13 +277,11 @@ jobs:
       - if: always() && steps.next.outputs.id != ''
         name: Tell Authentic
         env:
-          BUILDER_KEY: ${{ secrets.BUILDER_KEY }}
           RESULT: ${{ steps.code.outputs.result }}
           PR: ${{ steps.pr.outputs.url }}
           PREVIEW: ${{ steps.preview.outputs.url }}
           MERGED: ${{ steps.merge.outputs.merged }}
         run: |
-          BUILDER_KEY=$(printf %s "$BUILDER_KEY" | grep -oE '[0-9a-f]{64}' | head -1 || true); echo "builder key looks right: $([ ${#BUILDER_KEY} -eq 64 ] && echo yes || echo no)"  # pasted keys can carry extra text
           id="${{ steps.next.outputs.id }}"
           case "$RESULT" in
             ok)      if [ "$MERGED" = yes ]; then status=shipped; summary="Built, checked and put live. Changed: $(tail -1 stat.txt 2>/dev/null). Web and any backend change deploy within a few minutes; phones get it on the next update."; else status=ready; summary="Built and checked, but it couldn't merge by itself. Changed: $(tail -1 stat.txt 2>/dev/null)."; fi ;;
@@ -276,6 +290,7 @@ jobs:
             broken)  status=failed; summary="The builder's first try broke a check, so nothing was changed. It's been passed to a human builder." ;;
             *)       status=failed; summary="The builder hit a problem before finishing. It's been passed to a human builder." ;;
           esac
-          curl -sf -X POST "$BUILDER_URL" -H "content-type: application/json" -H "x-builder-key: $BUILDER_KEY" \
-            -d "$(jq -n --arg id "$id" --arg s "$status" --arg sum "$summary" --arg pr "$PR" --arg pv "$PREVIEW" \
+          /tmp/bcall.sh "$(jq -n --arg id "$id" --arg s "$status" --arg sum "$summary" --arg pr "$PR" --arg pv "$PREVIEW" \
                  '{action:"report", id:$id, status:$s, summary:$sum} + (if $pr != "" then {pr_url:$pr} else {} end) + (if $pv != "" then {preview_url:$pv} else {} end)')"
+          # Keep going while more requests are waiting (each run builds one).
+          GH_TOKEN="${{ github.token }}" gh workflow run authentic-builder.yml --repo "${{ github.repository }}" --ref main || true
