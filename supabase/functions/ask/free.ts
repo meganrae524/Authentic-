@@ -24,7 +24,7 @@ const CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"];
 const OPENROUTER_MODELS = ["openai/gpt-oss-120b:free", "meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"];
 // xAI (paid key, used first for plain chat when saved). Model names can be changed with the AUTHENTIC_XAI_MODELS secret.
 const XAI_URL = "https://api.x.ai/v1/chat/completions";
-const XAI_MODELS = (Deno.env.get("AUTHENTIC_XAI_MODELS") ?? "grok-4-fast-non-reasoning,grok-4,grok-3-mini").split(",").map((x) => x.trim()).filter(Boolean);
+const XAI_MODELS = (Deno.env.get("AUTHENTIC_XAI_MODELS") ?? "grok-4.20-0309-non-reasoning,grok-4.7").split(",").map((x) => x.trim()).filter(Boolean);
 const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 // Groq model tried with photos when Gemini isn't set up or is busy (falls through if it can't see them).
 const GROQ_VISION = "qwen/qwen3.8-27b";
