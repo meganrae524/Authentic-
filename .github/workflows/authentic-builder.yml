@@ -192,7 +192,7 @@ jobs:
             cat ../request.txt
             echo
             echo "Rules:"
-            echo "- Only edit files under src/, assets/ or supabase/functions/. Never touch supabase/migrations, supabase/functions/builder, supabase/functions/stripe-webhook, supabase/functions/delete-account, .github/, app.json, eas.json or package.json, and don't add packages or database tables."
+            echo "- Only edit files under src/, assets/ or supabase/functions/. Never touch LICENSE, supabase/migrations, supabase/functions/builder, supabase/functions/stripe-webhook, supabase/functions/delete-account, .github/, app.json, eas.json or package.json, and don't add packages or database tables."
             echo "- Backend functions run on Deno (Supabase Edge Functions). Never log or return secrets, and never weaken auth or the checks that keep one person's data from another's."
             echo "- Follow the existing style: useTheme() colors (never hard-coded colors), SANS / display() type, calm layouts, no boxes around sections."
             echo "- Make the smallest change that fully does what was asked. Keep everything else working exactly as it is."
@@ -206,13 +206,13 @@ jobs:
             | grep -vxE 'that|this|with|from|have|make|authentic|build|list|add|the|into|they|them|what|when|your|will|should|there|feature|please' > ../words.txt || true
           : > ../filescore.txt
           git ls-files src supabase/functions | grep -E '\.(tsx?|ts)$' | grep -vE 'supabase/functions/(builder|stripe-webhook|delete-account)/' | while read -r f; do
-            sc=$(grep -ciFf ../words.txt "$f" 2>/dev/null || echo 0)
+            sc=$(grep -ciFf ../words.txt "$f" 2>/dev/null | head -1); sc=${sc:-0}
             base=$(basename "$f" | sed 's/\.[a-z]*$//' | tr 'A-Z' 'a-z')
             grep -qxF "$base" ../words.txt && sc=$((sc + 50))
             echo "$sc $f" >> ../filescore.txt
           done
           { grep -oE '(src|supabase/functions)/[A-Za-z0-9_./-]+\.tsx?' ../request.txt || true; sort -rn ../filescore.txt | head -6 | awk '$1>0{print $2}'; } | awk '!s[$0]++' | while read -r f; do [ -f "$f" ] && echo "$f"; done > ../files.txt
-          echo "Giving aider these files:"; cat ../files.txt
+          echo "Giving aider these files:"; sed 's/^/FILE: /' ../files.txt
           {
             echo
             echo "Files already added to the chat for you to edit: $(tr '\n' ' ' < ../files.txt)"
@@ -229,7 +229,10 @@ jobs:
             echo "$m unavailable, trying the next free model"
           done
           tail -40 ../aider.log
+          # Undo anything aider touched outside the app (LICENSE, workflows, config...) instead of giving up.
+          git status --porcelain | grep -v '\.aider' | grep -vE '^.. (src|assets|supabase/functions)/' | sed 's/^...//' | while read -r f; do git checkout -q -- "$f" 2>/dev/null || rm -rf "$f"; done || true
           git status --porcelain | grep -v '\.aider' > ../changed.txt || true
+          echo "Changed files:"; cat ../changed.txt
           if [ ! -s ../changed.txt ]; then echo "result=nothing" >> "$GITHUB_OUTPUT"; exit 0; fi
           if grep -vE '^.. (src|assets|supabase/functions)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
           if grep -E '^.. supabase/functions/(builder|stripe-webhook|delete-account)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
