@@ -18,7 +18,7 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const letters = size * 0.72;
   const up = glow === 'glowUp';
-  const w = letters * 12, h = letters * 4.4;
+  const w = letters * 14, h = letters * 5.4;
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', alignSelf: center ? 'center' : 'flex-start' }}>
       {glow !== 'off' ? (
@@ -26,8 +26,8 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
           <Svg width={w} height={h}>
             <Defs>
               <RadialGradient id={`wm${id}`} cx="50%" cy="50%" r="50%">
-                <Stop offset="0" stopColor={theme.accent} stopOpacity={up ? 0.26 : 0.16} />
-                <Stop offset="0.5" stopColor={theme.accent} stopOpacity={up ? 0.13 : 0.06} />
+                <Stop offset="0" stopColor={theme.accent} stopOpacity={up ? 0.5 : 0.34} />
+                <Stop offset="0.5" stopColor={theme.accent} stopOpacity={up ? 0.26 : 0.16} />
                 <Stop offset="1" stopColor={theme.accent} stopOpacity={0} />
               </RadialGradient>
             </Defs>
@@ -47,9 +47,9 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
           // letterSpacing adds space after the last letter too; this keeps it visually centered.
           marginRight: -letters * 0.16,
           ...(glow !== 'off' ? {
-            textShadowColor: theme.accent + (up ? 'D9' : '80'),
+            textShadowColor: theme.accent + (up ? 'FF' : 'E6'),
             textShadowOffset: { width: 0, height: 0 },
-            textShadowRadius: letters * (up ? 0.8 : 0.5),
+            textShadowRadius: letters * (up ? 1.1 : 0.8),
           } : null),
         }}>
         AUTHENTIC
