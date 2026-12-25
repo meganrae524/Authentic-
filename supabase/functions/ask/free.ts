@@ -70,6 +70,15 @@ const DEPTH = {
   max: { reasoning: "high", tokens: 14000, note: "\n\nDEPTH: MAX. Think as hard as you can about exactly what they asked and their real situation, then give the sharpest expert answer: specifics, numbers, examples, risks and a clear recommendation. Depth means insight, not length or extra sections: never add tasks, templates, checklists or topics they didn't ask for (no legal paperwork, press posts or app-store steps unless they asked). If the question is simple, the answer stays simple and just goes deeper. If it's personal or emotional, talk to them like a person, not a framework." },
 } as const;
 
+// Groq's free tier counts the whole requested answer length against a per-minute allowance (8,000 on the
+// small tiers). Keep prompt + answer under it, or every request is refused as "too large".
+const GROQ_TPM_BUDGET = 7200;
+function fitTokens(want: number, system: string, messages: AnyMsg[]): number {
+  const chars = system.length + messages.reduce((n, m) => n + textOf(m.content).length, 0);
+  const promptTokens = Math.ceil(chars / 3.2);
+  return Math.max(700, Math.min(want, GROQ_TPM_BUDGET - promptTokens));
+}
+
 async function groq(key: string, model: string, system: string, messages: AnyMsg[], voice: boolean, onText: (t: string) => void, depth: Depth = "high") {
   const res = await fetch(GROQ_URL, {
     method: "POST",
@@ -78,7 +87,7 @@ async function groq(key: string, model: string, system: string, messages: AnyMsg
       model,
       stream: true,
       temperature: 0.6,
-      max_completion_tokens: voice ? 600 : DEPTH[depth].tokens,
+      max_completion_tokens: voice ? 600 : fitTokens(DEPTH[depth].tokens, system, messages),
       ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: voice ? "low" : DEPTH[depth].reasoning } : {}),
       // Qwen thinks out loud unless told not to show it.
       ...(model.startsWith("qwen/") ? { reasoning_format: "hidden" } : {}),
@@ -146,7 +155,7 @@ async function groqWeb(key: string, system: string, messages: AnyMsg[], onText: 
       tools: [{ type: "browser_search" }],
       tool_choice: "auto",
       reasoning_effort: "medium",
-      max_completion_tokens: DEPTH[depth].tokens,
+      max_completion_tokens: fitTokens(DEPTH[depth].tokens, system, messages.slice(-8)),
       messages: [{ role: "system", content: system }, ...messages.slice(-8).map((m) => ({ role: m.role, content: textOf(m.content) }))],
     }),
   });
