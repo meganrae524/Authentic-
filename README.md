@@ -501,7 +501,7 @@ Demo mode (no backend, sample answers; used for these screenshots): `EXPO_PUBLIC
 
 <div align="center">
 
-**Authentic: The AI that gets it.**
+**Authentic: Your life, understood.**
 
 Designed and built by **Megan**. © 2026, all rights reserved.
 

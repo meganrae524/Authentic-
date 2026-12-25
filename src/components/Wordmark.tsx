@@ -14,6 +14,15 @@ export function Wordmark({ size = 26, center = false, color, line }: { size?: nu
   const letters = size * 0.72;
   return (
     <View style={{ alignItems: 'center', alignSelf: center ? 'center' : 'flex-start' }}>
+      {/* Flat matte mark: no gradient, no shadow, no gloss */}
+      <View
+        style={{
+          width: letters * 1.5, height: letters * 1.5, borderRadius: letters * 0.42,
+          backgroundColor: color ?? theme.accent,
+          alignItems: 'center', justifyContent: 'center', marginBottom: letters * 0.3,
+        }}>
+        <Text style={{ color: theme.bg, fontFamily: SERIF, fontSize: letters * 0.95, lineHeight: letters * 1.2 }}>A</Text>
+      </View>
       <Text
         accessibilityRole="header"
         accessibilityLabel="Authentic"

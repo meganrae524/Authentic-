@@ -13,6 +13,7 @@ import { currentIcon, setIcon } from './appIcon';
 import { prefs } from './localPrefs';
 
 export const BASES = {
+  matteGreen: { bg: '#2A3A2E', surface: '#344637', raised: '#3E5142', text: '#F1F0E8', soft: '#DEDDD2', muted: '#9DB09F' },
   olive:    { bg: '#2B3324', surface: '#353F2C', raised: '#3F4A35', text: '#F3EFE6', soft: '#E4E0D6', muted: '#9AA38E' },
   moss:     { bg: '#232B22', surface: '#2E382C', raised: '#38432F', text: '#F2EFE4', soft: '#E0DED2', muted: '#94A08D' },
   espresso: { bg: '#2A221D', surface: '#362C26', raised: '#41352E', text: '#F5EEE6', soft: '#E6DDD3', muted: '#A39385' },
@@ -43,6 +44,7 @@ export const ACCENTS = {
   sageGray:      { c: '#A9AFA0', on: '#1F231A' },
   lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
   steel:         { c: '#A9B5BF', on: '#151C22' },
+  matteSage:     { c: '#B7CBAA', on: '#16221A' },
   sageGlow:      { c: '#AFC79E', on: '#18220F' },
   skyBlue:       { c: '#9CC7E8', on: '#10212F' },
   dustyBlue:     { c: '#9DB3C7', on: '#131D28' },
@@ -53,13 +55,14 @@ type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
+  { id: 'matteGreen', label: 'Matte green (flat, no gloss)', base: 'matteGreen' as BaseKey, accent: 'matteSage' as AccentKey },
   { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
   { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
   { id: 'sageSky', label: 'Sage olive + sky blue', base: 'sageOlive' as BaseKey, accent: 'skyBlue' as AccentKey },
   { id: 'charcoalSage', label: 'Charcoal olive + sage', base: 'charcoal' as BaseKey, accent: 'sageGlow' as AccentKey },
 ] as const;
 
-export const DEFAULT_THEME = 'classic';
+export const DEFAULT_THEME = 'matteGreen';
 // Older saved choices that no longer exist land on today's equivalents.
 const RENAMED: Record<string, string> = { pick: 'classic', amber: 'classic', earth: 'classic', forest: 'classic', olive: 'classic', greyOliveDusty: 'sageSky', forestSteel: 'charcoalSage' };
 
@@ -76,7 +79,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', sageSky: '#7398B5', charcoalSage: '#7F9472' };
+const LOGO_LINE: Record<string, string> = { matteGreen: '#7F9C85', classic: '#C4A084', espresso: '#A8865F', sageSky: '#7398B5', charcoalSage: '#7F9472' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
@@ -88,7 +91,7 @@ export function buildTheme(id: ThemeId): Theme {
     accent: a.c, onAccent: a.on,
     accentSoft: hexToRgba(a.c, 0.16),
     accentRing: a.ring ?? 'transparent',
-    logoLine: LOGO_LINE[t.id] ?? '#C4A084',
+    logoLine: LOGO_LINE[t.id] ?? '#7F9C85',
   };
 }
 
