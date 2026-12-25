@@ -57,6 +57,7 @@ function textOf(content: unknown): string {
 // system prompt, then the middle of the newest message. The newest message's start and end are always kept.
 const GROQ_MAX_CHARS = 15000; // ~4,700 tokens, leaves room for the answer inside Groq's 8k minute allowance
 const BIG_MAX_CHARS = 60000; // Cerebras / OpenRouter / xAI / Gemini take far more
+const LOCAL_MAX_CHARS = 9000; // a laptop reads prompts slowly, so keep it short
 const squeeze = (t: string, max: number) => (t.length <= max ? t : t.slice(0, Math.floor(max * 0.6)) + "\n[…trimmed to fit…]\n" + t.slice(t.length - Math.floor(max * 0.4)));
 function fitBudget(system: string, messages: AnyMsg[], maxChars: number): { system: string; messages: AnyMsg[] } {
   const len = (m: AnyMsg) => textOf(m.content).length;
@@ -318,6 +319,8 @@ export async function streamFree(
   opts: {
     voice: boolean; forceWeb?: boolean; depth?: Depth; onText: (t: string) => void; onStatus: (s: string) => void;
     slim?: { system: string; systemPrivate: string; messages: AnyMsg[] };
+    /** Last resort: their own Mac (see local.ts). Only passed when that Mac is on and ready. */
+    local?: (messages: { role: string; content: string }[], maxTokens: number, onText: (t: string) => void) => Promise<{ text: string; model: string }>;
   },
 ): Promise<FreeResult> {
   // Start slim if the full request is clearly bigger than the free tier allows (~4 characters per token).
@@ -423,7 +426,9 @@ export async function streamFree(
         lastErr = e;
         console.error("free engine fell through", step.name, slim ? "(slim)" : "", e instanceof Error ? e.message.slice(0, 200) : e);
         // If words were already shown, don't start over on another engine (it would repeat).
-        if (emitted || !(e instanceof RateLimited)) { pass = 2; break; }
+        if (emitted) { pass = 2; break; }
+        // Couldn't reach that engine at all (network trouble): the next one may still be up.
+        if (!(e instanceof RateLimited)) continue;
         // Too big: retry this same engine with the slimmer request.
         if (e.tooLarge && opts.slim && !slim) { slim = true; i--; continue; }
         if (e.retryAfter != null) wait = Math.min(wait, e.retryAfter);
@@ -435,6 +440,21 @@ export async function streamFree(
       await new Promise((r) => setTimeout(r, Math.ceil(wait * 1000) + 300));
       wait = Infinity;
     } else break;
+  }
+  // Every hosted engine is used up or down: the person's own Mac answers, if it's on.
+  if (opts.local && !emitted) {
+    try {
+      opts.onStatus("Thinking on your Mac…");
+      const base = opts.slim ?? { system, messages };
+      const fit = fitBudget(base.system + NO_WEB + NO_EYES, base.messages, LOCAL_MAX_CHARS);
+      const r = await opts.local(
+        [{ role: "system", content: fit.system }, ...fit.messages.map((m) => ({ role: m.role, content: textOf(m.content) }))],
+        opts.voice ? 300 : 900, emit,
+      );
+      return { text: r.text, sources: [], usedWeb: false, engine: `mac:${r.model}` };
+    } catch (e) {
+      console.error("free engine fell through", "mac", e instanceof Error ? e.message.slice(0, 200) : e);
+    }
   }
   throw lastErr instanceof RateLimited ? new Error("free-limit: " + (lastErr as Error).message + (Number.isFinite(wait) ? ` | try again in ${Math.ceil(wait)}s` : "")) : lastErr;
 }

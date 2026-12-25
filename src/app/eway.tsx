@@ -15,6 +15,7 @@ const ENGINES: { key: string; name: string; what: string }[] = [
   { key: 'gemini', name: 'Google Gemini (free tier)', what: 'Live web search and backup answers.' },
   { key: 'cerebras', name: 'Cerebras', what: 'Open-model backup.' },
   { key: 'openrouter', name: 'OpenRouter (free models)', what: 'Open-model backup.' },
+  { key: 'mac', name: 'Your Mac (Ollama)', what: 'Last backup, no daily limit. On while your Mac is awake.' },
 ];
 
 export default function EWay() {

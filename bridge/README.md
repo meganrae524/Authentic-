@@ -31,6 +31,23 @@ Already using the helper? Download it again (step 2 below) to get the Command ce
 
 5. **Check it.** In the Authentic app: **Settings** → **iMessages** should say **Connected** with your newest message time.
 
+## Answer from this Mac when the online engines run out (optional)
+
+Authentic answers with online engines first. If they are all used up, this Mac can answer instead, with no daily limit. It uses Ollama, a free app that runs an open AI model on the Mac itself. Answers are shorter and slower than the online ones, and it can't search the web or read photos.
+
+You need macOS 14 or newer and about 3 GB of free space.
+
+1. Install Ollama from **ollama.com/download** and open it once.
+
+2. Download the helper again (step 2 of the setup above), then paste this in Terminal:
+   ```
+   python3 ~/Downloads/authentic_bridge.py brain on
+   ```
+
+3. In the app, open **E-Way**. **Your Mac (Ollama)** should say **on** within a minute.
+
+It works while the Mac is awake, online, and Ollama is open. Only your own questions go to your Mac. Each one is deleted from the waiting list as soon as it's answered.
+
 ## Handy commands
 
 | Command | What it does |
@@ -40,6 +57,7 @@ Already using the helper? Download it again (step 2 below) to get the Command ce
 | `python3 ~/Downloads/authentic_bridge.py send` | Just send approved replies |
 | `python3 ~/Downloads/authentic_bridge.py commands` | Run the Command center steps you approved, right now |
 | `python3 ~/Downloads/authentic_bridge.py trust on` | Approved steps that change things run without the "Run it?" prompt on this Mac (`trust off` to turn the prompt back on) |
+| `python3 ~/Downloads/authentic_bridge.py brain on` | Let this Mac answer when the online engines run out (`brain off` to stop, `brain` to check) |
 | `python3 ~/Downloads/authentic_bridge.py status` | When it last synced |
 | `python3 ~/Downloads/authentic_bridge.py uninstall` | Stop automatic syncing |
 
