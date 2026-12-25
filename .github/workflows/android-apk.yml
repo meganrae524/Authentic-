@@ -1,0 +1,69 @@
+# Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
+#
+# Builds an installable Android app (APK) on GitHub's free Linux machines and puts it on a GitHub Release,
+# so anyone with an Android phone can download and install it. No Expo cloud credits, no Expo token,
+# and no Play Store account needed.
+#
+# Run it: GitHub -> Actions -> "Android APK" -> Run workflow (works from your phone too). Takes about 15 minutes.
+# Download link (always the newest build):
+#   https://github.com/meganrae524/authentic-/releases/download/android-latest/Authentic.apk
+#
+# The APK is signed with the standard Expo debug key. That is fine for sending to family and friends.
+# Google Play needs your own upload key and a $25 Play Console account (see docs/ANDROID.md).
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+
+      - name: Make the Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Name the file
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+          test -n "$APK"
+          cp "$APK" Authentic.apk
+          ls -lh Authentic.apk
+
+      - name: Put it on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          NOTES="Android build of Authentic $VERSION from commit ${GITHUB_SHA::7}. Download Authentic.apk on your phone and open it."
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release edit android-latest --notes "$NOTES" --latest=false
+          else
+            gh release create android-latest --title "Authentic for Android" --notes "$NOTES" --latest=false
+          fi
+          gh release upload android-latest Authentic.apk --clobber
