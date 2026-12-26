@@ -1,0 +1,60 @@
+# Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
+# Runs the Android app on a virtual phone on GitHub's free Linux machines, then saves a screenshot and the
+# phone's log, so a blank screen or a crash can be seen without a real phone.
+# Run it: GitHub -> Actions -> "Android smoke test" -> Run workflow. Takes about 30 minutes.
+name: Android smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build (virtual phone type)
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on a virtual phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            adb logcat -c
+            adb shell monkey -p com.meganrae.authentic -c android.intent.category.LAUNCHER 1
+            sleep 45
+            adb exec-out screencap -p > screen.png
+            adb logcat -d > logcat.txt || true
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true
+            echo "=== ERRORS ==="
+            grep -E "AndroidRuntime|FATAL|ReactNativeJS|ReactNative|expo|Authentic|E/" logcat.txt | grep -v "chatty" | tail -120 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: |
+            screen.png
+            logcat.txt
