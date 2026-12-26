@@ -372,7 +372,13 @@ export default function Chat() {
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
       <View onTouchStart={Platform.OS === 'web' ? undefined : () => Keyboard.dismiss()}
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
-        {ringBg ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: ringBg, opacity: chrome }} /> : null}
+        {/* Two layers on purpose: one Animated view can't have a JS-driven color (ring) and a native-driven opacity (chrome),
+            which made iOS throw "Attempting to run JS driven animation on animated node that has been moved to native". */}
+        {ringBg ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, opacity: chrome }}>
+            <Animated.View style={{ flex: 1, backgroundColor: ringBg }} />
+          </Animated.View>
+        ) : null}
         <Animated.View style={{ flexDirection: 'row', gap: 8, opacity: chrome }}>
           <IconButton glyph="✎" label="New chat" onPress={newChat} />
         </Animated.View>
