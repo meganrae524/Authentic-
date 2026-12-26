@@ -1,0 +1,73 @@
+# Makes a public TestFlight link anyone can open on their iPhone (e.g. for family).
+# Run it: Actions -> TestFlight public link -> Run workflow. The link prints in the run summary.
+name: TestFlight public link
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Beta group name
+        default: Family
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create group, enable public link, add latest build
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          GROUP: ${{ inputs.group }}
+        run: |
+          cat > link.mjs <<'JS'
+          import crypto from "node:crypto";
+          import fs from "node:fs";
+          const APP = "6844796842";
+          const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+          const head = b64({ alg: "ES256", kid: process.env.ASC_KEY_ID, typ: "JWT" });
+          const now = Math.floor(Date.now() / 1000);
+          const body = b64({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 900, aud: "appstoreconnect-v1" });
+          const sig = crypto.sign("sha256", Buffer.from(`${head}.${body}`), { key: process.env.ASC_KEY_P8, dsaEncoding: "ieee-p1363" }).toString("base64url");
+          const jwt = `${head}.${body}.${sig}`;
+          const api = async (method, u, data) => {
+            const r = await fetch(`https://api.appstoreconnect.apple.com${u}`, { method, headers: { authorization: `Bearer ${jwt}`, "content-type": "application/json" }, body: data ? JSON.stringify(data) : undefined });
+            const t = await r.text();
+            if (!r.ok) throw new Error(`${method} ${u} ${r.status} ${t.slice(0, 600)}`);
+            return t ? JSON.parse(t) : {};
+          };
+          const out = [];
+          const log = (s) => { console.log(s); out.push(s); };
+          const name = process.env.GROUP || "Family";
+          // 1. group
+          const groups = await api("GET", `/v1/apps/${APP}/betaGroups?limit=200`);
+          let g = groups.data.find((x) => x.attributes.name === name && !x.attributes.isInternalGroup);
+          if (!g) {
+            g = (await api("POST", "/v1/betaGroups", { data: { type: "betaGroups", attributes: { name, publicLinkEnabled: true, publicLinkLimitEnabled: true, publicLinkLimit: 25, feedbackEnabled: true }, relationships: { app: { data: { type: "apps", id: APP } } } } })).data;
+            log(`Created group ${name}`);
+          } else {
+            g = (await api("PATCH", `/v1/betaGroups/${g.id}`, { data: { type: "betaGroups", id: g.id, attributes: { publicLinkEnabled: true } } })).data;
+            log(`Using existing group ${name}`);
+          }
+          // 2. latest processed build
+          const builds = await api("GET", `/v1/builds?filter[app]=${APP}&filter[processingState]=VALID&filter[expired]=false&sort=-uploadedDate&limit=5`);
+          const b = builds.data[0];
+          if (!b) throw new Error("No valid processed build found");
+          log(`Latest build: ${b.attributes.version} (uploaded ${b.attributes.uploadedDate})`);
+          try {
+            await api("POST", `/v1/betaGroups/${g.id}/relationships/builds`, { data: [{ type: "builds", id: b.id }] });
+            log("Added build to group");
+          } catch (e) { log("Add build: " + e.message); }
+          // 3. beta app review submission (needed for first external build)
+          try {
+            await api("POST", "/v1/betaAppReviewSubmissions", { data: { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: b.id } } } } });
+            log("Submitted build for Beta App Review");
+          } catch (e) { log("Beta review submit: " + e.message); }
+          // 4. link
+          const fin = (await api("GET", `/v1/betaGroups/${g.id}`)).data.attributes;
+          log(`PUBLIC LINK ENABLED: ${fin.publicLinkEnabled}`);
+          log(`LINK: ${fin.publicLink}`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## TestFlight link\n```\n" + out.join("\n") + "\n```\n");
+          JS
+          node link.mjs
