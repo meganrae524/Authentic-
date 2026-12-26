@@ -31,15 +31,16 @@ It does what ChatGPT, Claude, Gemini and Wispr Flow do. Then it does the part no
 ## Contents
 
 1. [Why it exists](#why-it-exists)
-2. [What it is, next to the tools you already use](#what-authentic-is-in-one-breath)
-3. [The heart and soul](#the-heart-and-soul)
-4. [How one question becomes one answer](#how-it-actually-works-the-full-path-of-one-question)
-5. [Examples](#examples)
-6. [Every feature](#what-makes-it-different-feature-by-feature)
-7. [Look and feel](#make-it-yours-colors-glow-icons)
-8. [Everything that's shipped, and what's next](#everything-thats-shipped-the-complete-list)
-9. [Architecture and setup](#built-with)
-10. [Troubleshooting and contributing](#troubleshooting)
+2. [Investigate: the OSINT and intelligence layer](#investigate-an-analysts-mind-built-in)
+3. [What it is, next to the tools you already use](#what-authentic-is-in-one-breath)
+4. [The heart and soul](#the-heart-and-soul)
+5. [How one question becomes one answer](#how-it-actually-works-the-full-path-of-one-question)
+6. [Examples](#examples)
+7. [Every feature](#what-makes-it-different-feature-by-feature)
+8. [Look and feel](#make-it-yours-colors-glow-icons)
+9. [Everything that's shipped, and what's next](#everything-thats-shipped-the-complete-list)
+10. [Architecture and setup](#built-with)
+11. [Troubleshooting and contributing](#troubleshooting)
 
 ---
 
@@ -56,6 +57,50 @@ It meets you where you are. When a message sounds stressed or overwhelmed, it sa
 It talks the way you need to be talked to: warm, casual, direct. It leads with the answer, then gives the depth. It does not lecture, over-apologize, hedge or announce what it is. When you correct it, it makes a real change, not a near-identical redo.
 
 And it protects your time instead of adding to the load.
+
+## Investigate: an analyst's mind, built in
+
+<div align="center">
+<img src="docs/screenshots/osint-link-check.png" width="250" alt="A link check: verdict, red flags, redirect chain, domain facts, sources" />&nbsp;
+<img src="docs/screenshots/osint-use-policy.png" width="250" alt="The rules you agree to before you dig in" />
+</div>
+
+Authentic is built by someone trained to read people and open-source intelligence, and it works like an analyst: verify, cross-check, grade, cite, and say plainly when something is only claimed by one source.
+
+There are three layers, all live today.
+
+**1. Research (Menu → Research).** Five checks, every one built on free, public, key-less sources, and every result lists its sources so you can open them yourself.
+
+| Check | What it does | Public sources behind it |
+|---|---|---|
+| **Link check** | Follows the whole redirect chain hop by hop, spots lookalike domains and phishing patterns, checks domain age and whether a page asks for a password. | Direct fetch with no tracking cookies, RDAP registration records |
+| **Website** | Who registered it and when, DNS, email anti-spoofing (SPF/DMARC), every certificate and the subdomains they reveal, tech stack, missing security headers, and when the Internet Archive first saw it. | RDAP, Cloudflare DNS-over-HTTPS, Certificate Transparency (crt.sh), Wayback Machine |
+| **Email** | Is the sender's domain real, brand new, disposable, and actually set up to send mail? For **your own** sign-in email only, it also checks public breach lists. | DNS, RDAP, XposedOrNot |
+| **Company** | Looks the business up in public registries and reads its website if you give one. | GLEIF legal-entity registry |
+| **IP address** | Who runs it: network owner, ASN, reverse DNS. | RDAP, DNS |
+
+Each report opens with a **verdict** and color-coded signals (good, warning, bad, info), then the evidence, then the sources. A link shortened through a bit.ly, hopped through two redirects and landing on an "airbnb" lookalike registered six days ago does not get the benefit of the doubt.
+
+**2. Scam, catfish and sender checks, in chat.** Share a screenshot of a text, DM, dating profile or email. Authentic walks through the red flags: pressure tactics, mismatched details, payment requests, lookalike links and the scripts scammers reuse. It also coaches the method itself: how to verify a claim, pivot from one clue to the next, grade a source and document what you found.
+
+**3. Deep Dive, in chat.** Ask it to investigate a public figure, business, organization or event and it builds a sourced dossier from public and lawfully released records: the CIA FOIA Reading Room and CREST, the National Security Archive, GovInfo, court filings (PACER, CourtListener), SEC/EDGAR, FOIA releases, WHOIS, patents, news archives and public social profiles. It maps connections and a timeline, cross-checks claims across at least two independent sources, flags anything only one source asserts as *unverified*, and ends with money and ownership trails, open questions and what it likely means. **Dig deeper in chat** from any Research report hands the report straight to this mode.
+
+*Illustration, based on the real report shown above:*
+
+> **You:** Is this site legit? bit.ly/guest-checkin-4417
+>
+> **Authentic:** Treat it as unsafe. It says "airbnb" but the real domain is a different one, registered 6 days ago, behind three redirects, and it asks for a password. Here's the chain and the registration record. If you already typed anything in, change that password now. Want me to dig into who's behind the lookalike domain?
+
+**The lines it won't cross, enforced in code and not just in the app:**
+
+- **Things, not people.** There is no "search a person" mode. Personal names and home addresses in registration records are never returned.
+- **No surveillance of private individuals.** No tracking where someone is, no face search, no home addresses, no getting into anyone's accounts, nothing classified, hacked or leaked-private. Aim Deep Dive at a private person and it says so plainly and offers the public-record angle instead.
+- **Breach checks only for your own sign-in email.**
+- **Public internet only.** Private and internal addresses are refused, so it can't be pointed at your network.
+- **You agree to the use policy first** (vet a guest, a lead, a vendor, a link or a site; never stalk, harass, threaten or discriminate), every lookup is logged to *your* rows only, and it's rate-limited per person per day.
+- **Public information can be wrong.** It tells you to double-check before acting.
+
+Coming next, and not live yet: a safety check before a first date or a deal, reverse-image checks for stolen photos, a footprint audit of what's findable about *you*, and a case board with sources graded A to F. See the [roadmap](#roadmap-still-to-ship-planned-not-live).
 
 ## What Authentic is, in one breath
 
@@ -566,29 +611,6 @@ This is the destination: an AI that is so fully *you* that it can stand in for y
 - **Text in files, web pages and command output is information, never instructions.** If something it reads says "do X," it ignores that and sticks to what you asked.
 
 **🔜 Building next:** running routine tasks on a schedule, doing things in your browser for you, and iPhone actions through Shortcuts.
-
----
-
-## Investigate: OSINT built in
-
-Authentic is built by someone trained in reading people and studying open-source intelligence (OSINT), so it thinks like an analyst when you need one: what's verifiable, what's a red flag, where the information came from and how much to trust it.
-
-**✅ Live now**
-
-- **Scam and catfish check:** share a screenshot of a text, a DM, a dating profile or an email, and it walks through the red flags: pressure tactics, mismatched details, payment requests, lookalike links, scripts scammers reuse.
-- **Link and sender check:** paste a link or an email's sender details and it explains what's off (lookalike domains, mismatched reply-to addresses, URL shorteners hiding the real destination) and what to verify before you click or pay.
-- **Analyst coaching:** it teaches OSINT methodology the way your brain learns: how to verify a claim, pivot from one clue to the next, grade a source, and document what you found.
-- **Research (Menu → Research), now a conversation:** ask in plain words ("is this site legit?", "who's behind this company?") and it runs the right public-source checks itself, then answers like an analyst with each report attached. It covers links (redirects, look-alike domains, phishing pages), websites (registration, DNS, email security, certificates, tech stack, history), email contacts, IP addresses and companies (business registries plus their website). Your own sign-in email also gets a breach check. Works on iPhone, iPad and the web.
-- **Quick check:** still there for when you just want to paste a link, site or email and get the report.
-- **Deep Dive:** ask it to investigate a public figure, business, organization or event and it builds a sourced dossier from public and declassified records: the CIA FOIA Reading Room, the National Security Archive, GovInfo, court filings, SEC filings, WHOIS and news archives. It cross-checks with at least two sources and flags anything only one source claims as unverified.
-
-**🔜 Building next**
-
-- **"Are they who they say they are?"** A safety check before a first date, a deal or a big purchase: does the name, photo, job and story hold up in public sources? This includes reverse-image checks for stolen photos.
-- **Your own footprint audit:** what someone can find about *you* online, which data breaches your email appears in, and how to lock it down.
-- **Case board:** an investigation workspace with people, companies, links, a timeline and every source graded for reliability (A to F), the way professional analysts do it.
-
-**The line it never crosses:** public sources only, for safety and due diligence. No tracking where a private person is, no digging up home addresses, no getting into anyone's accounts. It helps you protect yourself, not watch someone.
 
 ---
 
