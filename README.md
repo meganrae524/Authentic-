@@ -159,11 +159,13 @@ Same topic. Same facts. Completely different answer.
 
 ### 4. From a request to a shipped change (the build list)
 
-<img src="docs/screenshots/chat-addbuild.png" width="230" align="right" alt="Add to build in chat" />
+<img src="docs/screenshots/chat-addbuild.png" width="230" align="right" alt="Typing /addbuild in chat: Added to your build list" />
 
 You say, in chat or with `/addbuild`, or hold a message and tap **Add to build**:
 
-> *Add drag-and-drop file upload to the chat box.*
+> */addbuild make the send button bigger*
+
+Authentic answers *Added to your build list: **make the send button bigger***, as in the screenshot. The builder picks it up and sends a preview when it's ready.
 
 Then the build list shows the honest status of that one request:
 
@@ -175,7 +177,7 @@ Then the build list shows the honest status of that one request:
 | 4 | **Going live** (`approved`) | You said "ship it" |
 | 5 | **Live** (`shipped`) | Merged and deployed, one commit you can revert |
 
-That exact request is on the real list, and it shipped. Requests that can't be built say so (`failed`, "Couldn't build"), and ones skipped on purpose say why (`declined`, "Not building").
+Real requests move through exactly these steps (for example, drag-and-drop file upload shipped this way). Requests that can't be built say so (`failed`, "Couldn't build"), and ones skipped on purpose say why (`declined`, "Not building").
 
 <br clear="right"/>
 
