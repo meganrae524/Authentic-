@@ -49,28 +49,37 @@ export const sessionStorage = {
   async getItem(k: string): Promise<string | null> {
     const s = store();
     if (!s) return localStorage.getItem(k);
-    const v = await readSecure(s, k);
+    // If the phone's secure storage misbehaves (some Android phones do), fall back to the plain one
+    // instead of leaving the app stuck on the start-up screen.
+    let v: string | null = null;
+    try { v = await readSecure(s, k); } catch { v = null; }
     if (v != null) return v;
     const old = localStorage.getItem(k); // moves over once
     if (old != null) {
-      await sessionStorage.setItem(k, old);
-      localStorage.removeItem(k);
+      try {
+        await sessionStorage.setItem(k, old);
+        localStorage.removeItem(k);
+      } catch { /* keep it where it is */ }
     }
     return old;
   },
   async setItem(k: string, v: string): Promise<void> {
     const s = store();
     if (!s) { localStorage.setItem(k, v); return; }
-    await removeSecure(s, k);
-    const parts: string[] = [];
-    for (let i = 0; i < v.length; i += CHUNK) parts.push(v.slice(i, i + CHUNK));
-    for (let i = 0; i < parts.length; i++) await s.setItemAsync(key(k, i + 1), parts[i]);
-    await s.setItemAsync(key(k, 0), String(parts.length));
-    localStorage.removeItem(k);
+    try {
+      await removeSecure(s, k);
+      const parts: string[] = [];
+      for (let i = 0; i < v.length; i += CHUNK) parts.push(v.slice(i, i + CHUNK));
+      for (let i = 0; i < parts.length; i++) await s.setItemAsync(key(k, i + 1), parts[i]);
+      await s.setItemAsync(key(k, 0), String(parts.length));
+      localStorage.removeItem(k);
+    } catch {
+      localStorage.setItem(k, v); // secure storage failed: still keep the sign-in
+    }
   },
   async removeItem(k: string): Promise<void> {
     const s = store();
-    if (s) await removeSecure(s, k);
+    if (s) { try { await removeSecure(s, k); } catch { /* ignore */ } }
     localStorage.removeItem(k);
   },
 };
