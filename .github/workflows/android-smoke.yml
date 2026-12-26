@@ -50,11 +50,6 @@ jobs:
             adb logcat -d > logcat.txt || true
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true
             adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -oE 'text="[^"]+"|class="[^"]+"' | head -60 | sed 's/^/UI: /'
-            echo "=== SCREEN PIXELS ==="
-            python3 -c "
-            from PIL import Image
-            im=Image.open('screen.png').convert('RGB'); print(im.size, im.getcolors(1000000)[:0] or '', sorted(im.getcolors(1000000), reverse=True)[:5])
-            " || pip install -q pillow
             echo "=== ERRORS ==="
             grep -E "AndroidRuntime|FATAL|ReactNativeJS|ReactNative|expo|Authentic|E/" logcat.txt | grep -v "chatty" | tail -120 || true
       - uses: actions/upload-artifact@v4
