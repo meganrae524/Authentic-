@@ -52,6 +52,9 @@ jobs:
           }
           // 2. latest processed build
           const builds = await api("GET", `/v1/builds?filter[app]=${APP}&filter[processingState]=VALID&filter[expired]=false&sort=-uploadedDate&limit=5`);
+          const all = await api("GET", `/v1/builds?filter[app]=${APP}&sort=-uploadedDate&limit=8&include=buildBetaDetail,betaAppReviewSubmission`);
+          for (const x of all.data) log(`build ${x.attributes.version} state=${x.attributes.processingState} expired=${x.attributes.expired} uploaded=${x.attributes.uploadedDate}`);
+          for (const x of all.included ?? []) log(`  ${x.type} ${JSON.stringify(x.attributes)}`);
           const b = builds.data[0];
           if (!b) throw new Error("No valid processed build found");
           log(`Latest build: ${b.attributes.version} (uploaded ${b.attributes.uploadedDate})`);
