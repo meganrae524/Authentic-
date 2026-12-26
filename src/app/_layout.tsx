@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 import { clearLastError, lastError, onCrash } from '@/lib/crashGuard';
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useFonts, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
@@ -19,6 +19,20 @@ import { SpaceProvider } from '@/lib/spaceContext';
 // A screen that throws while drawing used to be reported to iOS as a fatal error, which closed the whole app at launch with
 // no message. Expo Router shows this instead (and lets you try again), so the app stays open and the error is readable.
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return <ProblemScreen error={error} retry={retry} />;
+}
+
+// Same thing for errors in the providers and gates around the screens (the Expo Router one above only covers screens).
+class RootBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  render() {
+    if (this.state.error) return <ProblemScreen error={this.state.error} retry={async () => this.setState({ error: null })} />;
+    return this.props.children;
+  }
+}
+
+function ProblemScreen({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   const text = `${error?.message ?? String(error)}\n${String(error?.stack ?? '').split('\n').slice(0, 10).join('\n')}`.slice(0, 1500);
   try { localStorage.setItem('authentic.lastError', text); } catch { /* ignore */ }
   return (
@@ -70,11 +84,13 @@ export default function RootLayout() {
     );
 
   return (
-    <SafeAreaProvider>
-      <ThemeProvider user={session?.user ?? null}>
-        <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError || fontWait)} signedIn={!!session || (DEMO && !previewSignIn())} />
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <RootBoundary>
+      <SafeAreaProvider>
+        <ThemeProvider user={session?.user ?? null}>
+          <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError || fontWait)} signedIn={!!session || (DEMO && !previewSignIn())} />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </RootBoundary>
   );
 }
 
