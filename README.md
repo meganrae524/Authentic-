@@ -748,6 +748,74 @@ The builder can change app screens (`src/`, `assets/`) and backend functions (`s
 
 ---
 
+## Every screen, every service: the complete map
+
+Nothing in the app is missing from this page. Each row is a real screen or service in the code.
+
+### Screens
+
+| Screen | What it really does |
+|---|---|
+| **Chat** (tab) | The main conversation. Streaming answers, Deep / Deeper / Max depth, model picker (Quick, Smart, Deep, Deepest), Search toggle, photos, PDFs, camera, drag and drop, pasted file paths, voice mode, picture generation, Spaces, reply with quote, press-and-hold menu, and the contextual "stage" that opens a code studio, week view, checklist or canvas. |
+| **Invest** (tab) | Portfolio with live prices, long-term goals, holdings and a watchlist (quotes and charts from public market data, possibly delayed). Tap a stock for its price chart, what you own and a deep long-term analysis that runs through Chat with real sources. "Give me an in-depth review of my portfolio" is one tap. Not financial advice. |
+| **You** (tab) | Everything it knows about you as plain-English memories you can edit, delete or add to, grouped into sections, plus your Files in a private folder only your account can open. |
+| **Today board** | Calendar, reminders, tasks, goals and notes in one calm list. Built, and kept out of the tab bar until you want it. |
+| **Menu** | New chat, Everything, You, Command center, Replies in your voice, Workforce, Work, Salesforce, Research, Import, Your day, Know yourself, Add to build list, Build list, Repo visibility checker, Settings. |
+| **Everything** | One page listing every feature, grouped by category, so nothing is hidden. |
+| **Command center** | Say what you want done; it plans steps, you approve each, your Mac runs them. Talk instead of type, action speed, Guide me only, standing instructions, Stop everything. |
+| **Replies in your voice** | Every message waiting on you with a drafted reply, per-person Auto / Ask me / Never, screenshot or pasted message input, iPhone Shortcut key. |
+| **Authentic Workforce** | A Slack-and-Teams-style space of your own: channels with categories, live messages, thread replies, reactions, edits, pins, saved items, direct messages, status, presence and typing indicators, search, an AI catch-up and suggested reply, polls (`/poll`), a People panel, huddles (a video-call link in one tap), tappable links, invite codes, and **Build with Authentic** shortcuts that open Chat with the idea filled in. |
+| **Work** | Your own Slack and Microsoft Teams, triaged: urgent first, a one-line summary each, a reply drafted for you. Nothing is sent until you tap Send. |
+| **Salesforce** | Open tasks, deals, leads and contacts with a next step each, read-only. Built, needs connecting. |
+| **Email** | Gmail and Outlook, read-only: unread mail flagged by urgency with a drafted reply you can copy. It never sends or changes anything in your mailbox. |
+| **Research** | Link check, website, email, company and IP checks with a verdict, signals and sources, plus scam and catfish checks and Deep Dive dossiers. See [Investigate](#investigate-an-analysts-mind-built-in). |
+| **Leads** | Finder and Writer agents: search the web for real businesses that match who you describe, read their sites for a contact email, then draft each a short, personal email with an unsubscribe line. You send it yourself; nothing goes out unseen. |
+| **Import** | Bring your ChatGPT, Claude, Gemini, Wispr Flow and Instagram exports into your memories and chats. Read on your device, previewed with counts, only what you keep is saved, no AI involved. |
+| **Export** | Everything it knows about you, or any single chat, as copy-and-paste text. |
+| **Your day** | A daily read plus a Getting started guide. |
+| **Know yourself** | Quick, free personality tests in a quiet editorial look that feed your profile. |
+| **Friends** | Add each other by code; see compatibility from only what each of you chooses to share. |
+| **Vault** | Documents and medical records behind Face ID (a PIN on web), searchable by asking. |
+| **Health** | A manual log of sleep, steps, water and energy. Apple Health sync is on the roadmap. |
+| **Skydive** | A jump log with stats and a bucket list of jumps you want to do. |
+| **Build list** | Every change you've asked for with its real status; **Add to build list** from the menu, `/addbuild`, or the press-and-hold menu; `/ideas` sorts a brain dump and queues only what the builder can really build. |
+| **Repo visibility checker** | Type a GitHub repo and see whether the whole world can see it. |
+| **E-Way** | Which free AI engines are live right now, with a live test answer. No keys are shown. |
+| **Setup** | A once-per-account guide (including *Pick your look*) for new users. |
+| **Settings** | Theme, logo glow, app icon, tone (Auto / Sweet / Straight talk), *Authentic can curse*, *Read my mood*, iCloud connections, Face ID lock, export, legal pages, plan, delete account. |
+
+### Spaces
+
+Mind, Relationships, Work, Health, Money, Growth, Personal, **Reflect** (talk it through at your pace: it listens first, reflects back what it heard, asks one gentle question at a time, and never diagnoses) and **Everything**. Filter the chat list by Space and move chats between them.
+
+### Edge functions (the backend)
+
+`ask` (the brain) · `reply` · `agent` (Command center) · `companion` (voice and screen) · `osint` · `work` · `salesforce` · `mail` · `leads` · `market` · `builder` · `stripe-webhook` · `delete-account`. Details in [Architecture](#architecture).
+
+### Workflows (GitHub Actions)
+
+Authentic builder · Deploy ask function · Deploy functions · Web deploy · Phone update · iOS release · iOS release (Expo cloud) · TestFlight crashes · Build Mac companion. Details in [Deploy](#4-deploy).
+
+### Beyond the app
+
+Mac helper (iMessages and Command center) · Authentic Companion (Mac menu-bar voice and screen app) · Chrome extension · public Terms, Privacy and Support pages.
+
+### Voice and language
+
+You can say how you want it to talk. *Authentic can curse* lets it talk the way you do. Drafts it writes for other people always stay clean. Voice mode lets you talk instead of type, and its own voice is a deeper, more personal register instead of assistant-speak.
+
+### Pictures
+
+Ask for an image (or type `/image`, `/draw`) and Authentic generates one with a free, keyless engine, enhancing the prompt and framing it smartly. **Only the words of the request leave your device**, never your memories, profile, chat history or photos. Pictures open full-screen inside the app.
+
+### Security and trust, audited
+
+Row-level security on every table, verified with a live two-user test (a second real account saw zero of the first account's rows, and cross-account writes were blocked). Server-only tables for connection tokens, with no policies on purpose. Connection tokens are encrypted before storage. Your session lives in the iOS Keychain. Photos and PDFs sent to Gemini's free tier carry only the newest message, never your profile, memories or history, and reply drafts never use Gemini at all. Groq zero data retention is switched on. A first-run AI-sharing consent screen, a privacy manifest, Report this answer on every reply, in-app account deletion, and a git history scan with no secrets found.
+
+### Platforms
+
+One codebase for **iPhone, iPad** (universal), **web** (installable from Chrome, which is also the route on an Intel Mac that can't run iOS apps) and **Android**. Some features reach the iPhone app after the current App Store review; see [Feature flags](#feature-flags).
+
 ## Everything that's shipped (the complete list)
 
 **Chat and answers**
