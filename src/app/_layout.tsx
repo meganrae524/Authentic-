@@ -22,12 +22,18 @@ export default function RootLayout() {
   // The serif used in the Authentic logo (same look as the app icon).
   // Lora: the reading serif for Authentic's answers.
   const [fontsLoaded, fontError] = useFonts({ PlayfairDisplay_700Bold, Lora_400Regular });
+  // Fonts that never finish loading must not hold the app on a blank screen either.
+  const [fontWait, setFontWait] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setFontWait(true), 5000); return () => clearTimeout(t); }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setReady(true);
-    });
+    // Never leave the app stuck on the start-up screen: if reading the saved sign-in fails or takes
+    // too long, carry on to the sign-in screen.
+    const giveUp = setTimeout(() => setReady(true), 5000);
+    supabase.auth.getSession()
+      .then(({ data }) => setSession(data.session))
+      .catch(() => {})
+      .finally(() => { clearTimeout(giveUp); setReady(true); });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -49,7 +55,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider user={session?.user ?? null}>
-        <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError)} signedIn={!!session || (DEMO && !previewSignIn())} />
+        <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError || fontWait)} signedIn={!!session || (DEMO && !previewSignIn())} />
       </ThemeProvider>
     </SafeAreaProvider>
   );
