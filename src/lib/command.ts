@@ -12,10 +12,12 @@ export interface Step {
   id: string; round: number; title: string; why: string; command: string;
   risk: Risk; risk_reason: string; status: StepStatus;
   exit_code?: number | null; output?: string | null; started_at?: string; finished_at?: string;
+  tool?: string; args?: Record<string, unknown>; // set for Authentic's own tools (web, builds, GitHub, Slack...); absent = a Mac step
 }
 export interface Task {
   id: string; prompt: string; status: TaskStatus; message: string | null; steps: Step[];
   rounds: number; auto_safe: boolean; device: string | null; created_at: string; updated_at: string;
+  parent_id?: string | null; title?: string | null; // set on a side thread started by another task
 }
 export interface Device { device: string; name: string | null; os: string | null; trusted: boolean; last_seen: string }
 

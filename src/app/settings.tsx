@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // Settings: your data (iCloud + iMessages), Face ID lock, theme, sign out.
+import { getAgentAuto, setAgentAuto } from '@/lib/agentChat';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,6 +34,7 @@ export default function Settings() {
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [lock, setLock] = useState(prefs.faceIdLock());
   const [curse, setCurse] = useState(prefs.curse());
+  const [agentAuto, setAgentAutoOn] = useState(getAgentAuto());
   const [moodOn, setMoodOn] = useState(feelPrefs.moodRead());
   const [ringOn, setRingOn] = useState(feelPrefs.moodRing());
   const [hapticsOn, setHapticsOn] = useState(feelPrefs.haptics());
@@ -204,6 +206,20 @@ export default function Settings() {
           <Pressable onPress={() => Linking.openURL(BRIDGE_GUIDE)} style={{ marginTop: 10 }}>
             <Text style={{ color: theme.accent, fontWeight: '600', fontSize: 14 }}>Mac setup steps</Text>
           </Pressable>
+        </Card>
+
+        {/* Agent mode */}
+        <Label theme={theme}>Do things for me</Label>
+        <Card theme={theme}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: theme.text, fontSize: 16 }}>Act on requests in chat</Text>
+              <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>
+                {agentAuto ? 'On: ask it to deploy, check builds, add to Today, sync Salesforce or Slack and it does it, step by step. Anything that sends or ships waits for your Approve. Start any message with /do to force it.' : 'Off: it only acts when a message starts with /do.'}
+              </Text>
+            </View>
+            <Switch value={agentAuto} onValueChange={(v) => { setAgentAutoOn(v); setAgentAuto(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
+          </View>
         </Card>
 
         {/* How Authentic talks */}
