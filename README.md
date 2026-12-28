@@ -222,7 +222,7 @@ Then the build list shows the honest status of that one request:
 | 4 | **Going live** (`approved`) | You said "ship it" |
 | 5 | **Live** (`shipped`) | Merged and deployed, one commit you can revert |
 
-Real requests move through exactly these steps (for example, drag-and-drop file upload shipped this way). Requests that can't be built say so (`failed`, "Couldn't build"), and ones skipped on purpose say why (`declined`, "Not building").
+*Snapshot of the real list on Dec 25, 2026 (the live list is in the app): 36 live, 34 declined on purpose, 7 couldn't be built, 1 waiting.* Real requests move through exactly these steps (for example, drag-and-drop file upload shipped this way). Requests that can't be built say so (`failed`, "Couldn't build"), and ones skipped on purpose say why (`declined`, "Not building").
 
 <br clear="right"/>
 
