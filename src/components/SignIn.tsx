@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { Wordmark } from '@/components/Wordmark';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/site';
+import { sendPasswordReset } from '@/lib/recovery';
+import { useRecoveryNotice } from '@/lib/recoveryNotice';
 
 export default function SignIn() {
   const { theme } = useTheme();
@@ -15,6 +17,15 @@ export default function SignIn() {
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  const notice = useRecoveryNotice();
+  const forgot = async () => {
+    setBusy(true);
+    setMsg(null);
+    const err = await sendPasswordReset(email);
+    setBusy(false);
+    setMsg(err ?? 'Check your email for a link to reset your password.');
+  };
 
   const go = async () => {
     if (!email.trim() || password.length < 6) {
@@ -85,7 +96,7 @@ export default function SignIn() {
             <View style={{ gap: 12 }}>
               <TextInput style={field} placeholder="Email" placeholderTextColor={theme.muted} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} />
               <TextInput style={field} placeholder="Password" placeholderTextColor={theme.muted} secureTextEntry value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={go} />
-              {msg && <Text style={{ color: theme.accent, fontSize: 14, lineHeight: 20 }}>{msg}</Text>}
+              {(msg || notice) && <Text style={{ color: theme.accent, fontSize: 14, lineHeight: 20 }}>{msg || notice}</Text>}
               <Pressable
                 onPress={go}
                 accessibilityRole="button"
@@ -95,6 +106,11 @@ export default function SignIn() {
                   <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '700' }}>{mode === 'in' ? 'Sign in' : 'Create my Authentic'}</Text>
                 )}
               </Pressable>
+              {mode === 'in' && (
+                <Pressable onPress={forgot} accessibilityRole="button" style={{ alignItems: 'center', paddingVertical: 4 }}>
+                  <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '600' }}>Forgot password?</Text>
+                </Pressable>
+              )}
               <Pressable onPress={() => setMode(mode === 'in' ? 'up' : 'in')} style={{ alignItems: 'center', paddingVertical: 8 }}>
                 <Text style={{ color: theme.muted, fontSize: 14 }}>
                   {mode === 'in' ? 'New here? ' : 'Already have one? '}
