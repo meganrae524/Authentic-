@@ -25,3 +25,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.companion]
 verify_jwt = false
+[functions.podcast-feed]
+verify_jwt = false

@@ -130,6 +130,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="mail" />
               <Stack.Screen name="health" />
               <Stack.Screen name="skydive" />
+              <Stack.Screen name="podcast" />
               <Stack.Screen name="friends" />
               <Stack.Screen name="vault" />
               <Stack.Screen name="eway" />
