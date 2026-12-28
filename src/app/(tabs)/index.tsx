@@ -557,17 +557,23 @@ export default function Chat() {
                 ))}
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
-                {userFlags.tester ? TESTER_TILES.map((s) => (
+                {userFlags.tester ? TESTER_TILES.map((s) => {
+                  const neon = !!userFlags.neon;
+                  return (
                   <Pressable key={s.title} onPress={() => { if (s.href) router.push(s.href); else if (s.send) send(s.send); }} disabled={busy}
                     style={({ pressed }) => ({
                       flexBasis: '47%', flexGrow: 1, maxWidth: 340,
-                      borderWidth: 1, borderColor: userFlags.neon ? s.color : theme.border, backgroundColor: pressed ? theme.raised : theme.surface,
+                      borderWidth: 1, borderColor: neon ? s.color : theme.border,
+                      backgroundColor: neon ? CARRIE_LOOK.bg : pressed ? theme.raised : theme.surface,
                       borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14,
+                      ...(neon ? { shadowColor: s.color, shadowOpacity: pressed ? 0.9 : 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 }, elevation: 6 } : {}),
                     })}>
-                    <Text style={{ color: userFlags.neon ? s.color : theme.text, fontSize: 15, fontWeight: '700' }}>{s.title}</Text>
-                    <Text style={{ color: theme.muted, fontSize: 13, marginTop: 3 }}>{s.sub}</Text>
+                    <Text style={{ color: neon ? s.color : theme.text, fontSize: 15, fontWeight: '700',
+                      ...(neon ? { textShadowColor: s.color, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } } : {}) }}>{s.title}</Text>
+                    <Text style={{ color: neon ? '#D8C2FF' : theme.muted, fontSize: 13, marginTop: 3 }}>{s.sub}</Text>
                   </Pressable>
-                )) : null}
+                  );
+                }) : null}
                 {SUGGESTIONS.map((s) => (
                   <Pressable key={s.title} onPress={() => { send(s.send); }} disabled={busy}
                     style={({ pressed }) => ({
