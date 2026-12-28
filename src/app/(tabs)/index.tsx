@@ -34,6 +34,7 @@ import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuot
 import { addBuild, addbuildCommand } from '@/lib/buildList';
 import * as Haptics from 'expo-haptics';
 import { MoodPulse } from '@/components/Engagement';
+import { suggestFollowUps } from '@/lib/suggest';
 import { engage } from '@/lib/engagement';
 import { buildIds, pendingBuildIds, watchBuild } from '@/lib/buildWatch';
 import { agentGoal, continueAgent, resumeAgent, runAgent, saveAgentTurn, summarize, isWorking, type OnTask, type Task } from '@/lib/agentChat';
@@ -398,6 +399,9 @@ export default function Chat() {
         const tool = STAGE && !voice ? stageFromAnswer(reply.answer, asked) : null;
         if (tool) stageDo({ type: 'answer', tool, answerId: aid });
         setStageTick((t) => t + 1);
+        if (!voice) suggestFollowUps(text, reply.answer).then((sg) => {
+          if (sg.length && live()) setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, suggestions: sg } : m)));
+        });
       }
       return reply.answer;
     } catch (e) {
@@ -407,6 +411,30 @@ export default function Chat() {
       return null;
     } finally {
       if (live()) setBusy(false);
+    }
+  };
+
+  // Stop: ignore the rest of the answer, keep what already arrived.
+  const stop = () => {
+    session.current++;
+    setBusy(false);
+    setMessages((prev) => prev.map((m) => (m.role === 'assistant' && m.streaming
+      ? { id: m.id, role: 'assistant', content: m.content || 'Stopped.', agent: m.agent, threads: m.threads } : m)));
+  };
+  // Re-ask from a message: drop it and everything after it, then send the text again.
+  const redo = (fromId: string, text: string) => {
+    if (busy) return;
+    const i = messagesRef.current.findIndex((m) => m.id === fromId);
+    if (i < 0) return;
+    setMessages(messagesRef.current.slice(0, i));
+    send(text);
+  };
+  const regenerate = (assistantId: string) => {
+    const list = messagesRef.current;
+    const i = list.findIndex((m) => m.id === assistantId);
+    for (let j = i - 1; j >= 0; j--) {
+      const u = list[j];
+      if (u.role === 'user') { redo(u.id, splitQuote(u.content).body); return; }
     }
   };
 
@@ -595,6 +623,9 @@ export default function Chat() {
                       setReplyTo(quoteOf(item.id, item.role === 'user' ? 'You' : 'Authentic', body));
                     } : undefined}
                     onQuotePress={jumpTo}
+                    onRegenerate={!busy && item.role === 'assistant' && !item.agent ? regenerate : undefined}
+                    onEdit={!busy && item.role === 'user' ? redo : undefined}
+                    onSuggest={!busy ? (t) => send(t) : undefined}
                     onAgentApprove={(taskId, ids) => agentTap(taskId, { approve: ids })}
                     onAgentSkip={(taskId, ids) => agentTap(taskId, { skip: ids })} />
                 )}
@@ -644,6 +675,7 @@ export default function Chat() {
           <View style={{ paddingHorizontal: 12, paddingBottom: 8 + webKb, paddingTop: 4 }} onLayout={(e) => setComposerH(e.nativeEvent.layout.height)}>
             <Composer
               busy={busy}
+              onStop={stop}
               model={model}
               effort={effort}
               onPick={(m, e) => { setModel(m); setEffort(e); }}

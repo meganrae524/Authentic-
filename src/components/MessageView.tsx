@@ -31,9 +31,9 @@ export type MessageFile = { name: string; type: string; uri?: string; path?: str
 
 export type Message =
   | { id: string; role: 'user'; content: string; files?: MessageFile[] }
-  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number; agent?: Task; threads?: Task[] };
+  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number; agent?: Task; threads?: Task[]; suggestions?: string[] };
 
-export function MessageView({ m, latest = false, focus = false, tint, onReply, onQuotePress, onAgentApprove, onAgentSkip, onRegenerate }: {
+export function MessageView({ m, latest = false, focus = false, tint, onReply, onQuotePress, onAgentApprove, onAgentSkip, onRegenerate, onEdit, onSuggest }: {
   m: Message;
   /** The newest answer gets "Did that land?". */
   latest?: boolean;
@@ -50,7 +50,13 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
   onAgentSkip?: (taskId: string, ids: string[]) => void;
   /** Regenerate this assistant reply. */
   onRegenerate?: (messageId: string) => void;
+  /** Edit this message of yours and send it again. */
+  onEdit?: (messageId: string, text: string) => void;
+  /** Tap a follow-up suggestion. */
+  onSuggest?: (text: string) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const { theme } = useTheme();
   const [sheet, setSheet] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -114,7 +120,16 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
             <Text numberOfLines={2} style={{ color: theme.muted, fontSize: 13, lineHeight: 18, fontFamily: SANS }}>{quote.text}</Text>
           </Pressable>
         ) : null}
-        {body ? (
+        {editing ? (
+          <View style={{ width: '85%', gap: 8 }}>
+            <TextInput value={draft} onChangeText={setDraft} multiline autoFocus
+              style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontFamily: SANS, backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: accent, paddingHorizontal: 14, paddingVertical: 10, minHeight: 48 }} />
+            <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+              <ActionChip label="Cancel" onPress={() => setEditing(false)} icon={<Text style={{ color: theme.soft, fontSize: 13 }}>✕</Text>} />
+              <ActionChip label="Send again" active onPress={() => { const t = draft.trim(); if (!t) return; setEditing(false); onEdit?.(m.id, t); }} icon={<Text style={{ color: theme.accent, fontSize: 13 }}>↑</Text>} />
+            </View>
+          </View>
+        ) : body ? (
           <Pressable onLongPress={hold} delayLongPress={350} accessibilityHint="Press and hold to copy or reply"
             style={{
               backgroundColor: bubbleBg, borderRadius: 20, borderBottomRightRadius: 6,
@@ -123,6 +138,11 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
             }}
           >
             <Text selectable={Platform.OS === 'web'} style={{ color: theme.text, fontSize: 16, lineHeight: 22, fontFamily: SANS }}>{body}</Text>
+          </Pressable>
+        ) : null}
+        {onEdit && body && !editing ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit and send again" hitSlop={8} onPress={() => { setDraft(body); setEditing(true); }}>
+            <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600' }}>✎ Edit</Text>
           </Pressable>
         ) : null}
         {copied ? <Text style={{ color: theme.muted, fontSize: 12 }}>Copied</Text> : null}
@@ -184,6 +204,16 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
             )}
             {r ? <Text style={{ color: theme.muted, fontSize: 12, flexShrink: 1 }}>{knowledgeLabel(r)}</Text> : null}
           </View>
+          {latest && onSuggest && m.suggestions?.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {m.suggestions.map((q) => (
+                <Pressable key={q} accessibilityRole="button" onPress={() => onSuggest(q)}
+                  style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: theme.accentSoft, borderWidth: 1, borderColor: theme.border }}>
+                  <Text style={{ color: theme.accent, fontSize: 13, fontWeight: '600' }}>{q}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {r?.found?.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {r.found.map((f) => (

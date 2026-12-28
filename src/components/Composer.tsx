@@ -28,6 +28,8 @@ type Action = 'camera' | 'photos' | 'files' | 'paste' | 'voice';
 
 export function Composer(props: {
   busy: boolean;
+  /** Stop the answer that's streaming in. */
+  onStop?: () => void;
   model: ModelKey;
   effort: Effort;
   onPick: (m: ModelKey, e: Effort) => void;
@@ -388,15 +390,17 @@ export function Composer(props: {
         ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Send"
-          onPress={send}
+          accessibilityLabel={props.busy && props.onStop ? 'Stop' : 'Send'}
+          onPress={props.busy && props.onStop ? props.onStop : send}
           style={{
             width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
             backgroundColor: canSend || props.busy ? theme.accent : theme.raised,
             borderWidth: 1, borderColor: canSend ? theme.accentRing : 'transparent',
           }}
         >
-          {props.busy ? (
+          {props.busy && props.onStop ? (
+            <Text style={{ color: theme.onAccent, fontSize: 15, fontWeight: '700' }}>■</Text>
+          ) : props.busy ? (
             FEEL ? <Ripple size={26} color={theme.onAccent} /> : <ActivityIndicator size="small" color={theme.onAccent} />
           ) : (
             <Text style={{ color: canSend ? theme.onAccent : theme.muted, fontSize: 18, fontWeight: '700', marginTop: -2 }}>↑</Text>
