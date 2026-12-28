@@ -2,6 +2,7 @@
 // Authentic — OSINT research.
 //
 //   POST { kind, target }
+//     kind = "username" where one handle has public profiles (leads only; own handles)
 //     kind = "domain"  website / domain: registration (RDAP), DNS, email security, certificates,
 //                      tech stack, security headers, Wayback history
 //            "url"     link check: redirect chain, lookalike / phishing signs, domain age
@@ -477,6 +478,56 @@ async function emailReport(target: string, ownEmail: string): Promise<Report> {
   return finish("email", email, signals, sections, sources);
 }
 
+// ---------- Username footprint ----------
+// Where does one handle exist? Public profile pages only. These are leads, not answers.
+const SITES: [string, string][] = [
+  ["GitHub", "https://github.com/{u}"], ["GitLab", "https://gitlab.com/{u}"], ["Reddit", "https://www.reddit.com/user/{u}"],
+  ["Instagram", "https://www.instagram.com/{u}/"], ["TikTok", "https://www.tiktok.com/@{u}"], ["X / Twitter", "https://x.com/{u}"],
+  ["Pinterest", "https://www.pinterest.com/{u}/"], ["Twitch", "https://www.twitch.tv/{u}"], ["YouTube", "https://www.youtube.com/@{u}"],
+  ["Medium", "https://medium.com/@{u}"], ["Dev.to", "https://dev.to/{u}"], ["Keybase", "https://keybase.io/{u}"],
+  ["Steam", "https://steamcommunity.com/id/{u}"], ["SoundCloud", "https://soundcloud.com/{u}"], ["Spotify", "https://open.spotify.com/user/{u}"],
+  ["Flickr", "https://www.flickr.com/people/{u}"], ["Vimeo", "https://vimeo.com/{u}"], ["Behance", "https://www.behance.net/{u}"],
+  ["Dribbble", "https://dribbble.com/{u}"], ["Patreon", "https://www.patreon.com/{u}"], ["Linktree", "https://linktr.ee/{u}"],
+  ["Telegram", "https://t.me/{u}"], ["Snapchat", "https://www.snapchat.com/add/{u}"], ["Tumblr", "https://{u}.tumblr.com"],
+  ["About.me", "https://about.me/{u}"], ["Gravatar", "https://gravatar.com/{u}"], ["Replit", "https://replit.com/@{u}"],
+  ["Hacker News", "https://news.ycombinator.com/user?id={u}"], ["Pastebin", "https://pastebin.com/u/{u}"], ["Venmo", "https://account.venmo.com/u/{u}"],
+  ["CashApp", "https://cash.app/${u}"], ["Etsy", "https://www.etsy.com/shop/{u}"], ["eBay", "https://www.ebay.com/usr/{u}"],
+  ["Poshmark", "https://poshmark.com/closet/{u}"], ["Mastodon.social", "https://mastodon.social/@{u}"], ["Bluesky", "https://bsky.app/profile/{u}.bsky.social"],
+  ["Chess.com", "https://www.chess.com/member/{u}"], ["Roblox", "https://www.roblox.com/user.aspx?username={u}"], ["Wattpad", "https://www.wattpad.com/user/{u}"],
+  ["Genius", "https://genius.com/{u}"], ["Letterboxd", "https://letterboxd.com/{u}/"], ["Goodreads", "https://www.goodreads.com/{u}"],
+];
+
+async function usernameReport(raw: string): Promise<Report> {
+  const u = raw.trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9._-]{2,30}$/.test(u)) throw new Bad("Type one username (letters, numbers, . _ -), no spaces.");
+  const probe = async ([name, tpl]: [string, string]) => {
+    const url = tpl.replaceAll("{u}", encodeURIComponent(u));
+    try {
+      const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(6000) });
+      await r.body?.cancel();
+      const landed = new URL(r.url);
+      const redirectedAway = landed.pathname === "/" || /login|signin|signup|404|notfound/i.test(landed.pathname);
+      const state = r.status === 200 && !redirectedAway ? "found" : r.status === 404 || r.status === 410 || redirectedAway ? "none" : "unsure";
+      return { name, url, state };
+    } catch { return { name, url, state: "unsure" }; }
+  };
+  const out: { name: string; url: string; state: string }[] = [];
+  for (let i = 0; i < SITES.length; i += 10) out.push(...await Promise.all(SITES.slice(i, i + 10).map(probe)));
+  const found = out.filter((x) => x.state === "found");
+  const unsure = out.filter((x) => x.state === "unsure");
+  const signals: Signal[] = [
+    { level: found.length > 12 ? "warn" : "info", text: `"${u}" has a public profile on ${found.length} of ${out.length} sites checked.` },
+    { level: "warn", text: "Same username does NOT always mean same person. These are leads, not answers. Verify before trusting any of them." },
+    { level: "info", text: "Best use: run your own handles to see what's still out there with your name on it. Look only. Never contact anyone or make fake accounts." },
+  ];
+  if (unsure.length) signals.push({ level: "info", text: `${unsure.length} sites blocked the check or didn't answer. Open them by hand if they matter.` });
+  const sections: Section[] = [
+    { title: "Profiles found", rows: found.length ? found.map((x) => ({ label: x.name, value: "Public profile page exists", href: x.url })) : [{ label: "Matches", value: "None of the checked sites." }] },
+  ];
+  if (unsure.length) sections.push({ title: "Couldn't confirm (check by hand)", rows: unsure.map((x) => ({ label: x.name, value: "Blocked or no answer", href: x.url })) });
+  return finish("username", "@" + u, signals, sections, [{ label: "Public profile pages on each site (checked live)", href: "https://github.com/soxoj/maigret" }]);
+}
+
 // ---------- IP ----------
 async function ipReport(target: string): Promise<Report> {
   const ip = target.trim();
@@ -590,6 +641,7 @@ const TOOLS = [
   { name: "check_website", kind: "domain", about: "Deep check of a website or domain: registration and age, owner organization, DNS, email security, certificates and subdomains, tech stack, security headers, linked socials, archive history.", arg: "the website or domain" },
   { name: "check_email", kind: "email", about: "Is an email contact real: mail servers, disposable or free mailbox, domain age. The user's OWN sign-in email also gets a public breach check.", arg: "the email address" },
   { name: "check_company", kind: "company", about: "Public business registries (GLEIF) for a company, plus a deep check of its website if included, plus official places to verify by hand.", arg: "company name, optionally followed by its website" },
+  { name: "check_username", kind: "username", about: "Where one username has a public profile across ~40 popular sites. Leads only, same name is not always same person. Only for the user's own handles or ones they have a legitimate reason to verify.", arg: "the username, no @" },
   { name: "check_ip", kind: "ip", about: "Who runs the network behind a public IP address (owner, range, reverse DNS). Never a person or street address.", arg: "the IP address" },
 ] as const;
 
@@ -655,6 +707,7 @@ async function askReport(kind: string, target: string, ownEmail: string): Promis
     case "email": return await emailReport(target, ownEmail);
     case "ip": return await ipReport(target);
     case "company": return await companyReport(target);
+    case "username": return await usernameReport(target);
     default: throw new Bad("Pick what kind of thing to research.");
   }
 }
@@ -737,6 +790,7 @@ Deno.serve(async (req) => {
       case "email": report = await emailReport(target, user.email ?? ""); break;
       case "ip": report = await ipReport(target); break;
       case "company": report = await companyReport(target); break;
+      case "username": report = await usernameReport(target); break;
       default: return json({ error: "Pick what kind of thing to research." }, 400);
     }
     await admin.from("osint_log").insert({ user_id: user.id, kind, target: report.target.slice(0, 500), verdict: report.verdict.level });

@@ -5,7 +5,7 @@ import 'expo-sqlite/localStorage/install';
 import { DEMO, supabase } from './supabase';
 import { SAMPLE_REPORT } from './osintSample';
 
-export type OsintKind = 'domain' | 'url' | 'email' | 'ip' | 'company';
+export type OsintKind = 'domain' | 'url' | 'email' | 'ip' | 'company' | 'username';
 export type Level = 'good' | 'warn' | 'bad' | 'info';
 
 export interface OsintReport {
@@ -21,6 +21,7 @@ export const KINDS: { key: OsintKind; label: string; hint: string; placeholder: 
   { key: 'domain', label: 'Website', hint: 'Who registered it, how old it is, what it runs on, its subdomains and history.', placeholder: 'example.com', example: 'carvana.com' },
   { key: 'email', label: 'Email', hint: 'Is this contact real? Checks the domain behind it. Your own email also gets a breach check.', placeholder: 'name@company.com', example: 'you@gmail.com' },
   { key: 'company', label: 'Company', hint: 'Public business registries, plus their website if you add it.', placeholder: 'Business name + website (optional)', example: 'Acme Motors acmemotors.com' },
+  { key: 'username', label: 'Username', hint: 'Where a handle has a public profile across ~40 sites. Best on your own handles. Same name is not always same person.', placeholder: 'a username, no spaces', example: 'yourhandle' },
   { key: 'ip', label: 'IP address', hint: 'Who runs the network behind an IP. Never a person or street address.', placeholder: '8.8.8.8', example: '8.8.8.8' },
 ];
 
