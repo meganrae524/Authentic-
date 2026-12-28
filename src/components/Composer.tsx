@@ -14,7 +14,7 @@ import { ModelPicker } from './ModelPicker';
 import { AddBuildSheet } from './AddBuildSheet';
 import { DepthDial } from './DepthDial';
 import { Breathing, PulseRing, Ripple } from './Feel';
-import { FEEL, VOICE_STYLES, typeTick, type VoiceStyle } from '@/lib/feel';
+import { FEEL, NO_MOTOR, VOICE_STYLES, typeTick, type VoiceStyle } from '@/lib/feel';
 import { SANS } from '@/lib/type';
 import { MODEL_PICKER_ENABLED as SHOW_MODEL_PICKER } from '@/lib/flags';
 import { cleanChange, cleanPaste } from '@/lib/cleanPaste';
@@ -251,7 +251,7 @@ export function Composer(props: {
         paddingTop: 12, paddingHorizontal: 14, paddingBottom: 8,
       }}
     >
-      {FEEL && Platform.OS === 'web' ? <PulseRing color={tint} /> : null}
+      {FEEL && NO_MOTOR ? <PulseRing color={tint} /> : null}
       {dragging ? <DropZone /> : null}
       {adding ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
