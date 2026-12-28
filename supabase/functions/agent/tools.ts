@@ -281,7 +281,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "github_run", kind: "confirm", desc: `Start a GitHub workflow: ${Object.keys(WORKFLOWS).join(", ")}. deploy-functions needs {"names": "ask work ..."} (function names, space separated). ios-release builds a new TestFlight build (only for native changes; takes 30+ minutes).`, ios-cloud-release builds on Expo's cloud and uses Expo's limited free builds: warn the user first and pass quota_ack "yes" only after they agree.`, args: '{"workflow": "...", "quota_ack": "yes (ios-cloud-release only)", "names": "(deploy-functions only)", "message": "(phone-update only)", "profile": "testflight|production (ios-release only)"}',
+    name: "github_run", kind: "confirm", desc: `Start a GitHub workflow: ${Object.keys(WORKFLOWS).join(", ")}. deploy-functions needs {"names": "ask work ..."} (function names, space separated). ios-release builds a new TestFlight build (only for native changes; takes 30+ minutes). ios-cloud-release builds on Expo's cloud and uses Expo's limited free builds: warn the user first and pass quota_ack "yes" only after they agree.`, args: '{"workflow": "...", "quota_ack": "yes (ios-cloud-release only)", "names": "(deploy-functions only)", "message": "(phone-update only)", "profile": "testflight|production (ios-release only)"}',
     run: async (c, a) => {
       const key = clip(a.workflow, 40), file = WORKFLOWS[key];
       if (!file) throw new Error(`I can only start: ${Object.keys(WORKFLOWS).join(", ")}.`);
