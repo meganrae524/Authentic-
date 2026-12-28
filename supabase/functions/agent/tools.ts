@@ -102,7 +102,7 @@ async function gh(c: Ctx, path: string, init: RequestInit = {}): Promise<{ statu
 // Only these can be started from the agent.
 const WORKFLOWS: Record<string, string> = {
   "deploy-functions": "deploy-functions.yml", "web-deploy": "web-deploy.yml", "deploy-ask": "deploy-ask.yml",
-  "builder": "authentic-builder.yml", "phone-update": "phone-update.yml",
+  "builder": "authentic-builder.yml", "phone-update": "phone-update.yml", "ios-release": "ios-release.yml",
 };
 
 // Tables the agent may read for the person (their own rows only, through row-level security).
@@ -241,13 +241,28 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "build_add", kind: "write", desc: "Put a change to Authentic itself on the build list. The builder writes it, checks it and opens a preview. Use for any 'add/change/fix this in the app' request.", args: '{"request": "what to build, specific"}',
+    name: "build_add", kind: "write", desc: "Change Authentic itself (a feature, fix or look) RIGHT NOW: starts the builder immediately, no queue to wait in. It writes the change, checks it (TypeScript, lint) and, for the owner, merges and deploys it. Follow it with build_status. Use for any 'add/change/fix this in the app' request, with a specific description.", args: '{"request": "what to build, specific"}',
     run: async (c, a) => {
       const request = clip(a.request, 2000);
       if (!request) throw new Error("Say what to build.");
       const { data, error } = await c.db.from("app_requests").insert({ user_id: c.userId, request, source_message: `agent: ${request.slice(0, 200)}` }).select("id").single();
       if (error) throw new Error(error.message);
-      return `Added to the build list (${data.id}). The builder starts on it right away.`;
+      // Start the builder now instead of waiting for its 5-minute check (needs the GitHub token in the vault).
+      let started = false;
+      try { started = (await gh(c, "/dispatches", { method: "POST", body: JSON.stringify({ event_type: "build-request" }) })).status === 204; } catch { /* no token yet */ }
+      return `Build ${data.id} is on the builder. ${started ? "It started just now." : "It starts at the builder's next 5-minute check (add the GitHub token to start instantly)."} Usually 3 to 10 minutes. Use build_status to follow it.`;
+    },
+  },
+  {
+    name: "build_status", kind: "read", desc: "How a build is going: building, preview ready, live, or why it failed.", args: '{"id": "build id from build_add (optional: newest if left out)"}',
+    run: async (c, a) => {
+      let q = c.db.from("app_requests").select("id, request, status, summary, preview_url, pr_url, updated_at").order("created_at", { ascending: false }).limit(1);
+      if (clip(a.id, 60)) q = c.db.from("app_requests").select("id, request, status, summary, preview_url, pr_url, updated_at").eq("id", clip(a.id, 60)).limit(1);
+      const { data } = await q;
+      const b = data?.[0];
+      if (!b) return "No build found.";
+      const words: Record<string, string> = { new: "waiting for the builder to pick it up", building: "being written and checked right now", ready: "preview ready (say ship it)", approved: "approved, going live", shipped: "LIVE", done: "LIVE", failed: "failed", declined: "not built on purpose" };
+      return `Build ${b.id}: ${words[b.status] ?? b.status}. ${b.summary ?? ""}${b.preview_url ? ` Preview: ${b.preview_url}` : ""}${b.pr_url ? ` PR: ${b.pr_url}` : ""}\nRequest: ${String(b.request).slice(0, 200)}`;
     },
   },
 
@@ -261,7 +276,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "github_run", kind: "confirm", desc: `Start a GitHub workflow: ${Object.keys(WORKFLOWS).join(", ")}. deploy-functions needs {"names": "ask work ..."} (function names, space separated).`, args: '{"workflow": "...", "names": "(deploy-functions only)", "message": "(phone-update only)"}',
+    name: "github_run", kind: "confirm", desc: `Start a GitHub workflow: ${Object.keys(WORKFLOWS).join(", ")}. deploy-functions needs {"names": "ask work ..."} (function names, space separated). ios-release builds a new TestFlight build (only for native changes; takes 30+ minutes).`, args: '{"workflow": "...", "names": "(deploy-functions only)", "message": "(phone-update only)", "profile": "testflight|production (ios-release only)"}',
     run: async (c, a) => {
       const key = clip(a.workflow, 40), file = WORKFLOWS[key];
       if (!file) throw new Error(`I can only start: ${Object.keys(WORKFLOWS).join(", ")}.`);
@@ -272,6 +287,7 @@ export const TOOLS: Tool[] = [
         inputs.names = names.join(" ");
       }
       if (key === "phone-update" && clip(a.message, 120)) inputs.message = clip(a.message, 120);
+      if (key === "ios-release") { inputs.profile = a.profile === "production" ? "production" : "testflight"; inputs.submit = "true"; }
       const r = await gh(c, `/actions/workflows/${file}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main", ...(Object.keys(inputs).length ? { inputs } : {}) }) });
       if (r.status === 204) return `Started ${key}. Ask me for github_runs to see how it finishes.`;
       throw new Error(`GitHub answered ${r.status}${r.status === 403 || r.status === 404 ? ': the agent\'s GitHub token needs "Actions: read and write" on this repo' : ""}.`);

@@ -32,6 +32,8 @@ import { STAGE, codeBlocks, detectStage, stageFromAnswer, useStageMachine, type 
 import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
+import * as Haptics from 'expo-haptics';
+import { buildIds, pendingBuildIds, watchBuild } from '@/lib/buildWatch';
 import { agentGoal, continueAgent, resumeAgent, runAgent, saveAgentTurn, summarize, isWorking, type OnTask, type Task } from '@/lib/agentChat';
 import { isOwner } from '@/lib/plan';
 import { ideasCommand, ideasSummary, triageIdeas } from '@/lib/ideas';
@@ -208,6 +210,22 @@ export default function Chat() {
     setTimeout(newChat, 0);
   }, [fresh, newChat]);
 
+  // Tells you in the chat when a change Authentic is building goes live (or fails). No build list to check.
+  const watching = useRef(new Map<string, () => void>());
+  const follow = (id: string) => {
+    if (watching.current.has(id)) return;
+    watching.current.set(id, watchBuild(id, (text) => {
+      watching.current.delete(id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setMessages((prev) => [...prev, { id: newId('a'), role: 'assistant', content: text }]);
+    }));
+  };
+  useEffect(() => {
+    pendingBuildIds().then((ids) => ids.forEach(follow)).catch(() => {});
+    const w = watching.current;
+    return () => { w.forEach((stop) => stop()); w.clear(); };
+  }, []);
+
   // One agent turn: shows each step as it happens, then keeps the result in the chat history.
   const runAgentTurn = async (userText: string | null, go: (onTask: OnTask) => Promise<Task>, existing?: string, asThread = false): Promise<string | null> => {
     const aid = existing ?? newId('a');
@@ -224,6 +242,7 @@ export default function Chat() {
     try {
       const task = await go((t, side) => show(t, side, true));
       const answer = summarize(task);
+      buildIds(task).forEach(follow);
       patch((m) => (m.role === 'assistant' ? { ...m, streaming: false, ...(asThread ? {} : { agent: task, content: task.message ?? '' }), ...(asThread ? { threads: upsert(m.threads, task) } : {}) } : m));
       if (userText !== null) {
         saveAgentTurn(convRef.current, userText, answer, task.id).then((id) => { if (id && id !== convRef.current) { convRef.current = id; setConversationId(id); } });
