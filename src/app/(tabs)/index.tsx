@@ -33,6 +33,8 @@ import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
 import * as Haptics from 'expo-haptics';
+import { MoodPulse } from '@/components/Engagement';
+import { engage } from '@/lib/engagement';
 import { buildIds, pendingBuildIds, watchBuild } from '@/lib/buildWatch';
 import { agentGoal, continueAgent, resumeAgent, runAgent, saveAgentTurn, summarize, isWorking, type OnTask, type Task } from '@/lib/agentChat';
 import { isOwner } from '@/lib/plan';
@@ -262,6 +264,7 @@ export default function Chat() {
 
   // Returns the answer text (voice mode reads it out loud), or null if it failed.
   const send = async (text: string, files: Attachment[] = [], voice = false, quote: ReplyQuote | null = null): Promise<string | null> => {
+    engage('message');
     // "/addbuild …" (or "addbuild: …") goes straight onto Authentic's build list, no AI needed.
     const build = !files.length && ownerRef.current ? addbuildCommand(text) : null;
     if (build !== null) {
@@ -330,7 +333,7 @@ export default function Chat() {
     const uid = newId('u');
     // Read how this message feels, on this device. Only the label is sent and saved, never why.
     const read = FEEL && feelPrefs.moodRead() && text ? smoothMood(readMood(text)) : null;
-    if (read) { setMood(read); logMood(read.mood, read.strength); }
+    if (read) { setMood(read); logMood(read.mood, read.strength); engage('mood'); }
     const asked: StageKind = STAGE ? detectStage(text) : 'chat';
     if (asked !== 'chat' && !voice) stageDo({ type: 'ask', tool: asked, ask: text });
     let sofar = '';
@@ -444,6 +447,7 @@ export default function Chat() {
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 }}>
         {/* Two layers on purpose: one Animated view can't have a JS-driven color (ring) and a native-driven opacity (chrome),
             which made iOS throw "Attempting to run JS driven animation on animated node that has been moved to native". */}
+        {FEEL ? <MoodPulse mood={mood?.mood} /> : null}
         {ringBg ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, opacity: chrome }}>
             <Animated.View style={{ flex: 1, backgroundColor: ringBg }} />

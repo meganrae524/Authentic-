@@ -15,6 +15,8 @@ import { useSpace } from '@/lib/spaceContext';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { AddLine, Label } from '@/components/Calm';
+import { EngagementBar } from '@/components/Engagement';
+import { engage } from '@/lib/engagement';
 
 type DeviceEntry = Awaited<ReturnType<typeof todayFromDevice>>[number];
 const KINDS = Object.keys(ITEM_KINDS) as Item['kind'][];
@@ -61,7 +63,7 @@ export default function Today() {
   const toggle = async (it: Item) => {
     Haptics.selectionAsync().catch(() => {});
     setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, status: x.status === 'done' ? 'open' : 'done' } : x)));
-    try { await setDone(it.id, it.status !== 'done'); } catch { load(); }
+    try { await setDone(it.id, it.status !== 'done'); if (it.status !== 'done') engage('item'); } catch { load(); }
   };
 
   const add = async () => {
@@ -103,6 +105,7 @@ export default function Today() {
             </Pressable>
           </View>
           <Text style={{ color: theme.soft, fontSize: 15, marginTop: 6 }}>{summary}</Text>
+          <EngagementBar />
         </View>
 
         {loading ? <ActivityIndicator color={theme.accent} /> : null}
