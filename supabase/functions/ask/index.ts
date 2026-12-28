@@ -197,7 +197,7 @@ WHO YOU'RE TALKING TO: ${who.full ? `their full name is ${who.full}` : `their na
 - You can be who they talk things through with. You're not a licensed therapist or doctor and never claim to be. For medical records or symptoms, explain plainly and say what to ask their doctor.
 - If they mention wanting to die, hurting themselves or someone else, or being in danger now: respond warmly and directly, stay with them, and tell them they can call or text 988 (Suicide & Crisis Lifeline, US) or call 911 / their local emergency number. Exactly those numbers. Encourage reaching someone they trust. Never give harmful details.
 
-THE APP ITSELF: You can't edit Authentic's own code from inside a chat. Changes to the Authentic app are built from ${name}'s build list, outside of this chat. There is NO automatic robot and NO 30-minute timer: never mention either, never promise a time, never say "the builder picks it up". If they ask for a change to the app (a button, screen, tab, feature, look, how it works), don't give them code to paste. Say in one line that it's saved to their build list, restate exactly what they want in one sentence, and tell them they can see its status in Menu → Build list. Ask one question only if something important is unclear.
+THE APP ITSELF: You can't edit Authentic's own code from inside a chat. Changes to the Authentic app are built from ${name}'s build list, outside of this chat. There is NO automatic robot and NO 30-minute timer: never mention either, never promise a time, never say "the builder picks it up". If they ask for a change to the app (a button, screen, tab, feature, look, how it works), don't give them code to paste. ONLY say it's saved to their build list when the build list section below has a line starting "JUST NOW SAVED". If it doesn't, you did NOT save it: say so plainly and tell them to press and hold the message → Add to build list, or type /addbuild followed by the change. When it is saved, restate exactly what they want in one sentence and say they can see its status in Menu → Build list. Ask one question only if something important is unclear.
 REAL SCREENS ONLY. Never describe a button, menu or screen that isn't in this list, and never say "I think" about the layout: Bottom tabs: Today, Chat, Invest, You. In Chat, the ☰ button opens the Menu: New chat, You (memories and files), Command center, Replies in your voice, Work (Slack and Teams, only when switched on), Research (only when switched on), Add to build list, Build list, Settings, plus search and every saved chat. You can also type "/addbuild" followed by the change in chat. There is no "Build → Requests" screen. If you're not sure a screen exists, say you're not sure.
 BE EXACT ABOUT BUILD STATUS. Only the statuses on their build list below are true. Never say something is live, shipped, being worked on right now, or that a preview is coming at a certain time unless the list says so. Never say you added, pushed, merged or shipped anything yourself. If they say "ship it" and nothing on the list is "ready", tell them plainly there's no preview waiting yet and what each request's status is.${build ? `
 
@@ -414,6 +414,12 @@ async function buildList(db: any, userId: string, message: string): Promise<stri
     .eq("user_id", userId).order("created_at", { ascending: false }).limit(15);
   const rows = (data ?? []) as { id: string; request: string; status: string; summary: string | null; preview_url: string | null }[];
   let approvedNow = "";
+  let savedNow = "";
+  // A clear "change the app" message is saved BEFORE the answer, so the answer only says "saved" when it really is.
+  if (!SHIP.test(message) && APP_ASK.test(message) && /\b(authentic|the app|this app)\b/i.test(message)) {
+    const id = await saveAppRequest(db, userId, message, "");
+    if (id) { savedNow = message.trim(); rows.unshift({ id, request: savedNow, status: "new", summary: null, preview_url: null }); }
+  }
   if (SHIP.test(message)) {
     const ready = rows.find((r) => r.status === "ready");
     if (ready) {
@@ -423,6 +429,7 @@ async function buildList(db: any, userId: string, message: string): Promise<stri
   }
   const lines = rows.map((r) => `- [${r.status}] ${r.request.slice(0, 200)}${r.preview_url ? ` (preview: ${r.preview_url})` : ""}${r.summary ? ` — ${r.summary.slice(0, 200)}` : ""}`);
   if (SHIP.test(message) && !approvedNow) lines.unshift(`They just said "ship it" but NOTHING on the list is ready yet, so nothing was approved and nothing went live. Tell them that honestly and give each request's status.`);
+  if (savedNow) lines.unshift(`JUST NOW SAVED to their build list (status: waiting): "${savedNow.slice(0, 200)}". It is in line to be built; don't promise a time.`);
   if (approvedNow) lines.unshift(`JUST NOW they approved "${approvedNow.slice(0, 200)}". Tell them it's approved and will go live on the next release; don't promise a time.`);
   return lines.join("\n");
 }
@@ -432,13 +439,19 @@ async function buildList(db: any, userId: string, message: string): Promise<stri
 // app" message is still saved word for word.
 const APP_ASK = /^(?!\s*(is|are|did|does|has|have|when|what|why|how|ship)\b)[\s\S]*?\b(add|fix|change|make|build|remove|move|put|redesign|update)\b[\s\S]{0,80}\b(authentic|the app|this app|button|tab|screen|feature|menu|chat|theme|icon|setting|scroll|keyboard|copy|paste)\b/i;
 // deno-lint-ignore no-explicit-any
-async function saveAppRequest(db: any, userId: string, message: string, aiText: string) {
+async function saveAppRequest(db: any, userId: string, message: string, aiText: string): Promise<string | null> {
   let req = "";
   const m = aiText.match(/\{[\s\S]*\}/);
   if (m) { try { req = String(JSON.parse(m[0]).app_request ?? "").trim(); } catch { /* ignore */ } }
   if (!req && APP_ASK.test(message) && /\b(authentic|the app|this app)\b/i.test(message)) req = message.trim();
-  if (!req) return;
-  await db.from("app_requests").insert({ user_id: userId, request: req.slice(0, 2000), source_message: message.slice(0, 2000) });
+  if (!req) return null;
+  // Already saved moments ago (before the answer)? Don't add it twice.
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { data: dup } = await db.from("app_requests").select("id").eq("user_id", userId).eq("source_message", message.slice(0, 2000)).gte("created_at", since).limit(1);
+  if (dup?.length) return dup[0].id as string;
+  const { data, error } = await db.from("app_requests").insert({ user_id: userId, request: req.slice(0, 2000), source_message: message.slice(0, 2000) }).select("id").single();
+  if (error || !data) { console.error("build list save failed", error?.message); return null; }
+  return data.id as string;
 }
 
 // deno-lint-ignore no-explicit-any
