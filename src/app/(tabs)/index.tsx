@@ -53,6 +53,7 @@ const SUGGESTIONS = [
   { title: 'Build or code something', sub: 'Step by step', send: 'I want to build something. Help me plan it and write the code step by step.' },
   { title: 'Investigate something', sub: 'Scam, catfish or link check', send: "I want to check if something is legit: a person, a business, a message or a link. Walk me through it like an OSINT analyst, and tell me what to send you." },
   { title: 'Explain a document', sub: 'Medical, legal, anything', send: "I'm going to share a document (medical, legal or anything else). Explain it to me simply, tell me what actually matters, and what I should ask about it." },
+  { title: 'File a case', sub: 'Talk to Carrie', send: "Hi Carrie, I'd like to file a case. Can you help?" },
 ];
 
 // One-tap shortcuts on the Chat home (the full list lives in Menu → Everything).
