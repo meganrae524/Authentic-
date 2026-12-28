@@ -3,7 +3,7 @@
 // spaced-out serif capitals in the accent color with a short rounded line underneath.
 // The letters are ALWAYS the theme's accent (pink on Olive + baby pink), never white or cream,
 // and lit by the Glow setting (Settings → Glow).
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Animated, Easing, Platform, Text, View } from 'react-native';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '@/lib/theme';
@@ -21,7 +21,7 @@ export function Wordmark({ size = 26, center = false }: { size?: number; center?
   const up = glow === 'glowUp';
   const reduce = useReduceMotion();
   // Soft breathing of the halo (matte: just light, no shine). Still when Reduce Motion is on.
-  const breathe = useRef(new Animated.Value(1)).current;
+  const [breathe] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (reduce || glow === 'off') { breathe.setValue(1); return; }
     const loop = Animated.loop(Animated.sequence([
