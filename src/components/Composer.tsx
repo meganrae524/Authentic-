@@ -47,6 +47,9 @@ export function Composer(props: {
   /** Search toggle: look across the web and every connected platform. */
   searchAll?: boolean;
   onToggleSearch?: () => void;
+  /** "Do it for me" toggle: the next message runs as a task (Authentic does it itself, step by step). */
+  doIt?: boolean;
+  onToggleDoIt?: () => void;
 }) {
   const { theme } = useTheme();
   const [text, setText] = useState('');
@@ -296,7 +299,7 @@ export function Composer(props: {
         ref={input}
         value={text}
         onChangeText={onChangeText}
-        placeholder={props.replyTo ? 'Reply…' : files.length ? 'Ask about this…' : FEEL && props.voiceStyle && props.voiceStyle !== 'auto' ? `Ask Authentic · ${VOICE_STYLES.find((v) => v.key === props.voiceStyle)?.label}` : 'Ask Authentic'}
+        placeholder={props.doIt ? 'Tell me what to do…' : props.replyTo ? 'Reply…' : files.length ? 'Ask about this…' : FEEL && props.voiceStyle && props.voiceStyle !== 'auto' ? `Ask Authentic · ${VOICE_STYLES.find((v) => v.key === props.voiceStyle)?.label}` : 'Ask Authentic'}
         placeholderTextColor={theme.muted}
         multiline
         contextMenuHidden={false}
@@ -337,6 +340,17 @@ export function Composer(props: {
                 borderColor: props.searchAll ? theme.accent : theme.border, backgroundColor: props.searchAll ? theme.accentSoft : theme.raised }}>
               <Text style={{ fontSize: 14 }}>🔎</Text>
               <Text style={{ color: props.searchAll ? theme.accent : theme.soft, fontSize: 13, fontWeight: '600' }}>Search</Text>
+            </Pressable>
+          ) : null}
+          {props.onToggleDoIt ? (
+            <Pressable
+              onPress={() => { Haptics.selectionAsync().catch(() => {}); props.onToggleDoIt?.(); }}
+              accessibilityRole="button" accessibilityState={{ selected: !!props.doIt }}
+              accessibilityLabel={props.doIt ? 'Do it for me is on: your next message runs as a task' : 'Turn on Do it for me: Authentic does the task itself'} hitSlop={6}
+              style={{ height: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1,
+                borderColor: props.doIt ? theme.accent : theme.border, backgroundColor: props.doIt ? theme.accentSoft : theme.raised }}>
+              <Text style={{ fontSize: 14 }}>⚡</Text>
+              <Text style={{ color: props.doIt ? theme.accent : theme.soft, fontSize: 13, fontWeight: '600' }}>Do it</Text>
             </Pressable>
           ) : null}
           {SHOW_MODEL_PICKER ? <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} /> : (
