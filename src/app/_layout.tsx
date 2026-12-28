@@ -14,6 +14,7 @@ import SignIn from '@/components/SignIn';
 import { LockGate } from '@/components/LockGate';
 import { AiConsentGate } from '@/components/AiConsentGate';
 import { SpaceProvider } from '@/lib/spaceContext';
+import { FounderNotes } from '@/components/FounderNotes';
 
 
 // A screen that throws while drawing used to be reported to iOS as a fatal error, which closed the whole app at launch with
@@ -135,6 +136,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="eway" />
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
+            <FounderNotes />
           </SpaceProvider>
           </AiConsentGate>
         </LockGate>
