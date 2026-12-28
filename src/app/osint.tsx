@@ -130,6 +130,12 @@ export default function Osint() {
         ))}
       </View>
 
+      <Pressable onPress={() => router.push('/livemap')} accessibilityRole="button"
+        style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
+        <Text style={{ color: theme.text, fontSize: 16, fontWeight: '700' }}>Live world map ›</Text>
+        <Text style={{ color: theme.soft, fontSize: 13, lineHeight: 19 }}>Earthquakes, fires, flights and conflict news on one map, from free public feeds.</Text>
+      </Pressable>
+
       {mode === 'ask' ? (
         <>
           {!turns.length ? (
