@@ -15,6 +15,10 @@ import { LockGate } from '@/components/LockGate';
 import { AiConsentGate } from '@/components/AiConsentGate';
 import { SpaceProvider } from '@/lib/spaceContext';
 import { FounderNotes } from '@/components/FounderNotes';
+import { captureInviteFromUrl, redeemPendingInvite } from '@/lib/invite';
+import { clearUserFlagsCache } from '@/lib/userFlags';
+
+captureInviteFromUrl();
 
 
 // A screen that throws while drawing used to be reported to iOS as a fatal error, which closed the whole app at launch with
@@ -57,6 +61,12 @@ export default function RootLayout() {
   // Fonts that never finish loading must not hold the app on a blank screen either.
   const [fontWait, setFontWait] = useState(false);
   useEffect(() => { const t = setTimeout(() => setFontWait(true), 5000); return () => clearTimeout(t); }, []);
+
+  const uid = session?.user?.id;
+  useEffect(() => {
+    if (!uid) return;
+    redeemPendingInvite().then((ok) => { if (ok) clearUserFlagsCache(); }).catch(() => {});
+  }, [uid]);
 
   useEffect(() => {
     // Never leave the app stuck on the start-up screen: if reading the saved sign-in fails or takes

@@ -2,6 +2,8 @@
 // Settings: your data (iCloud + iMessages), Face ID lock, theme, sign out.
 import { getAgentAuto, setAgentAuto } from '@/lib/agentChat';
 import { useCallback, useState } from 'react';
+import { redeemInvite } from '@/lib/invite';
+import { clearUserFlagsCache } from '@/lib/userFlags';
 import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
@@ -50,6 +52,13 @@ export default function Settings() {
   const [expBuild, setExpBuild] = useState(false);
   const [expBusy, setExpBusy] = useState(false);
   const [expMsg, setExpMsg] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [inviteMsg, setInviteMsg] = useState('');
+  const useInvite = async () => {
+    const err = await redeemInvite(inviteCode);
+    if (!err) { clearUserFlagsCache(); setInviteCode(''); }
+    setInviteMsg(err ?? 'Done. Go back to Chat to see it.');
+  };
 
   useFocusEffect(useCallback(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -165,6 +174,17 @@ export default function Settings() {
           <Text style={{ color: nameMsg === 'Saved' ? theme.accent : theme.muted, fontSize: 12, marginTop: 6 }}>
             {nameMsg || 'Authentic only ever uses this name for you, never one from your calendar or contacts.'}
           </Text>
+        </Card>
+
+        <Label theme={theme}>Invite code</Label>
+        <Card theme={theme}>
+          <TextInput value={inviteCode} onChangeText={setInviteCode} placeholder="Paste an invite code" placeholderTextColor={theme.muted}
+            autoCapitalize="none" autoCorrect={false} returnKeyType="done"
+            style={{ color: theme.text, fontSize: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }} />
+          <Pressable onPress={useInvite} disabled={!inviteCode.trim()} style={{ marginTop: 10 }}>
+            <Text style={{ color: inviteCode.trim() ? theme.accent : theme.muted, fontSize: 15, fontWeight: '600' }}>Use code</Text>
+          </Pressable>
+          {inviteMsg ? <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{inviteMsg}</Text> : null}
         </Card>
 
         <Label theme={theme}>Your plan</Label>
