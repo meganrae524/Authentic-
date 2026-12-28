@@ -97,7 +97,7 @@ jobs:
           npm run predeploy
           git config user.name "Authentic builder"
           git config user.email "builder@users.noreply.github.com"
-          npx gh-pages --nojekyll -d dist -m "Authentic builder: approved requests"
+          npx gh-pages --nojekyll -d dist -m "Authentic builder: approved requests" -r "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
 
       - if: steps.approved.outputs.count != '0' && env.HAS_EXPO == 'true'
         uses: expo/expo-github-action@v8
