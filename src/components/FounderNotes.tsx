@@ -41,9 +41,9 @@ export function FounderNotes() {
   const pending = notes.some((n) => !noteState(n.status).done && !noteState(n.status).failed);
   useEffect(() => {
     if (!allowed) return;
-    load();
+    const first = setTimeout(load, 0);
     const t = setInterval(load, open ? 5000 : pending ? 15000 : 60000);
-    return () => clearInterval(t);
+    return () => { clearTimeout(first); clearInterval(t); };
   }, [allowed, open, pending, load]);
 
   if (!allowed) return null;
