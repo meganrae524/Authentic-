@@ -32,6 +32,7 @@ import { STAGE, codeBlocks, detectStage, stageFromAnswer, useStageMachine, type 
 import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
+import { agentGoal, continueAgent, resumeAgent, runAgent, saveAgentTurn, summarize, isWorking, type OnTask, type Task } from '@/lib/agentChat';
 import { isOwner } from '@/lib/plan';
 import { ideasCommand, ideasSummary, triageIdeas } from '@/lib/ideas';
 import { imageAnswer, imageRequest } from '@/lib/imageGen';
@@ -206,6 +207,39 @@ export default function Chat() {
     setTimeout(newChat, 0);
   }, [fresh, newChat]);
 
+  // One agent turn: shows each step as it happens, then keeps the result in the chat history.
+  const runAgentTurn = async (userText: string | null, go: (onTask: OnTask) => Promise<Task>, existing?: string, asThread = false): Promise<string | null> => {
+    const aid = existing ?? newId('a');
+    stick.current = true;
+    const patch = (fn: (m: Message) => Message) => setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? fn(m) : m)));
+    if (userText !== null) setMessages((prev) => [...prev, { id: newId('u'), role: 'user', content: userText }, { id: aid, role: 'assistant', content: '', streaming: true, status: 'Working on it…' }]);
+    else patch((m) => ({ ...m, streaming: true, status: 'Working on it…' }));
+    setBusy(true);
+    // Side threads (started by the task, running side by side) are kept next to it, each as its own card.
+    const upsert = (list: Task[] | undefined, t: Task) => (list?.some((x) => x.id === t.id) ? list.map((x) => (x.id === t.id ? t : x)) : [...(list ?? []), t]);
+    const show = (t: Task, side: boolean, streaming: boolean) => patch((m) => (m.role !== 'assistant' ? m
+      : side || asThread ? { ...m, threads: upsert(m.threads, t), streaming }
+      : { ...m, content: t.message ?? '', agent: t, streaming, status: t.status === 'thinking' ? 'Thinking…' : 'Working on it…' }));
+    try {
+      const task = await go((t, side) => show(t, side, true));
+      const answer = summarize(task);
+      patch((m) => (m.role === 'assistant' ? { ...m, streaming: false, ...(asThread ? {} : { agent: task, content: task.message ?? '' }), ...(asThread ? { threads: upsert(m.threads, task) } : {}) } : m));
+      if (userText !== null) {
+        saveAgentTurn(convRef.current, userText, answer, task.id).then((id) => { if (id && id !== convRef.current) { convRef.current = id; setConversationId(id); } });
+      }
+      return task.message ?? answer;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (asThread) patch((m) => ({ ...m, streaming: false }));
+      else patch((m) => ({ id: m.id, role: 'assistant', content: `Couldn't finish that. ${msg}`, error: true }));
+      return null;
+    } finally { setBusy(false); }
+  };
+  const agentTap = (taskId: string, o: { approve?: string[]; skip?: string[] }) => {
+    const m = messagesRef.current.find((x): x is Extract<Message, { role: 'assistant' }> => x.role === 'assistant' && (x.agent?.id === taskId || !!x.threads?.some((t) => t.id === taskId)));
+    if (m) runAgentTurn(null, (onTask) => resumeAgent(taskId, o, onTask), m.id, m.agent?.id !== taskId);
+  };
+
   // Returns the answer text (voice mode reads it out loud), or null if it failed.
   const send = async (text: string, files: Attachment[] = [], voice = false, quote: ReplyQuote | null = null): Promise<string | null> => {
     // "/addbuild …" (or "addbuild: …") goes straight onto Authentic's build list, no AI needed.
@@ -224,6 +258,22 @@ export default function Chat() {
       }
       setMessages((prev) => prev.map((m) => (m.id === ack ? { id: ack, role: 'assistant', content: answer } : m)));
       return answer;
+    }
+    // Agent mode: "/do …", or a plain request like "deploy the functions", runs as a task with the tools, step by step.
+    // "continue" right after an agent run that ran out of time or steps picks that task back up.
+    const lastRun = [...messagesRef.current].reverse().find((m) => m.role === 'assistant' && m.agent);
+    if (!files.length && !quote && !voice && lastRun?.role === 'assistant' && lastRun.agent && !isWorking(lastRun.agent) && /^(continue|keep going|go on|carry on)[.!]?$/i.test(text.trim())) {
+      const taskId = lastRun.agent.id;
+      return runAgentTurn(text, (onTask) => continueAgent(taskId, 'Continue where you left off.', onTask));
+    }
+    const goal = !files.length && !quote && !voice ? agentGoal(text) : null;
+    if (goal !== null) {
+      if (!goal) {
+        setMessages((prev) => [...prev, { id: newId('u'), role: 'user', content: text }, { id: newId('a'), role: 'assistant', content: 'Tell me what to do after /do, like: /do deploy the latest functions, then tell me if they passed.' }]);
+        return null;
+      }
+      const history = messagesRef.current.filter((m) => !(m.role === 'assistant' && (m.error || m.streaming)) && m.content).map((m) => ({ role: m.role, content: m.content }));
+      return runAgentTurn(text, (onTask) => runAgent(goal, history, onTask));
     }
     // "/ideas …": sort a brain dump, queue what the builder can really build, and say what needs a person.
     const dump = !files.length && ownerRef.current ? ideasCommand(text) : null;
@@ -476,7 +526,9 @@ export default function Chat() {
                       const body = item.role === 'user' ? splitQuote(item.content).body : item.content;
                       setReplyTo(quoteOf(item.id, item.role === 'user' ? 'You' : 'Authentic', body));
                     } : undefined}
-                    onQuotePress={jumpTo} />
+                    onQuotePress={jumpTo}
+                    onAgentApprove={(taskId, ids) => agentTap(taskId, { approve: ids })}
+                    onAgentSkip={(taskId, ids) => agentTap(taskId, { skip: ids })} />
                 )}
                 extraData={`${focus}${tint}`}
                 contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28 }}

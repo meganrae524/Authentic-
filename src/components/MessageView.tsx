@@ -20,15 +20,17 @@ import { SANS } from '@/lib/type';
 import { splitQuote } from '@/lib/replyQuote';
 import { CheckIcon, CopyIcon, FlagIcon, PlusIcon, SelectIcon } from './Icons';
 import { addBuild } from '@/lib/buildList';
+import type { Task } from '@/lib/agentChat';
+import { AgentRun } from './AgentRun';
 
 /** uri: a local preview (this session). path: where it's saved in their private Files, so it opens again later. */
 export type MessageFile = { name: string; type: string; uri?: string; path?: string | null };
 
 export type Message =
   | { id: string; role: 'user'; content: string; files?: MessageFile[] }
-  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number };
+  | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number; agent?: Task; threads?: Task[] };
 
-export function MessageView({ m, latest = false, focus = false, tint, onReply, onQuotePress }: {
+export function MessageView({ m, latest = false, focus = false, tint, onReply, onQuotePress, onAgentApprove, onAgentSkip }: {
   m: Message;
   /** The newest answer gets "Did that land?". */
   latest?: boolean;
@@ -40,6 +42,9 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
   onReply?: () => void;
   /** Tapping the quote on a reply jumps back to the message it answers. */
   onQuotePress?: (quote: string) => void;
+  /** Agent mode: tap Approve / Skip on steps that wait for you. */
+  onAgentApprove?: (taskId: string, ids?: string[]) => void;
+  onAgentSkip?: (taskId: string, ids: string[]) => void;
 }) {
   const { theme } = useTheme();
   const [sheet, setSheet] = useState(false);
@@ -148,6 +153,10 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
           <Text style={{ color: theme.soft, fontSize: 15 }}>{m.status || 'Thinking…'}</Text>
         </View>
       )}
+      {m.agent ? (
+        <AgentRun task={m.agent} threads={m.threads} disabled={!!m.streaming}
+          onApprove={(taskId, ids) => onAgentApprove?.(taskId, ids)} onSkip={(taskId, ids) => onAgentSkip?.(taskId, ids)} />
+      ) : null}
       {m.streaming && m.content && m.status && m.status !== 'Thinking…' ? (
         <Text style={{ color: theme.muted, fontSize: 12, marginTop: 6 }}>{m.status}</Text>
       ) : null}
