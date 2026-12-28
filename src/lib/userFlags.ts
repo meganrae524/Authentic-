@@ -7,6 +7,8 @@ export type UserFlags = { tester?: boolean; neon?: boolean };
 
 let cache: { uid: string; flags: UserFlags } | null = null;
 
+export function clearUserFlagsCache() { cache = null; }
+
 export function useUserFlags(): UserFlags {
   const [flags, setFlags] = useState<UserFlags>(cache?.flags ?? {});
   useEffect(() => {
