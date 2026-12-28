@@ -44,7 +44,7 @@ export async function handleRecoveryUrl(url: string | null | undefined): Promise
 
 /** Run once at start-up on the web (clean the address bar) and listen for links on a phone. */
 export function listenForRecovery(onResult: (r: Exclude<RecoveryResult, null>) => void): () => void {
-  const deliver = async (url: string | null) => {
+  const deliver = async (url: string | null | undefined) => {
     const r = await handleRecoveryUrl(url);
     if (r) onResult(r);
   };

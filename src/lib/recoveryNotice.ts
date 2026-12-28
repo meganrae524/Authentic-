@@ -12,6 +12,7 @@ export function setRecoveryNotice(m: string | null) {
 
 export function useRecoveryNotice(): string | null {
   const [m, setM] = useState(current);
-  useEffect(() => { subs.add(setM); setM(current); return () => { subs.delete(setM); }; }, []);
+  // (a message set before this screen mounted is already the initial value)
+  useEffect(() => { subs.add(setM); return () => { subs.delete(setM); }; }, []);
   return m;
 }
