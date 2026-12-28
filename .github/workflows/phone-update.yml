@@ -47,4 +47,11 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Instant update to iPhone and iPad
-        run: eas update --channel production --environment production --non-interactive --message "${{ inputs.message }}"
+        run: |
+          eas update --channel production --environment production --non-interactive --message "${{ inputs.message }}"
+          # TestFlight builds listen on their own "testflight" channel, so they never got the
+          # update above. Publish there too, with the same feature flags the TestFlight build has.
+          EXPO_PUBLIC_FEEL_IOS=1 EXPO_PUBLIC_OSINT_IOS=1 EXPO_PUBLIC_WORK_IOS=1 EXPO_PUBLIC_STAGE_IOS=1 \
+          EXPO_PUBLIC_IMPORT_IOS=1 EXPO_PUBLIC_EXPORT_IOS=1 EXPO_PUBLIC_KNOW_IOS=1 EXPO_PUBLIC_DAY_IOS=1 \
+          EXPO_PUBLIC_CRM_IOS=1 EXPO_PUBLIC_AI_CONSENT_IOS=1 \
+          eas update --channel testflight --environment production --non-interactive --message "${{ inputs.message }}"

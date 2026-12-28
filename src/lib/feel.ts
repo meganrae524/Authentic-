@@ -14,7 +14,9 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import 'expo-sqlite/localStorage/install';
 
-export const FEEL = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_FEEL_IOS === '1';
+/** iPad: no Taptic Engine (expo-haptics does nothing), and the feel layer is on here even when the build flag is off. */
+export const IS_PAD = Platform.OS === 'ios' && Platform.isPad === true;
+export const FEEL = Platform.OS !== 'ios' || IS_PAD || process.env.EXPO_PUBLIC_FEEL_IOS === '1';
 
 // ---------- Settings (on this device) ----------
 function read<T>(key: string, fallback: T): T {
@@ -129,7 +131,9 @@ export function moodTint(accent: string, mood: Mood | null | undefined, amount =
 // ---------- Haptics: the "touch" of a reply ----------
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isWeb = Platform.OS === 'web';
-const can = () => !isWeb && feelPrefs.haptics();
+/** Devices with no haptic motor (web, iPad) get the visual pulse cue instead. */
+export const NO_MOTOR = isWeb || IS_PAD;
+const can = () => !NO_MOTOR && feelPrefs.haptics();
 
 // Desktop web has no haptic motor, so the same moments get a visual pulse on the composer
 // (and, if turned on in Settings, a soft sound). Phones with a vibration motor in the browser buzz too.
@@ -155,7 +159,7 @@ function blip(freq: number, ms: number, vol: number) {
 }
 const CUE_TONE: Record<Cue, [number, number, number]> = { tick: [1100, 22, 0.015], nod: [660, 120, 0.03], grip: [440, 140, 0.04], exhale: [330, 500, 0.025] };
 function webCue(c: Cue) {
-  if (!isWeb || !FEEL || !feelPrefs.haptics()) return;
+  if (!NO_MOTOR || !FEEL || !feelPrefs.haptics()) return;
   cueListeners.forEach((l) => l(c));
   if (feelPrefs.sound()) { const [f, ms, v] = CUE_TONE[c]; blip(f, ms, v); }
   try {
@@ -170,16 +174,16 @@ export function typeTick() {
   const now = Date.now();
   if (now - lastTick < 70) return;
   lastTick = now;
-  if (isWeb) { webCue('tick'); return; }
+  if (NO_MOTOR) { webCue('tick'); return; }
   if (can()) Haptics.selectionAsync().catch(() => {});
 }
 
 export const touch = {
   /** A gentle nod: one soft tick when it meets you where you are. */
-  nod: () => { if (isWeb) webCue('nod'); else if (can()) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {}); },
+  nod: () => { if (NO_MOTOR) webCue('nod'); else if (can()) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => {}); },
   /** A firmer double-tap: this part matters. */
   grip: async () => {
-    if (isWeb) { webCue('grip'); return; }
+    if (NO_MOTOR) { webCue('grip'); return; }
     if (!can()) return;
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid).catch(() => {});
     await wait(140);
@@ -187,7 +191,7 @@ export const touch = {
   },
   /** A slow exhale: soft taps that fade out over about a second. */
   exhale: async () => {
-    if (isWeb) { webCue('exhale'); return; }
+    if (NO_MOTOR) { webCue('exhale'); return; }
     if (!can()) return;
     const steps = [Haptics.ImpactFeedbackStyle.Medium, Haptics.ImpactFeedbackStyle.Soft, Haptics.ImpactFeedbackStyle.Soft, Haptics.ImpactFeedbackStyle.Light, Haptics.ImpactFeedbackStyle.Light];
     for (const [i, s] of steps.entries()) { await Haptics.impactAsync(s).catch(() => {}); await wait(120 + i * 60); }
@@ -199,7 +203,7 @@ const HARD_TRUTH = /\b(hard truth|real talk|i('m| am) going to be (straight|hone
 
 /** Picks the haptic that fits a finished reply, from how they came in and how it answered. */
 export function touchFor(reply: string, read: MoodRead | null, userText: string) {
-  if (!isWeb && !can()) return;
+  if (!NO_MOTOR && !can()) return;
   if (HARD_TRUTH.test(reply.slice(0, 1200))) { touch.grip(); return; }
   const heavy = read && (read.mood === 'stressed' || read.mood === 'low');
   if (heavy && userText.length > 280) { touch.exhale(); return; }

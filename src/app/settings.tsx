@@ -12,7 +12,7 @@ import { connect, permissionStatus, syncNow, type SourceKey } from '@/lib/icloud
 import { prefs } from '@/lib/localPrefs';
 import { canChangeIcon, currentIcon, ICON_PICKER, setIcon, type IconId } from '@/lib/appIcon';
 import { PlanCard } from '@/components/PlanCard';
-import { FEEL, feelPrefs } from '@/lib/feel';
+import { FEEL, NO_MOTOR, feelPrefs } from '@/lib/feel';
 import { clearMoodHistory } from '@/lib/moodData';
 import { confirm } from '@/components/Calm';
 import { EXPORT_ENABLED } from '@/lib/flags';
@@ -261,8 +261,8 @@ export default function Settings() {
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.text, fontSize: 16 }}>{Platform.OS === 'web' ? 'Typing pulse' : 'Soft haptics'}</Text>
-                  <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>{Platform.OS === 'web' ? 'A soft glow around the message box as you type and when it gets you (computers have no vibration, so this stands in)' : 'A gentle tap when it gets you, a firmer one when something matters'}</Text>
+                  <Text style={{ color: theme.text, fontSize: 16 }}>{NO_MOTOR ? 'Typing pulse (this device has no vibration)' : 'Soft haptics'}</Text>
+                  <Text style={{ color: theme.muted, fontSize: 13, marginTop: 2 }}>{NO_MOTOR ? 'A soft glow around the message box as you type and when it gets you (this device has no vibration motor, so this stands in)' : 'A gentle tap when it gets you, a firmer one when something matters'}</Text>
                 </View>
                 <Switch value={hapticsOn} onValueChange={(v) => { setHapticsOn(v); feelPrefs.setHaptics(v); }} trackColor={{ true: theme.accent, false: theme.raised }} thumbColor={theme.text} {...({ activeThumbColor: theme.text } as object)} />
               </View>
