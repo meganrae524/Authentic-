@@ -152,6 +152,7 @@ export default function Menu() {
         {CRM_ENABLED ? <Row theme={theme} icon="$" label="Sales" onPress={() => { router.back(); router.push('/crm'); }} /> : null}
         {DOCS_ENABLED ? <Row theme={theme} icon="▤" label="Docs" onPress={() => { router.back(); router.push('/docs'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
+        <Row theme={theme} icon="⌥" label="Cheat sheets" onPress={() => { router.back(); router.push('/cheatsheets'); }} />
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 4, paddingTop: 10 }}

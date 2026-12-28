@@ -18,6 +18,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { loadLifeContext } from "./lifeContext.ts";
 import { cleanMood, memoriesUsed, toneFor } from "./feel.ts";
 import { WANTS_SEARCH, searchEverywhere, type Found } from "./search.ts";
+import { makeCheats } from "./cheats.ts";
+import { ONELINERS, TOOLS } from "./cheatsheetData.ts";
+const { cheatContext } = makeCheats({ ONELINERS, TOOLS });
 import { freeAvailable, freeComplete, freeStatus, loadFreeKeys, streamFree } from "./free.ts";
 import { extractText, getDocumentProxy } from "npm:unpdf@3";
 import { strFromU8, unzipSync } from "npm:fflate@0.8";
@@ -589,7 +592,7 @@ Deno.serve(async (req) => {
     const standing = standingList.length
       ? `\n\nSTANDING RULES FROM ${name.first.toUpperCase()} ON HOW TO ANSWER (they told you once; obey every one on every reply, never make them repeat it):\n${standingList.join("\n")}`
       : "";
-    const voiceRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.prompt + styleRule : "") + standing;
+    const voiceRules = (body.voice ? VOICE_RULES : "") + (feel ? feel.prompt + styleRule : "") + standing + cheatContext(body.message ?? "");
     const q = body.message;
     const build = await buildList(supabase, user.id, q);
     const prof = fitMemories(profile, 3600);
