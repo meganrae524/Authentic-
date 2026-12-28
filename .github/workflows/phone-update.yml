@@ -51,7 +51,7 @@ jobs:
           eas update --channel production --environment production --non-interactive --message "${{ inputs.message }}"
           # TestFlight builds listen on their own "testflight" channel, so they never got the
           # update above. Publish there too, with the same feature flags the TestFlight build has.
-          EXPO_PUBLIC_FEEL_IOS=1 EXPO_PUBLIC_OSINT_IOS=1 EXPO_PUBLIC_WORK_IOS=1 EXPO_PUBLIC_STAGE_IOS=1 \
-          EXPO_PUBLIC_IMPORT_IOS=1 EXPO_PUBLIC_EXPORT_IOS=1 EXPO_PUBLIC_KNOW_IOS=1 EXPO_PUBLIC_DAY_IOS=1 \
-          EXPO_PUBLIC_CRM_IOS=1 EXPO_PUBLIC_AI_CONSENT_IOS=1 \
+          # Use every flag from eas.json's testflight profile so the update matches the TestFlight build.
+          eval "$(node -e 'const e=require("./eas.json").build.testflight.env;for(const[k,v]of Object.entries(e))console.log("export "+k+"="+JSON.stringify(v))')"
+          env | grep -c '^EXPO_PUBLIC_.*_IOS=1' || true
           eas update --channel testflight --environment production --non-interactive --message "${{ inputs.message }}"
