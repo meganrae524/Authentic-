@@ -222,7 +222,7 @@ jobs:
                   --no-gitignore --no-analytics --read AGENTS.md $maps --map-tokens "$mt" \
                   --chat-history-file ../aider.chat.md --input-history-file ../aider.input --no-restore-chat-history \
                   --message-file ../prompt.txt $(tr '\n' ' ' < "$use") > ../aider.log 2>&1 || true
-            if git status --porcelain | grep -v '\.aider' | grep -qE '^.. (src|assets|supabase/functions)/'; then echo "$m made a change"; break; fi
+            if git status --porcelain | grep -v '\.aider' | grep -qE '^.. (src|assets|supabase/functions)/'; then echo "$m made a change"; repair_model="$m"; break; fi
             echo "$m made no change, trying the next free model"
             # Keep a short note of why, so the real reason shows up in the log.
             grep -E 'Error|NEEDS_DETAIL|Tokens:' ../aider.log | tail -3 || true
@@ -239,9 +239,26 @@ jobs:
           # Names of backend functions this change touched (deployed after the merge).
           grep -oE 'supabase/functions/[a-z0-9-]+/' ../changed.txt | cut -d/ -f3 | sort -u | tr '\n' ' ' > ../fns.txt || true
           echo "fns=$(cat ../fns.txt)" >> "$GITHUB_OUTPUT"
-          deno_ok=true
-          for f in $(cat ../fns.txt); do deno check --node-modules-dir=auto "supabase/functions/$f/index.ts" >> ../check.log 2>&1 || deno_ok=false; done
-          if [ "$deno_ok" = true ] && npx tsc --noEmit >> ../check.log 2>&1 && npx expo lint >> ../check.log 2>&1; then
+          # Checks: backend functions type-check, the app type-checks, and lint finds no ERRORS in the files this change touched
+          # (lint problems in files nobody touched don't count against the change).
+          check() {
+            : > ../check.log; deno_ok=true
+            for f in $(cat ../fns.txt); do deno check --node-modules-dir=auto "supabase/functions/$f/index.ts" >> ../check.log 2>&1 || deno_ok=false; done
+            [ "$deno_ok" = true ] || return 1
+            npx tsc --noEmit >> ../check.log 2>&1 || return 1
+            lintfiles=$(git status --porcelain | grep -v '\.aider' | sed 's/^...//' | grep -E '^src/.*\.tsx?$' | tr '\n' ' ')
+            [ -z "$lintfiles" ] || eslint_out=$(npx eslint $lintfiles 2>&1) || { echo "$eslint_out" | grep -q ' error ' && { echo "$eslint_out" >> ../check.log; return 1; }; }
+            return 0
+          }
+          if ! check; then
+            # One repair round: show the model what the checks said and let it fix its own change.
+            echo "Checks failed, giving the model one repair round"; tail -30 ../check.log
+            { echo "Your change failed these checks. Fix them with SEARCH/REPLACE blocks; change nothing else."; echo; tail -40 ../check.log; } > ../repair.txt
+            aider --model "${repair_model:-$MODEL}" --yes-always --no-auto-commits --no-check-update --no-show-model-warnings --no-gitignore --no-analytics \
+                  --chat-history-file ../aider.chat.md --input-history-file ../aider.input --no-restore-chat-history \
+                  --message-file ../repair.txt $(git status --porcelain | grep -v '\.aider' | sed 's/^...//' | grep -E '^(src|supabase/functions)/' | tr '\n' ' ') > ../aider-repair.log 2>&1 || true
+          fi
+          if check; then
             echo "result=ok" >> "$GITHUB_OUTPUT"
           else
             echo "result=broken" >> "$GITHUB_OUTPUT"; tail -30 ../check.log
