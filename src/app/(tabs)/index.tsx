@@ -70,6 +70,7 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [searchAll, setSearchAll] = useState(false);
+  const [doIt, setDoIt] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
   // Follow the conversation to the newest message unless they've scrolled up to read.
@@ -579,7 +580,9 @@ export default function Chat() {
               model={model}
               effort={effort}
               onPick={(m, e) => { setModel(m); setEffort(e); }}
-              onSend={(t, f) => { const q = replyTo; setReplyTo(null); send(t, f, false, q); }}
+              onSend={(t, f) => { const q = replyTo; setReplyTo(null); const asTask = doIt && !f.length && !q && !t.startsWith('/'); if (doIt) setDoIt(false); send(asTask ? `/do ${t}` : t, f, false, q); }}
+              doIt={doIt}
+              onToggleDoIt={() => setDoIt((v) => !v)}
               replyTo={replyTo}
               searchAll={searchAll}
               onToggleSearch={() => setSearchAll((v) => !v)}
