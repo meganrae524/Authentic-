@@ -103,13 +103,12 @@ async function gh(c: Ctx, path: string, init: RequestInit = {}): Promise<{ statu
 const WORKFLOWS: Record<string, string> = {
   "deploy-functions": "deploy-functions.yml", "web-deploy": "web-deploy.yml", "deploy-ask": "deploy-ask.yml",
   "builder": "authentic-builder.yml", "phone-update": "phone-update.yml", "ios-release": "ios-release.yml",
+  "ios-cloud-release": "ios-cloud-release.yml",
 };
-
-// iOS builds use Expo's limited free monthly build allowance. The agent never starts one on its own:
-// it needs an explicit Approve tap AND the person's acknowledgement of the quota warning (quota_ack "yes").
-// The free builds are used up for December 2026 and reset on 1 January 2027, so refuse until then.
-const IOS_BUILDS_PAUSED_UNTIL = Date.parse("2027-01-01T00:00:00Z");
-const IOS_QUOTA_WARNING = "Heads up: an iOS build uses one of Expo's limited free builds for the month (30+ minutes, and it can't be undone). ";
+// "ios-release" builds on GitHub's free Mac, so it only needs the normal Approve tap.
+// "ios-cloud-release" builds on Expo's cloud and uses Expo's limited free builds (used up until 1 Jan 2027).
+const EXPO_CLOUD_BUILDS_PAUSED_UNTIL = Date.parse("2027-01-01T00:00:00Z");
+const EXPO_QUOTA_WARNING = "Heads up: this build runs on Expo's cloud and uses one of Expo's limited free builds for the month (30+ minutes, can't be undone). ";
 
 // Tables the agent may read for the person (their own rows only, through row-level security).
 const TABLES: Record<string, string> = {
@@ -274,7 +273,7 @@ export const TOOLS: Tool[] = [
 
   // ----- things that go out into the world: wait for a tap -----
   {
-    name: "build_ship", kind: "confirm", desc: "Say 'ship it' on a build whose preview is ready (status ready) so it goes live. This only marks the build approved for the instant JavaScript update; it never starts an iOS build (that is github_run ios-release, with its own warning).", args: '{"id": "build id from builds"}',
+    name: "build_ship", kind: "confirm", desc: "Say 'ship it' on a build whose preview is ready (status ready) so it goes live.", args: '{"id": "build id from builds"}',
     run: async (c, a) => {
       const { data, error } = await c.db.from("app_requests").update({ status: "approved" }).eq("id", clip(a.id, 60)).eq("status", "ready").select("id").maybeSingle();
       if (error) throw new Error(error.message);
@@ -282,7 +281,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "github_run", kind: "confirm", desc: `Start a GitHub workflow: ${Object.keys(WORKFLOWS).join(", ")}. deploy-functions needs {"names": "ask work ..."} (function names, space separated). ios-release builds a new TestFlight build: it uses Expo's limited free iOS builds, so only for native changes, only after the user has been warned, and it needs quota_ack "yes" (takes 30+ minutes).`, args: '{"workflow": "...", "names": "(deploy-functions only)", "message": "(phone-update only)", "profile": "testflight|production (ios-release only)", "quota_ack": "yes (ios-release only, after warning the user about the free build limit)"}',
+    name: "github_run", kind: "confirm", desc: `Start a GitHub workflow: ${Object.keys(WORKFLOWS).join(", ")}. deploy-functions needs {"names": "ask work ..."} (function names, space separated). ios-release builds a new TestFlight build (only for native changes; takes 30+ minutes).`, ios-cloud-release builds on Expo's cloud and uses Expo's limited free builds: warn the user first and pass quota_ack "yes" only after they agree.`, args: '{"workflow": "...", "quota_ack": "yes (ios-cloud-release only)", "names": "(deploy-functions only)", "message": "(phone-update only)", "profile": "testflight|production (ios-release only)"}',
     run: async (c, a) => {
       const key = clip(a.workflow, 40), file = WORKFLOWS[key];
       if (!file) throw new Error(`I can only start: ${Object.keys(WORKFLOWS).join(", ")}.`);
@@ -293,11 +292,11 @@ export const TOOLS: Tool[] = [
         inputs.names = names.join(" ");
       }
       if (key === "phone-update" && clip(a.message, 120)) inputs.message = clip(a.message, 120);
-      if (key === "ios-release") {
-        if (Date.now() < IOS_BUILDS_PAUSED_UNTIL) throw new Error(IOS_QUOTA_WARNING + "The free iOS builds are used up until January 1, 2027, so I won't start one before then.");
-        if (clip(a.quota_ack, 8).toLowerCase() !== "yes") throw new Error(IOS_QUOTA_WARNING + "Tell the user this, and only propose ios-release again with quota_ack \"yes\" if they say to go ahead.");
+      if (key === "ios-cloud-release") {
+        if (Date.now() < EXPO_CLOUD_BUILDS_PAUSED_UNTIL) throw new Error(EXPO_QUOTA_WARNING + "The free Expo builds are used up until January 1, 2027, so I won't start one before then. The plain ios-release workflow builds on GitHub's free Mac instead.");
+        if (clip(a.quota_ack, 8).toLowerCase() !== "yes") throw new Error(EXPO_QUOTA_WARNING + "Tell the user this, and only propose it again with quota_ack \"yes\" if they say to go ahead.");
       }
-      if (key === "ios-release") { inputs.profile = a.profile === "production" ? "production" : "testflight"; inputs.submit = "true"; }
+      if (key === "ios-release" || key === "ios-cloud-release") { inputs.profile = a.profile === "production" ? "production" : "testflight"; inputs.submit = "true"; }
       const r = await gh(c, `/actions/workflows/${file}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main", ...(Object.keys(inputs).length ? { inputs } : {}) }) });
       if (r.status === 204) return `Started ${key}. Ask me for github_runs to see how it finishes.`;
       throw new Error(`GitHub answered ${r.status}${r.status === 403 || r.status === 404 ? ': the agent\'s GitHub token needs "Actions: read and write" on this repo' : ""}.`);
