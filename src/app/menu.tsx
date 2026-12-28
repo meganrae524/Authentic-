@@ -12,7 +12,7 @@ import { useTheme, type Theme } from '@/lib/theme';
 import { display } from '@/lib/type';
 import { isOwner } from '@/lib/plan';
 import { runCopy, runExport } from '@/lib/exportData';
-import { CRM_ENABLED, EXPORT_ENABLED, IMPORT_ENABLED, DAY_ENABLED, KNOW_ENABLED, OSINT_ENABLED, PODCAST_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { CRM_ENABLED, DOCS_ENABLED, EXPORT_ENABLED, IMPORT_ENABLED, DAY_ENABLED, KNOW_ENABLED, OSINT_ENABLED, PODCAST_ENABLED, WORK_ENABLED } from '@/lib/flags';
 import { AddBuildSheet } from '@/components/AddBuildSheet';
 
 function Row({ theme, icon, label, onPress }: { theme: Theme; icon: string; label: string; onPress: () => void }) {
@@ -153,6 +153,7 @@ export default function Menu() {
         {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
         {CRM_ENABLED ? <Row theme={theme} icon="$" label="Salesforce: tasks, leads & deals" onPress={() => { router.back(); router.push('/crm'); }} /> : null}
         {PODCAST_ENABLED ? <Row theme={theme} icon="◉" label="Podcast: host, play & share your show" onPress={() => { router.back(); router.push('/podcast'); }} /> : null}
+        {DOCS_ENABLED ? <Row theme={theme} icon="▤" label="Documents: templates & PDFs" onPress={() => { router.back(); router.push('/docs'); }} /> : null}
         {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
         {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
         {DAY_ENABLED ? <Row theme={theme} icon="☾" label="Your day: daily read & getting started" onPress={() => { router.back(); router.push('/day'); }} /> : null}

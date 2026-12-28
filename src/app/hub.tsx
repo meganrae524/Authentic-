@@ -12,7 +12,7 @@ import { mailStatus } from '@/lib/mail';
 import { healthReady } from '@/lib/health';
 import { skydiveReady } from '@/lib/skydive';
 import { supabase } from '@/lib/supabase';
-import { CRM_ENABLED, DAY_ENABLED, EWAY_ENABLED, FRIENDS_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, MAIL_ENABLED, OSINT_ENABLED, PODCAST_ENABLED, SKYDIVE_ENABLED, VAULT_ENABLED, WORK_ENABLED } from '@/lib/flags';
+import { CRM_ENABLED, DAY_ENABLED, EWAY_ENABLED, FRIENDS_ENABLED, HEALTH_ENABLED, IMPORT_ENABLED, KNOW_ENABLED, MAIL_ENABLED, DOCS_ENABLED, OSINT_ENABLED, PODCAST_ENABLED, SKYDIVE_ENABLED, VAULT_ENABLED, WORK_ENABLED } from '@/lib/flags';
 
 type Item = { icon: string; label: string; blurb: string; href: Href; show?: boolean };
 type Group = { title: string; items: Item[] };
@@ -47,6 +47,7 @@ export default function Hub() {
       { icon: '☁', label: 'Skydive', blurb: 'Log jumps and a bucket list', href: '/skydive', show: SKYDIVE_ENABLED && skyOk },
       { icon: '♡', label: 'Friends', blurb: 'Add friends and see how you match', href: '/friends', show: FRIENDS_ENABLED && friendsReady },
       { icon: '🔒', label: 'Vault', blurb: 'Documents and medical records, behind Face ID', href: '/vault', show: VAULT_ENABLED },
+      { icon: '▤', label: 'Documents', blurb: 'Turn info into templates + PDFs', href: '/docs', show: DOCS_ENABLED },
       { icon: '◉', label: 'Podcast', blurb: 'Host your show, Apple + Spotify feed', href: '/podcast', show: PODCAST_ENABLED },
       { icon: '✦', label: 'Know yourself', blurb: 'Quick, private tests', href: '/know', show: KNOW_ENABLED },
     ] },

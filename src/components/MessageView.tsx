@@ -9,6 +9,8 @@ import { Image, Linking, Modal, Platform, Pressable, Text, TextInput, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { knowledgeLabel, type AuthenticReply } from '@/lib/ask';
+import { router } from 'expo-router';
+import { DOCS_ENABLED } from '@/lib/flags';
 import { copyText, plainText } from '@/lib/copy';
 import { useTheme } from '@/lib/theme';
 import { REPORT_REASONS, reportAnswer, type ReportReason } from '@/lib/reports';
@@ -168,6 +170,7 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
             <ActionChip label={copied ? 'Copied' : 'Copy'} onPress={doCopy}
               icon={copied ? <CheckIcon color={theme.accent} /> : <CopyIcon color={theme.soft} />} active={copied} />
             {onReply ? <ActionChip label="Reply" onPress={onReply} icon={<Text style={{ color: theme.soft, fontSize: 14, fontWeight: '700', marginTop: -1 }}>↩</Text>} /> : null}
+            {DOCS_ENABLED && m.content.length > 80 ? <ActionChip label="PDF" onPress={() => router.push({ pathname: '/docs', params: { text: m.content } })} icon={<Text style={{ color: theme.soft, fontSize: 13 }}>▤</Text>} /> : null}
             <ActionChip label="Select text" onPress={() => setSelecting(true)} icon={<SelectIcon color={theme.soft} />} />
             <ActionChip label="Report" onPress={() => setReporting(true)} icon={<FlagIcon color={theme.soft} />} />
             {r ? <Text style={{ color: theme.muted, fontSize: 12, flexShrink: 1 }}>{knowledgeLabel(r)}</Text> : null}
