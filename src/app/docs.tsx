@@ -26,11 +26,11 @@ export default function Docs() {
     try { await fn(); } catch (e: any) { setMsg(e?.message || 'Something went wrong. Try again.'); }
     setBusy('');
   };
-  const make = () => run('Writing your document…', async () => {
+  const make = () => run('Writing your detailed document…', async () => {
     if (!info.trim()) { setMsg('Add some info first: type it, paste it, or send me a chat answer.'); return; }
     setDoc(await fillDoc(info, tpl, extra));
   });
-  const pdf = () => run('Making the PDF…', async () => { setMsg(await savePdf(doc)); });
+  const pdf = () => run('Making the advanced PDF…', async () => { setMsg(await savePdf(doc)); });
   const asTemplate = () => run('Saving as a template…', async () => {
     const body = await templateFromDoc(doc);
     const name = namingTpl.trim() || (doc.match(/^#\s+(.+)$/m)?.[1] ?? 'My template');
@@ -62,11 +62,11 @@ export default function Docs() {
           <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back"><Text style={{ color: theme.soft, fontSize: 22 }}>‹</Text></Pressable>
           <Text style={{ color: theme.text, ...display(26) }}>Documents</Text>
         </View>
-        <Text style={{ color: theme.soft, fontSize: 14 }}>Give me any info and a template. I write the document and make a PDF you can send.</Text>
+        <Text style={{ color: theme.soft, fontSize: 14 }}>Drop in anything — notes, a chat answer, a photo description, numbers, whatever. I turn it into a detailed advanced PDF or the exact form you need.</Text>
 
         <Text style={{ color: theme.muted, fontSize: 12, letterSpacing: 1 }}>1 · TEMPLATE</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {[{ id: '', name: 'No template', icon: '✦', blurb: 'I decide the layout', body: '' } as Template, ...templates].map((t) => {
+          {[{ id: '', name: 'No template', icon: '✦', blurb: 'I decide the best detailed layout', body: '' } as Template, ...templates].map((t) => {
             const on = (tpl?.id ?? '') === t.id;
             return (
               <Pressable key={t.id || 'none'} onPress={() => setTpl(t.id ? t : null)} onLongPress={() => t.custom && remove(t)} accessibilityRole="button"
@@ -81,11 +81,11 @@ export default function Docs() {
         {templates.some((t) => t.custom) ? <Text style={{ color: theme.muted, fontSize: 12 }}>Press and hold one of your own templates to delete it.</Text> : null}
 
         <Text style={{ color: theme.muted, fontSize: 12, letterSpacing: 1 }}>2 · YOUR INFO</Text>
-        <TextInput value={info} onChangeText={setInfo} multiline placeholder="Type or paste anything: notes, a text thread, numbers, an email…"
+        <TextInput value={info} onChangeText={setInfo} multiline placeholder="Type or paste anything: notes, a text thread, numbers, an email, a photo description…"
           placeholderTextColor={theme.muted} style={{ ...box, minHeight: 130, textAlignVertical: 'top' }} />
-        <TextInput value={extra} onChangeText={setExtra} placeholder="Anything else? (tone, length, who it's for) optional" placeholderTextColor={theme.muted} style={box} />
+        <TextInput value={extra} onChangeText={setExtra} placeholder="Anything else? (tone, length, who it's for, style) optional" placeholderTextColor={theme.muted} style={box} />
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {btn('Make my document', make, true)}
+          {btn('Make detailed document', make, true)}
           {busy ? <ActivityIndicator color={theme.accent} /> : null}
           {busy ? <Text style={{ color: theme.soft, alignSelf: 'center' }}>{busy}</Text> : null}
         </View>
@@ -95,7 +95,7 @@ export default function Docs() {
             <Text style={{ color: theme.muted, fontSize: 12, letterSpacing: 1 }}>3 · YOUR DOCUMENT (edit anything)</Text>
             <TextInput value={doc} onChangeText={setDoc} multiline style={{ ...box, minHeight: 260, textAlignVertical: 'top', fontSize: 14 }} />
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              {btn('Make PDF', pdf, true)}
+              {btn('Make advanced PDF', pdf, true)}
               {btn('Copy text', async () => setMsg((await copyText(doc)) ? 'Copied.' : "Couldn't copy."))}
             </View>
             <TextInput value={namingTpl} onChangeText={setNamingTpl} placeholder="Name for a new template (optional)" placeholderTextColor={theme.muted} style={box} />
