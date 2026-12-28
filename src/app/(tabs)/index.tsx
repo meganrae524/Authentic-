@@ -42,14 +42,15 @@ import { ideasCommand, ideasSummary, triageIdeas } from '@/lib/ideas';
 import { imageAnswer, imageRequest } from '@/lib/imageGen';
 import { fillDoc, savePdf } from '@/lib/docs';
 import { useUserFlags } from '@/lib/userFlags';
+import { CARRIE_LOOK } from '@/lib/carrieLook';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
 
 // Extra tiles for people with the tester switch (set per email in the database).
 const TESTER_TILES: { title: string; sub: string; send?: string; href?: Href; color: string }[] = [
-  { title: 'Chat with Carrie', sub: 'File a case or talk it through', send: "Hi Carrie, I'd like to file a case. Can you help?", color: '#39FF14' },
-  { title: 'Podcast', sub: 'Host your show, Apple + Spotify feed', href: '/podcast', color: '#FF2E97' },
+  { title: 'Chat with Carrie', sub: 'File a case or talk it through', send: "Hi Carrie, I'd like to file a case. Can you help?", color: CARRIE_LOOK.chat },
+  { title: 'Podcast', sub: 'Host your show, Apple + Spotify feed', href: '/podcast', color: CARRIE_LOOK.podcast },
 ];
 
 const WHAT_IT_DOES = ['Ask anything', 'Talk out loud', 'Photos & files', 'Learns you', 'Replies in your voice', 'Investigates'];
@@ -560,7 +561,7 @@ export default function Chat() {
                   <Pressable key={s.title} onPress={() => { if (s.href) router.push(s.href); else if (s.send) send(s.send); }} disabled={busy}
                     style={({ pressed }) => ({
                       flexBasis: '47%', flexGrow: 1, maxWidth: 340,
-                      borderWidth: 1.5, borderColor: userFlags.neon ? s.color : theme.border, backgroundColor: pressed ? theme.raised : theme.surface,
+                      borderWidth: 1, borderColor: userFlags.neon ? s.color : theme.border, backgroundColor: pressed ? theme.raised : theme.surface,
                       borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14,
                     })}>
                     <Text style={{ color: userFlags.neon ? s.color : theme.text, fontSize: 15, fontWeight: '700' }}>{s.title}</Text>
