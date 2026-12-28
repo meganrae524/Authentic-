@@ -25,7 +25,13 @@ export async function listConversations(search = '', space: SpaceKey = 'all'): P
   }
   let q = supabase.from('conversations').select('id, title, updated_at, space').order('updated_at', { ascending: false }).limit(200);
   if (space !== 'all') q = q.eq('space', space);
-  if (search.trim()) q = q.ilike('title', `%${search.trim().replace(/[%,()]/g, '')}%`);
+  if (search.trim()) {
+    const term = search.trim().replace(/[%,()*]/g, '');
+    // Match the title or any message inside the chat.
+    const { data: hits } = await supabase.from('messages').select('conversation_id').ilike('content', `%${term}%`).limit(300);
+    const ids = [...new Set((hits ?? []).map((h: { conversation_id: string }) => h.conversation_id))];
+    q = q.or(ids.length ? `title.ilike.%${term}%,id.in.(${ids.join(',')})` : `title.ilike.%${term}%`);
+  }
   const { data, error } = await q;
   if (error) throw error;
   return data ?? [];
