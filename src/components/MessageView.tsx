@@ -33,7 +33,7 @@ export type Message =
   | { id: string; role: 'user'; content: string; files?: MessageFile[] }
   | { id: string; role: 'assistant'; content: string; reply?: AuthenticReply; error?: boolean; streaming?: boolean; status?: string; depth?: number; agent?: Task; threads?: Task[] };
 
-export function MessageView({ m, latest = false, focus = false, tint, onReply, onQuotePress, onAgentApprove, onAgentSkip }: {
+export function MessageView({ m, latest = false, focus = false, tint, onReply, onQuotePress, onAgentApprove, onAgentSkip, onRegenerate }: {
   m: Message;
   /** The newest answer gets "Did that land?". */
   latest?: boolean;
@@ -48,6 +48,8 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
   /** Agent mode: tap Approve / Skip on steps that wait for you. */
   onAgentApprove?: (taskId: string, ids?: string[]) => void;
   onAgentSkip?: (taskId: string, ids: string[]) => void;
+  /** Regenerate this assistant reply. */
+  onRegenerate?: (messageId: string) => void;
 }) {
   const { theme } = useTheme();
   const [sheet, setSheet] = useState(false);
@@ -173,6 +175,13 @@ export function MessageView({ m, latest = false, focus = false, tint, onReply, o
             {DOCS_ENABLED && m.content.length > 80 ? <ActionChip label="PDF" onPress={() => router.push({ pathname: '/docs', params: { text: m.content } })} icon={<Text style={{ color: theme.soft, fontSize: 13 }}>▤</Text>} /> : null}
             <ActionChip label="Select text" onPress={() => setSelecting(true)} icon={<SelectIcon color={theme.soft} />} />
             <ActionChip label="Report" onPress={() => setReporting(true)} icon={<FlagIcon color={theme.soft} />} />
+            {onRegenerate && (
+              <ActionChip 
+                label="Regenerate" 
+                onPress={() => onRegenerate(m.id)} 
+                icon={<Text style={{ color: theme.soft, fontSize: 14, fontWeight: '700' }}>⟳</Text>} 
+              />
+            )}
             {r ? <Text style={{ color: theme.muted, fontSize: 12, flexShrink: 1 }}>{knowledgeLabel(r)}</Text> : null}
           </View>
           {r?.found?.length ? (
