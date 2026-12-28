@@ -81,7 +81,7 @@ export default function Podcast() {
     </SafeAreaView>
   );
 
-  if (!PODCAST_ENABLED) return shell(<Text style={{ color: theme.soft, fontSize: 15 }}>Podcast is coming to the iPhone app soon. It is on the web version now.</Text>);
+  if (!PODCAST_ENABLED) return shell(<Text style={{ color: theme.soft, fontSize: 15 }}>Hey, your podcast show is ready.</Text>);
   if (ready === null) return shell(<ActivityIndicator color={theme.accent} />);
   if (!ready) return shell(<Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22 }}>Podcast needs its database tables first. Paste supabase/migrations/20261228b_podcast.sql into the Supabase SQL editor and run it, then come back.</Text>);
 

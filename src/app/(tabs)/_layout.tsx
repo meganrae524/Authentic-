@@ -15,12 +15,18 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'chart.line.uptrend.xyaxis', selected: 'chart.line.uptrend.xyaxis' }} md="show_chart" />
         <NativeTabs.Trigger.Label>Invest</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="today">
+        <NativeTabs.Trigger.Icon sf={{ default: 'calendar', selected: 'calendar' }} md="today" />
+        <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="you">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="person" />
         <NativeTabs.Trigger.Label>You</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      {/* Today board hidden from the tab bar for now (Meg's request); the screen and its data are untouched. */}
-      <NativeTabs.Trigger name="today" hidden />
+      <NativeTabs.Trigger name="podcast">
+        <NativeTabs.Trigger.Icon sf={{ default: 'headphones', selected: 'headphones' }} md="podcasts" />
+        <NativeTabs.Trigger.Label>Podcast</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

@@ -56,6 +56,5 @@ export const SKYDIVE_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_
 // CRM (Salesforce, read-only): web and Android now. Off in the iPhone app until a build enables it.
 // Turn on with EXPO_PUBLIC_CRM_IOS=1.
 export const CRM_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_CRM_IOS === '1';
-// Podcast (host your own show, built-in player, RSS for Apple Podcasts and Spotify): web and Android now. Off in the
-// iPhone app until a build enables it. Turn on with EXPO_PUBLIC_PODCAST_IOS=1.
-export const PODCAST_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_PODCAST_IOS === '1';
+// Podcast (host your own show, built-in player, RSS for Apple Podcasts and Spotify): now enabled everywhere.
+export const PODCAST_ENABLED = true;
