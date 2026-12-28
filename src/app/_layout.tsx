@@ -118,6 +118,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="leads" />
               <Stack.Screen name="replies" />
               <Stack.Screen name="osint" />
+              <Stack.Screen name="livemap" />
               <Stack.Screen name="work" />
               <Stack.Screen name="crm" />
               <Stack.Screen name="workspace" />
