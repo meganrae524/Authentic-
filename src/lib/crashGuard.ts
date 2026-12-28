@@ -34,3 +34,31 @@ if (eu?.setGlobalHandler) {
 }
 // Storage for the saved message (after the handler, so a problem loading it can't stop the handler existing).
 try { require('expo-sqlite/localStorage/install'); } catch { /* ignore: the message just isn't saved */ }
+
+// ---- Web only: a page left open across an update ----
+// Every update gives the app's files new names and removes the old ones. A page that was open during one asks for a file
+// that's gone ("Loading module ... failed"). That isn't a bug: loading the page again fixes it, so do that on its own.
+const RELOAD_KEY = 'authentic.staleReloadAt';
+export function isStaleBundle(text: string | null | undefined): boolean {
+  return !!text && /Loading module .* failed|Loading chunk .* failed|ChunkLoadError|Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(text);
+}
+/** Reload the page to pick up the newest version. Once per minute at most, so it can never loop. Returns true if it reloaded. */
+export function reloadForNewVersion(force = false): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.location?.reload) return false;
+    const last = Number(localStorage.getItem(RELOAD_KEY) || 0);
+    if (!force && Date.now() - last < 60_000) return false;
+    localStorage.setItem(RELOAD_KEY, String(Date.now()));
+    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+    window.location.reload();
+    return true;
+  } catch { return false; }
+}
+try {
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('unhandledrejection', (ev: PromiseRejectionEvent) => {
+      const r = ev.reason as { message?: string } | string | undefined;
+      if (isStaleBundle(typeof r === 'string' ? r : r?.message)) reloadForNewVersion();
+    });
+  }
+} catch { /* ignore */ }
