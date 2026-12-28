@@ -42,6 +42,14 @@
         "EXPO_PUBLIC_KNOW_IOS": "1",
         "EXPO_PUBLIC_DAY_IOS": "1",
         "EXPO_PUBLIC_CRM_IOS": "1",
+        "EXPO_PUBLIC_EWAY_IOS": "1",
+        "EXPO_PUBLIC_FRIENDS_IOS": "1",
+        "EXPO_PUBLIC_HEALTH_IOS": "1",
+        "EXPO_PUBLIC_MAIL_IOS": "1",
+        "EXPO_PUBLIC_PODCAST_IOS": "1",
+        "EXPO_PUBLIC_SKYDIVE_IOS": "1",
+        "EXPO_PUBLIC_VAULT_IOS": "1",
+        "EXPO_PUBLIC_MODEL_PICKER_IOS": "1",
         "EXPO_PUBLIC_AI_CONSENT_IOS": "1"
       }
     }

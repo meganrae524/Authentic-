@@ -17,6 +17,13 @@ on:
         description: Send the build to Apple (TestFlight)
         type: boolean
         default: true
+      profile:
+        description: "testflight = every new feature switched on, for your own iPhone. production = what Apple reviews."
+        type: choice
+        options:
+          - testflight
+          - production
+        default: testflight
 
 concurrency:
   group: ios-release-cloud
@@ -48,7 +55,7 @@ jobs:
       - name: Build on Expo's cloud (waits until it's done)
         id: build
         run: |
-          eas build --platform ios --profile production --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          eas build --platform ios --profile ${{ inputs.profile || 'production' }} --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
           BUILD_ID=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log((Array.isArray(b)?b[0]:b).id)' "$RUNNER_TEMP/build.json")
           echo "Build: $BUILD_ID"
           echo "id=$BUILD_ID" >> "$GITHUB_OUTPUT"
