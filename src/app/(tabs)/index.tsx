@@ -40,6 +40,7 @@ import { agentGoal, continueAgent, resumeAgent, runAgent, saveAgentTurn, summari
 import { isOwner } from '@/lib/plan';
 import { ideasCommand, ideasSummary, triageIdeas } from '@/lib/ideas';
 import { imageAnswer, imageRequest } from '@/lib/imageGen';
+import { fillDoc, savePdf } from '@/lib/docs';
 
 let idCounter = 0;
 const newId = (kind: string) => `${kind}${Date.now()}-${++idCounter}`;
@@ -441,6 +442,29 @@ export default function Chat() {
   };
   const stagePanel = STAGE ? <StagePanel {...stageProps} /> : null;
 
+  const makeDoc = async () => {
+    if (busy) return;
+    const last = messagesRef.current[messagesRef.current.length - 1];
+    if (!last || last.role !== 'assistant') {
+      setMessages((prev) => [...prev, { id: newId('a'), role: 'assistant', content: "Send me something first and I'll turn it into a clean document for you." }]);
+      return;
+    }
+    const aid = newId('a');
+    stick.current = true;
+    setMessages((prev) => [...prev, { id: aid, role: 'assistant', content: '', streaming: true, status: 'Making a document…' }]);
+    setBusy(true);
+    try {
+      const filled = await fillDoc(last.content, null);
+      const note = await savePdf(filled);
+      setMessages((prev) => prev.map((m) => m.id === aid ? { ...m, streaming: false, content: `${filled}\n\n${note}` } : m));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Something went wrong.';
+      setMessages((prev) => prev.map((m) => m.id === aid ? { ...m, streaming: false, content: `Couldn't make the document. ${msg}`, error: true } : m));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, paddingTop: WEB_TAB_INSET }} edges={['top']}>
       {/* Top bar: new chat · logo + what it is · menu (chats + settings) */}
@@ -616,6 +640,7 @@ export default function Chat() {
               focus={focus}
               voiceStyle={voiceStyle}
               onVoiceStyle={(v) => { setVoiceStyle(v); feelPrefs.setVoiceStyle(v); }}
+              onMakeDoc={makeDoc}
             />
           </View>
         </View>

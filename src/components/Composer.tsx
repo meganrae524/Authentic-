@@ -50,6 +50,8 @@ export function Composer(props: {
   /** "Do it for me" toggle: the next message runs as a task (Authentic does it itself, step by step). */
   doIt?: boolean;
   onToggleDoIt?: () => void;
+  /** Make the last answer into a clean PDF document. */
+  onMakeDoc?: () => void;
 }) {
   const { theme } = useTheme();
   const [text, setText] = useState('');
@@ -356,6 +358,23 @@ export function Composer(props: {
           {SHOW_MODEL_PICKER ? <ModelPicker model={props.model} effort={props.effort} onChange={props.onPick} /> : (
             <DepthDial value={props.effort} onChange={(e) => props.onPick(props.model, e)} />
           )}
+          {props.onMakeDoc ? (
+            <Pressable
+              onPress={props.onMakeDoc}
+              accessibilityRole="button"
+              accessibilityLabel="Turn last answer into a PDF"
+              hitSlop={6}
+              style={({ pressed }) => ({
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: pressed ? theme.raised : theme.surface,
+                borderWidth: 1,
+                borderColor: theme.border,
+              })}>
+              <Text style={{ color: theme.accent, fontSize: 13, fontWeight: '600' }}>PDF</Text>
+            </Pressable>
+          ) : null}
         </View>
         {showVoice ? (
           <Pressable
