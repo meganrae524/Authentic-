@@ -58,3 +58,5 @@ export const SKYDIVE_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_
 export const CRM_ENABLED = Platform.OS !== 'ios' || process.env.EXPO_PUBLIC_CRM_IOS === '1';
 // Podcast (host your own show, built-in player, RSS for Apple Podcasts and Spotify): now enabled everywhere.
 export const PODCAST_ENABLED = true;
+// Documents (templates + PDFs from any info): built on-device with no native code, so it ships to iPhone over the air.
+export const DOCS_ENABLED = true;
