@@ -178,6 +178,16 @@ export async function openFileUrl(path: string) {
   return data.signedUrl;
 }
 
+/** Signed urls for many files at once (thumbnails), keyed by path. */
+export async function signedUrls(paths: string[]): Promise<Record<string, string>> {
+  if (!paths.length) return {};
+  const { data, error } = await supabase.storage.from('files').createSignedUrls(paths, 3600);
+  if (error) throw error;
+  const out: Record<string, string> = {};
+  for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  return out;
+}
+
 export async function deleteFile(path: string) {
   const { error } = await supabase.storage.from('files').remove([path]);
   if (error) throw error;

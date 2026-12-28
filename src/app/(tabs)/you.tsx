@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
 // You: everything Authentic knows about you (memories you can see, edit and delete) and your files.
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { WEB_TAB_INSET } from '@/lib/layout';
 import { addMemory, deleteMemory, listMemories, updateMemory, type MemoryRow, CATEGORY_NAMES } from '@/lib/memories';
-import { deleteFile, listFiles, openFileUrl, type StoredFile } from '@/lib/attach';
+import { FileViewer, type ViewerItem } from '@/components/FileViewer';
+import { deleteFile, listFiles, openFileUrl, signedUrls, type StoredFile } from '@/lib/attach';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
 
@@ -15,6 +16,8 @@ export default function You() {
   const { theme } = useTheme();
   const [mems, setMems] = useState<MemoryRow[] | null>(null);
   const [files, setFiles] = useState<StoredFile[] | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [viewing, setViewing] = useState<ViewerItem | null>(null);
   const [newText, setNewText] = useState('');
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
   const [msg, setMsg] = useState('');
@@ -24,6 +27,8 @@ export default function You() {
     const [m, f] = await Promise.all([listMemories().catch(() => null), listFiles().catch(() => null)]);
     setMems(m ?? []);
     setFiles(f ?? []);
+    const imgs = (f ?? []).filter((x) => x.type.startsWith('image/')).map((x) => x.path);
+    signedUrls(imgs).then(setThumbs).catch(() => {});
     if (!m) setMsg("Couldn't load your memories. Pull down to try again.");
   }, []);
 
@@ -137,11 +142,21 @@ export default function You() {
         {files?.length ? (
           <View style={{ backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, overflow: 'hidden' }}>
             {files.map((f, i) => (
-              <View key={f.path} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: i ? 1 : 0, borderTopColor: theme.border, paddingVertical: 12, paddingHorizontal: 14 }}>
-                <Text style={{ fontSize: 18 }}>{f.type.startsWith('image/') ? '🖼' : '📄'}</Text>
-                <Pressable style={{ flex: 1 }} onPress={async () => { try { Linking.openURL(await openFileUrl(f.path)); } catch { setMsg("Couldn't open that file."); } }}>
-                  <Text numberOfLines={1} style={{ color: theme.text, fontSize: 15 }}>{f.name}</Text>
-                  <Text style={{ color: theme.muted, fontSize: 12 }}>{f.size ? `${Math.max(1, Math.round(f.size / 1024))} KB` : ''}</Text>
+              <View key={f.path} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: i ? 1 : 0, borderTopColor: theme.border, paddingVertical: 10, paddingHorizontal: 14 }}>
+                <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityRole="button" accessibilityLabel={`Open ${f.name}`}
+                  onPress={async () => { try { setViewing({ name: f.name, type: f.type, url: thumbs[f.path] ?? (await openFileUrl(f.path)) }); } catch { setMsg("Couldn't open that file."); } }}>
+                  {f.type.startsWith('image/') && thumbs[f.path] ? (
+                    <Image source={{ uri: thumbs[f.path] }} style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: theme.raised }} />
+                  ) : (
+                    <View style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: theme.raised, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 22 }}>{f.type.startsWith('image/') ? '🖼' : '📄'}</Text>
+                    </View>
+                  )}
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ color: theme.text, fontSize: 15 }}>{f.name}</Text>
+                    <Text style={{ color: theme.muted, fontSize: 12 }}>{f.size ? `${Math.max(1, Math.round(f.size / 1024))} KB` : ''}</Text>
+                  </View>
+                  <Text style={{ color: theme.muted, fontSize: 18 }}>›</Text>
                 </Pressable>
                 <Pressable onPress={() => confirm(`Delete ${f.name}?`, async () => {
                   try { await deleteFile(f.path); setFiles((all) => (all ?? []).filter((x) => x.path !== f.path)); } catch { setMsg("Couldn't delete that file."); }
@@ -153,6 +168,7 @@ export default function You() {
           </View>
         ) : null}
       </ScrollView>
+      <FileViewer item={viewing} onClose={() => setViewing(null)} />
     </SafeAreaView>
   );
 }

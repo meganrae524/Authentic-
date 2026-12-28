@@ -3,6 +3,7 @@
 // Authentic's: open text on the left (like Claude), streaming in as it's written,
 // with Copy / Select text, a small label and tappable sources underneath.
 // Press and hold any message (yours or Authentic's) to copy it or select part of it.
+import { FileViewer, type ViewerItem } from '@/components/FileViewer';
 import { useEffect, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -361,13 +362,12 @@ function SentFile({ f }: { f: MessageFile }) {
     return () => { on = false; };
   }, [image, f.uri, f.path]);
 
+  const [viewing, setViewing] = useState<ViewerItem | null>(null);
   const open = async () => {
     try {
       // A saved copy opens anywhere; a local preview only opens if the browser/phone can show it directly.
       const url = f.path ? await openFileUrl(f.path) : src && !src.startsWith('data:') ? src : '';
-      if (!url) return;
-      if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
-      else await Linking.openURL(url);
+      if (url) setViewing({ name: f.name, type: f.type, url });
     } catch {}
   };
   const canOpen = !!f.path || (!!src && !src.startsWith('data:'));
@@ -376,6 +376,7 @@ function SentFile({ f }: { f: MessageFile }) {
     return (
       <Pressable onPress={open} disabled={!canOpen} accessibilityRole={canOpen ? 'button' : 'image'} accessibilityLabel={canOpen ? `Open ${f.name}` : f.name}>
         <Image source={{ uri: src }} style={{ width: 120, height: 120, borderRadius: 14 }} />
+        <FileViewer item={viewing} onClose={() => setViewing(null)} />
       </Pressable>
     );
   }
@@ -384,6 +385,7 @@ function SentFile({ f }: { f: MessageFile }) {
       style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? theme.raised : theme.surface, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: theme.border })}>
       <Text style={{ fontSize: 16 }}>{image ? '🖼️' : '📄'}</Text>
       <Text numberOfLines={1} style={{ color: theme.text, fontSize: 13, maxWidth: 160 }}>{f.name}</Text>
+      <FileViewer item={viewing} onClose={() => setViewing(null)} />
     </Pressable>
   );
 }
