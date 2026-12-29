@@ -188,6 +188,7 @@ jobs:
           # Pasted chat replies are not requests (Authentic's own suggestions, with or without an "/addbuild" line in them, were
           # never confirmed by the owner). Anything that reads like Authentic talking, a quote, or an essay is turned away.
           if head -c 1 ../request.txt | grep -q '>' \
+            || head -c 80 ../request.txt | grep -qiE '^[[:space:]]*Give 3 very short follow-ups' \
             || grep -q '/addbuild' ../request.txt \
             || head -c 220 ../request.txt | tr 'A-Z' 'a-z' | grep -qE "^[[:space:]]*(yeah|yes|no|sure|okay|ok|got it|i hear|i get|here'?s|here is|honestly|that'?s|it looks|it'?s|you'?re|great|totally|absolutely|i can'?t|i can|i'?ve|i'?ll|i'?m|sorry|thanks|thank you)\\b" \
             || grep -qiE "press and hold your message|tap add to build list|menu → build list|i can't push changes|copy and paste this command|i've added this|on your build list" ../request.txt \
