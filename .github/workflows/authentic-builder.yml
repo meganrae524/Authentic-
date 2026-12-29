@@ -185,6 +185,15 @@ jobs:
           export GROQ_API_KEY GEMINI_API_KEY
           if [ -n "$GEMINI_API_KEY" ]; then MODEL="$BUILDER_MODEL"; else MODEL="groq/openai/gpt-oss-120b"; fi
           GROQ_API_KEY=$(printf %s "$GROQ_API_KEY" | grep -oE 'gsk_[A-Za-z0-9]+' | head -1 || true); export GROQ_API_KEY  # pasted keys can carry extra text
+          # Pasted chat replies are not requests (Authentic's own suggestions, with or without an "/addbuild" line in them, were
+          # never confirmed by the owner). Anything that reads like Authentic talking, a quote, or an essay is turned away.
+          if head -c 1 ../request.txt | grep -q '>' \
+            || grep -q '/addbuild' ../request.txt \
+            || head -c 220 ../request.txt | tr 'A-Z' 'a-z' | grep -qE "^[[:space:]]*(yeah|yes|no|sure|okay|ok|got it|i hear|i get|here'?s|here is|honestly|that'?s|it looks|it'?s|you'?re|great|totally|absolutely|i can'?t|i can|i'?ve|i'?ll|i'?m|sorry|thanks|thank you)\\b" \
+            || grep -qiE "press and hold your message|tap add to build list|menu → build list|i can't push changes|copy and paste this command|i've added this|on your build list" ../request.txt \
+            || { [ "$(wc -c < ../request.txt)" -gt 1800 ] && ! grep -qE 'src/|supabase/' ../request.txt; }; then
+            echo "Looks like a pasted chat reply, not a request"; echo "result=vague" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           {
             echo "You are building a change to Authentic, an Expo SDK 58 / React Native 0.88 app (Expo Router, TypeScript)."
             echo "The request, from the app's owner:"
@@ -202,8 +211,6 @@ jobs:
           } > ../prompt.txt
           # Free tiers have daily limits per model, so if one is used up, try the next.
           XAI_FIRST=""; [ -n "$XAI_API_KEY" ] && XAI_FIRST="xai/grok-4.20-0309-non-reasoning xai/grok-4.7"  # paid key: builder runs on its own pool, never sharing chat's free quota
-          # Pasted chat text (quoted replies, long essays) is not a change to build.
-          if head -c 1 ../request.txt | grep -q '>' || { [ "$(wc -c < ../request.txt)" -gt 1800 ] && ! grep -qE 'src/|supabase/' ../request.txt; }; then echo "result=vague" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Hand aider the files most likely to need editing (it only edits files it is given). Fewer for Groq (8k tokens a minute).
           node scripts/builder-pick.mjs ../request.txt ../appmap.txt 8 > ../files.txt
           head -3 ../files.txt > ../files-small.txt
@@ -244,6 +251,11 @@ jobs:
           fi
           # Even for a color request, the default theme must stay Olive + baby pink.
           if ! grep -q "DEFAULT_THEME = 'classic'" src/lib/theme.tsx; then echo "Default theme changed, rejecting"; echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Wider guard: no removing menu items, screens, tabs or files, and nothing too big for one request.
+          if ! node scripts/builder-guard.mjs ../request.txt > ../guard.txt; then
+            echo "Guard rejected the change: $(cat ../guard.txt)"; git checkout -q -- . ; git clean -fdq src assets supabase/functions
+            echo "result=guard" >> "$GITHUB_OUTPUT"; echo "guard_reason=$(head -c 200 ../guard.txt)" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           # Names of backend functions this change touched (deployed after the merge).
           grep -oE 'supabase/functions/[a-z0-9-]+/' ../changed.txt | cut -d/ -f3 | sort -u | tr '\n' ' ' > ../fns.txt || true
           echo "fns=$(cat ../fns.txt)" >> "$GITHUB_OUTPUT"
@@ -332,12 +344,14 @@ jobs:
           PREVIEW: ${{ steps.preview.outputs.url }}
           MERGED: ${{ steps.merge.outputs.merged }}
           TRIED: ${{ steps.code.outputs.models_tried }}
+          GUARD: ${{ steps.code.outputs.guard_reason }}
         run: |
           id="${{ steps.next.outputs.id }}"
           case "$RESULT" in
             ok)      if [ "$MERGED" = yes ]; then status=shipped; summary="Built, checked and put live. Changed: $(tail -1 stat.txt 2>/dev/null). Web and any backend change deploy within a few minutes; phones get it on the next update."; else status=ready; summary="Built and checked, but it couldn't merge by itself. Changed: $(tail -1 stat.txt 2>/dev/null)."; fi ;;
-            vague)   status=failed; summary="That looked like pasted text or a conversation rather than a change to the app, so nothing was built." ;;
+            vague)   status=failed; summary="That looked like a pasted chat reply rather than your own request, so nothing was built. Type what you want changed in your own words (or /addbuild and the change) and it will be built." ;;
             nothing) status=failed; summary="The free AI engines tried ($TRIED of them) but didn't produce a change for this one. Nothing was changed. It may need a human builder or a smaller, more specific ask." ;;
+            guard)   status=failed; summary="Stopped on purpose: $GUARD. Nothing was changed. Ask for it in smaller steps, or ask a human builder." ;;
             outside) status=failed; summary="This one needs changes outside the app screens (server or build settings), so it's been passed to a human builder." ;;
             broken)  status=failed; summary="The builder's first try broke a check, so nothing was changed. It's been passed to a human builder." ;;
             *)       status=failed; summary="The builder hit a problem before finishing. It's been passed to a human builder." ;;
