@@ -236,6 +236,14 @@ jobs:
           if [ ! -s ../changed.txt ]; then echo "result=nothing" >> "$GITHUB_OUTPUT"; exit 0; fi
           if grep -vE '^.. (src|assets|supabase/functions)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
           if grep -E '^.. supabase/functions/(builder|stripe-webhook|delete-account)/' ../changed.txt; then echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Theme guard: the colors are Meg's signature (olive + baby pink). Only a request that is about colors/themes may touch the theme file.
+          if grep -E '^.. src/lib/theme\.tsx' ../changed.txt && ! grep -qiE 'colou?r|theme|palette|accent|dark mode|light mode|olive|pink|purple|blue|green' ../request.txt; then
+            echo "Request is not about colors, undoing the theme change"; git checkout -q -- src/lib/theme.tsx
+            git status --porcelain | grep -v '\.aider' > ../changed.txt || true
+            if [ ! -s ../changed.txt ]; then echo "result=nothing" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
+          # Even for a color request, the default theme must stay Olive + baby pink.
+          if ! grep -q "DEFAULT_THEME = 'classic'" src/lib/theme.tsx; then echo "Default theme changed, rejecting"; echo "result=outside" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Names of backend functions this change touched (deployed after the merge).
           grep -oE 'supabase/functions/[a-z0-9-]+/' ../changed.txt | cut -d/ -f3 | sort -u | tr '\n' ' ' > ../fns.txt || true
           echo "fns=$(cat ../fns.txt)" >> "$GITHUB_OUTPUT"
