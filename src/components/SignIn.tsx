@@ -30,7 +30,7 @@ export default function SignIn() {
 
   const go = async () => {
     if (!email.trim() || password.length < 6) {
-      setMsg('I need your email and a password of at least 6 characters to get you in.');
+      setMsg('Enter your email and a password of at least 6 characters.');
       return;
     }
     setBusy(true);
@@ -78,12 +78,10 @@ export default function SignIn() {
             </Breathing>
 
             <Text style={{ color: theme.text, fontFamily: serif, fontSize: 32, lineHeight: 40, textAlign: 'center', marginTop: 18 }}>
-              {signingIn ? 'Welcome back.' : 'Nice to meet you.'}
+              {signingIn ? 'Sign in' : 'Create your account'}
             </Text>
             <Text style={{ color: theme.soft, fontSize: 16, lineHeight: 25, textAlign: 'center', marginTop: 12, opacity: 0.9 }}>
-              {signingIn
-                ? 'I\u2019ve been keeping everything right where you left it. Take your time.'
-                : 'No forms about your feelings. Just an email and a password, and we\u2019ll go from there at your pace.'}
+              {signingIn ? 'Use your email and password.' : 'Just an email and a password.'}
             </Text>
 
             <View style={{ marginTop: 30 }} />
@@ -98,7 +96,7 @@ export default function SignIn() {
                 style={{ backgroundColor: theme.accent, borderRadius: 999, paddingVertical: 16, alignItems: 'center', marginTop: 4, borderWidth: 1, borderColor: theme.accentRing }}
               >
                 {busy ? <ActivityIndicator color={theme.onAccent} /> : (
-                  <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '700' }}>{mode === 'in' ? 'Come on in' : 'Create my Authentic'}</Text>
+                  <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '700' }}>{mode === 'in' ? 'Sign in' : 'Create account'}</Text>
                 )}
               </Pressable>
               {mode === 'in' && (
@@ -108,7 +106,7 @@ export default function SignIn() {
               )}
               <Pressable onPress={() => setMode(mode === 'in' ? 'up' : 'in')} style={{ alignItems: 'center', paddingVertical: 8 }}>
                 <Text style={{ color: theme.muted, fontSize: 14 }}>
-                  {mode === 'in' ? 'First time here? ' : 'Already have one? '}
+                  {mode === 'in' ? 'New here? ' : 'Already have one? '}
                   <Text style={{ color: theme.accent, fontWeight: '600' }}>{mode === 'in' ? 'Create an account' : 'Sign in'}</Text>
                 </Text>
               </Pressable>
