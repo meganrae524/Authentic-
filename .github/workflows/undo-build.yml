@@ -1,0 +1,40 @@
+# Undo a change the Authentic builder made. Run it: GitHub -> Actions -> "Undo a build" -> Run workflow (works from the
+# GitHub app on your phone). Leave the box empty to undo the builder's most recent change, or paste a commit id.
+# It adds one new commit that reverses that change (nothing is erased), then puts the web app and phones back.
+name: Undo a build
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to undo (empty = the builder's latest change)
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  undo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 100
+      - name: Revert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          git config user.name "Authentic builder"
+          git config user.email "builder@users.noreply.github.com"
+          sha="$COMMIT"
+          if [ -z "$sha" ]; then sha=$(git log --author="Authentic builder" --format=%H -n 1); fi
+          [ -n "$sha" ] || { echo "No builder change found to undo."; exit 1; }
+          echo "Undoing: $(git log -1 --format='%h %s' "$sha")"
+          git revert --no-edit "$sha"
+          git push origin HEAD:main
+          gh workflow run web-deploy.yml --ref main || true
+          gh workflow run phone-update.yml --ref main -f message="Undo: $(git log -1 --format=%s "$sha" | head -c 50)" || true

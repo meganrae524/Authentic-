@@ -267,6 +267,10 @@ jobs:
             for f in $(cat ../fns.txt); do deno check --node-modules-dir=auto "supabase/functions/$f/index.ts" >> ../check.log 2>&1 || deno_ok=false; done
             [ "$deno_ok" = true ] || return 1
             npx tsc --noEmit >> ../check.log 2>&1 || return 1
+            # The app must still bundle (this is what the web and phone builds do), so a change that breaks startup never ships.
+            if git status --porcelain | grep -v '\.aider' | grep -qE '^.. src/'; then
+              npx expo export -p web --output-dir /tmp/smoke-export >> ../check.log 2>&1 || { echo "app failed to bundle" >> ../check.log; return 1; }
+            fi
             lintfiles=$(git status --porcelain | grep -v '\.aider' | sed 's/^...//' | grep -E '^src/.*\.tsx?$' | tr '\n' ' ')
             [ -z "$lintfiles" ] || eslint_out=$(npx eslint $lintfiles 2>&1) || { echo "$eslint_out" | grep -q ' error ' && { echo "$eslint_out" >> ../check.log; return 1; }; }
             return 0
