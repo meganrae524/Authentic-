@@ -13,26 +13,55 @@ import { currentIcon, setIcon } from './appIcon';
 import { prefs } from './localPrefs';
 
 export const BASES = {
-  neutral:  { bg: '#1C1C1E', surface: '#2C2C2E', raised: '#3A3A3C', text: '#F2F2F7', soft: '#E5E5EA', muted: '#8E8E93' },
-  light:    { bg: '#F2F2F7', surface: '#FFFFFF', raised: '#F2F2F7', text: '#1C1C1E', soft: '#3A3A3C', muted: '#8E8E93' },
+  olive:    { bg: '#2B3324', surface: '#353F2C', raised: '#3F4A35', text: '#F3EFE6', soft: '#E4E0D6', muted: '#9AA38E' },
+  moss:     { bg: '#232B22', surface: '#2E382C', raised: '#38432F', text: '#F2EFE4', soft: '#E0DED2', muted: '#94A08D' },
+  espresso: { bg: '#2A221D', surface: '#362C26', raised: '#41352E', text: '#F5EEE6', soft: '#E6DDD3', muted: '#A39385' },
+  deepOlive: { bg: '#1E2518', surface: '#273020', raised: '#303A28', text: '#F2EFE4', soft: '#E0DED2', muted: '#98A08A' },
+  greyOlive: { bg: '#2D3128', surface: '#373B31', raised: '#41463A', text: '#F0EFEA', soft: '#DEDDD7', muted: '#9EA196' },
+  sageOlive: { bg: '#343C2C', surface: '#3E4735', raised: '#48523E', text: '#F3F1E8', soft: '#E2E0D6', muted: '#A7AE98' },
+  charcoal: { bg: '#262824', surface: '#30332E', raised: '#3A3D37', text: '#F1EFEA', soft: '#DFDDD7', muted: '#999B92' },
 } as const;
 
 export const ACCENTS = {
-  indigo:   { c: '#5E5CE6', on: '#FFFFFF' },
-  teal:     { c: '#30D158', on: '#000000' },
+  babyPink:      { c: '#F4B6C2', on: '#3A1F27' },
+  blush:         { c: '#E8C4BC', on: '#3A2420' },
+  dustyRose:     { c: '#C98B8B', on: '#2E1414' },
+  mauve:         { c: '#B88A9E', on: '#2B1520' },
+  terracotta:    { c: '#C66B4E', on: '#FFF1EA' },
+  clay:          { c: '#B8765A', on: '#FFF1EA' },
+  amberOrange:   { c: '#D9762B', on: '#2E1704' },
+  burntOrange:   { c: '#C2602A', on: '#FFF3E8' },
+  honey:         { c: '#D9A441', on: '#2E1F04' },
+  champagneGold: { c: '#D6BE8A', on: '#2E2410' },
+  cream:         { c: '#EFE6D2', on: '#2B2618' },
+  sand:          { c: '#CDB99A', on: '#2B2216' },
+  sage:          { c: '#A9B79A', on: '#1E2618' },
+  eucalyptus:    { c: '#8FA89B', on: '#15231C' },
+  latteBrown:    { c: '#B8916B', on: '#21170E' },
+  oliveGreen:    { c: '#8E9566', on: '#1A1D10' },
+  cocoaBrown:    { c: '#9C6A44', on: '#FFF4EA' },
+  sageGray:      { c: '#A9AFA0', on: '#1F231A' },
+  lavenderHaze:  { c: '#B9AEC9', on: '#231C2E' },
+  steel:         { c: '#A9B5BF', on: '#151C22' },
+  sageGlow:      { c: '#AFC79E', on: '#18220F' },
+  skyBlue:       { c: '#9CC7E8', on: '#10212F' },
+  dustyBlue:     { c: '#9DB3C7', on: '#131D28' },
+  blackCream:    { c: '#141612', on: '#F3EFE6', ring: 'rgba(243,239,230,0.45)' },
 } as const;
 
 type BaseKey = keyof typeof BASES;
 type AccentKey = keyof typeof ACCENTS;
 
 export const THEME_CHOICES = [
-  { id: 'classic', label: 'Neutral Dark', base: 'neutral' as BaseKey, accent: 'indigo' as AccentKey },
-  { id: 'light', label: 'Neutral Light', base: 'light' as BaseKey, accent: 'teal' as AccentKey },
+  { id: 'classic', label: 'Olive + baby pink', base: 'olive' as BaseKey, accent: 'babyPink' as AccentKey },
+  { id: 'espresso', label: 'Espresso + champagne gold', base: 'espresso' as BaseKey, accent: 'champagneGold' as AccentKey },
+  { id: 'sageSky', label: 'Sage olive + sky blue', base: 'sageOlive' as BaseKey, accent: 'skyBlue' as AccentKey },
+  { id: 'charcoalSage', label: 'Charcoal olive + sage', base: 'charcoal' as BaseKey, accent: 'sageGlow' as AccentKey },
 ] as const;
 
 export const DEFAULT_THEME = 'classic';
 // Older saved choices that no longer exist land on today's equivalents.
-const RENAMED: Record<string, string> = { pick: 'classic', amber: 'classic', earth: 'classic', forest: 'classic', olive: 'classic', greyOliveDusty: 'classic', forestSteel: 'classic' };
+const RENAMED: Record<string, string> = { pick: 'classic', amber: 'classic', earth: 'classic', forest: 'classic', olive: 'classic', greyOliveDusty: 'sageSky', forestSteel: 'charcoalSage' };
 
 export type ThemeId = (typeof THEME_CHOICES)[number]['id'];
 
@@ -56,7 +85,7 @@ export interface Theme {
 }
 
 // Underline under the Authentic logo, per theme.
-const LOGO_LINE: Record<string, string> = { classic: '#5E5CE6', light: '#30D158' };
+const LOGO_LINE: Record<string, string> = { classic: '#C4A084', espresso: '#A8865F', sageSky: '#7398B5', charcoalSage: '#7F9472' };
 
 export function buildTheme(id: ThemeId): Theme {
   const t = THEME_CHOICES.find((x) => x.id === id) ?? THEME_CHOICES[0];
@@ -64,11 +93,11 @@ export function buildTheme(id: ThemeId): Theme {
   const a = ACCENTS[t.accent] as { c: string; on: string; ring?: string };
   return {
     id: t.id, ...b,
-    border: 'rgba(142,142,147,0.2)',
+    border: 'rgba(243,239,230,0.10)',
     accent: a.c, onAccent: a.on,
-    accentSoft: hexToRgba(a.c, 0.12),
+    accentSoft: hexToRgba(a.c, 0.16),
     accentRing: a.ring ?? 'transparent',
-    logoLine: LOGO_LINE[t.id] ?? '#5E5CE6',
+    logoLine: LOGO_LINE[t.id] ?? '#C4A084',
   };
 }
 
