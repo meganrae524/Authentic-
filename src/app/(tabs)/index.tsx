@@ -371,6 +371,13 @@ export default function Chat() {
     };
     const timer = setInterval(flush, 60);
     const setStatus = (s: string) => live() && setMessages((prev) => prev.map((m) => (m.id === aid && m.role === 'assistant' ? { ...m, status: s } : m)));
+    // Waiting never looks frozen: the line changes as it goes (server steps win; this fills the quiet gaps).
+    let gotServerStatus = false, gotText = false;
+    const nudges = [
+      setTimeout(() => { if (!gotText && !gotServerStatus) setStatus(searchAll ? 'Still searching…' : 'Working on it…'); }, 5000),
+      setTimeout(() => { if (!gotText) setStatus('Taking a little longer, this is a big one…'); }, 15000),
+    ];
+    const endNudges = () => nudges.forEach(clearTimeout);
 
     try {
       const withPaths = files.length ? await saveToFiles(files).catch(() => files) : files;
@@ -380,8 +387,8 @@ export default function Chat() {
           ? { ...m, files: withPaths.map((f) => ({ name: f.name, type: f.type, uri: f.uri, path: f.path ?? null })) } : m)));
       }
       const reply: AuthenticReply = await streamAuthentic(content, history, { model, effort, space, voice, conversationId: convRef.current, attachments: withPaths, mood: read, voiceStyle: FEEL ? voiceStyle : null, search: searchAll }, {
-        delta: (t) => { pending += t; },
-        status: setStatus,
+        delta: (t) => { if (!gotText) { gotText = true; endNudges(); setStatus('Writing…'); } pending += t; },
+        status: (st) => { gotServerStatus = true; setStatus(st); },
         conversation: (id) => {
           if (!live()) return;
           const isNew = convRef.current !== id;
@@ -392,6 +399,7 @@ export default function Chat() {
         },
       });
       clearInterval(timer);
+      endNudges();
       pending = '';
       if (live()) {
         setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: reply.answer, reply } : m)));
@@ -406,6 +414,7 @@ export default function Chat() {
       return reply.answer;
     } catch (e) {
       clearInterval(timer);
+      endNudges();
       const msg = e instanceof Error ? e.message : String(e);
       if (live()) setMessages((prev) => prev.map((m) => (m.id === aid ? { id: aid, role: 'assistant', content: `Couldn't get an answer. ${msg}`, error: true } : m)));
       return null;
