@@ -78,7 +78,7 @@ export default function SignIn() {
             </Breathing>
 
             <Text style={{ color: theme.text, fontFamily: serif, fontSize: 32, lineHeight: 40, textAlign: 'center', marginTop: 18 }}>
-              {signingIn ? 'Welcome back.' : 'Let\u2019s get to know each other.'}
+              {signingIn ? 'Welcome back.' : 'Nice to meet you.'}
             </Text>
             <Text style={{ color: theme.soft, fontSize: 16, lineHeight: 25, textAlign: 'center', marginTop: 12, opacity: 0.9 }}>
               {signingIn
