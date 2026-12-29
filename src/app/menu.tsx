@@ -145,16 +145,23 @@ export default function Menu() {
 
       <View style={{ paddingHorizontal: 10, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         <Row theme={theme} icon="✎" label="New chat" onPress={() => router.dismissTo({ pathname: '/', params: { fresh: String(Date.now()) } })} />
-        <Row theme={theme} icon="◎" label="You" onPress={() => { router.back(); router.navigate('/you'); }} />
-        <Row theme={theme} icon="⌘" label="Command" onPress={() => { router.back(); router.push('/command'); }} />
-        <Row theme={theme} icon="✉" label="Replies" onPress={() => { router.back(); router.push('/replies'); }} />
-        {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work" onPress={() => { router.back(); router.push('/work'); }} /> : null}
-        {CRM_ENABLED ? <Row theme={theme} icon="$" label="Sales" onPress={() => { router.back(); router.push('/crm'); }} /> : null}
-        {DOCS_ENABLED ? <Row theme={theme} icon="▤" label="Docs" onPress={() => { router.back(); router.push('/docs'); }} /> : null}
-        {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
-        <Row theme={theme} icon="⌥" label="Cheat sheets" onPress={() => { router.back(); router.push('/cheatsheets'); }} />
+        <Row theme={theme} icon="▦" label="Everything: all features" onPress={() => { router.back(); router.push('/hub'); }} />
+        <Row theme={theme} icon="◎" label="You: memories & files" onPress={() => { router.back(); router.navigate('/you'); }} />
+        <Row theme={theme} icon="⌘" label="Command center" onPress={() => { router.back(); router.push('/command'); }} />
+        <Row theme={theme} icon="✉" label="Replies in your voice" onPress={() => { router.back(); router.push('/replies'); }} />
+        <Row theme={theme} icon="#" label="Authentic Workforce: team & Slack/Teams" onPress={() => { router.back(); router.push('/workspace'); }} />
+        {WORK_ENABLED ? <Row theme={theme} icon="✦" label="Work: Slack & Teams" onPress={() => { router.back(); router.push('/work'); }} /> : null}
+        {CRM_ENABLED ? <Row theme={theme} icon="$" label="Salesforce: tasks, leads & deals" onPress={() => { router.back(); router.push('/crm'); }} /> : null}
+        {PODCAST_ENABLED ? <Row theme={theme} icon="◉" label="Podcast: host, play & share your show" onPress={() => { router.back(); router.push('/podcast'); }} /> : null}
+        {DOCS_ENABLED ? <Row theme={theme} icon="▤" label="Documents: templates & PDFs" onPress={() => { router.back(); router.push('/docs'); }} /> : null}
+        {OSINT_ENABLED ? <Row theme={theme} icon="⌕" label="Research (OSINT)" onPress={() => { router.back(); router.push('/osint'); }} /> : null}
+        {IMPORT_ENABLED ? <Row theme={theme} icon="⇩" label="Import from ChatGPT, Claude, Gemini" onPress={() => { router.back(); router.push('/import'); }} /> : null}
+        {DAY_ENABLED ? <Row theme={theme} icon="☾" label="Your day: daily read & getting started" onPress={() => { router.back(); router.push('/day'); }} /> : null}
+        {KNOW_ENABLED ? <Row theme={theme} icon="✦" label="Know yourself: quick tests" onPress={() => { router.back(); router.push('/know'); }} /> : null}
+        {owner ? <Row theme={theme} icon="✚" label="Add to build list" onPress={() => setAdding(true)} /> : null}
+        {owner ? <Row theme={theme} icon="☰" label="Build list" onPress={() => { router.back(); router.push('/buildlist'); }} /> : null}
+        {owner ? <Row theme={theme} icon="⎇" label="Repo visibility checker" onPress={() => { router.back(); router.push('/repocheck'); }} /> : null}
         <Row theme={theme} icon="⚙" label="Settings" onPress={() => { router.back(); router.push('/settings'); }} />
-
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 4, paddingTop: 10 }}
           accessibilityRole="tablist" accessibilityLabel="Filter chats by Space">
           {SPACES.map((s) => {
