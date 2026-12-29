@@ -33,6 +33,20 @@ for (const [f, re, what] of NAV) {
   if (a < b) fail(`it would remove existing ${what} (${b} down to ${a})`);
 }
 
+// New files must be reachable: a new component/lib must be imported by something, a new screen must be linked from somewhere.
+// Otherwise the change would be marked "built" but nothing in the app would ever show it.
+const created = status.filter((l) => /^(\?\?|A )/.test(l)).map((l) => l.slice(3)).filter((f) => /^src\/.*\.tsx?$/.test(f));
+const others = sh('git grep -l -e "" -- src').split('\n').filter(Boolean);
+for (const f of created) {
+  const base = f.split('/').pop().replace(/\.tsx?$/, '');
+  const isScreen = f.startsWith('src/app/');
+  const re = isScreen
+    ? new RegExp(`['"\`]/${base}\\b|name="${base}"`)
+    : new RegExp(`from ['"][^'"]*/${base}['"]|require\\(['"][^'"]*/${base}['"]\\)`);
+  const used = others.some((o) => o !== f && existsSync(o) && re.test(readFileSync(o, 'utf8')));
+  if (!used && !/_layout|index/.test(base)) fail(`it adds ${f} but nothing in the app uses it, so it would never show up`);
+}
+
 let added = 0, removed = 0;
 for (const l of sh('git diff --numstat').split('\n')) {
   const [a, r] = l.split('\t');
