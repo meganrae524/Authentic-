@@ -17,6 +17,9 @@ import { SpaceProvider } from '@/lib/spaceContext';
 import { FounderNotes } from '@/components/FounderNotes';
 import { captureInviteFromUrl, redeemPendingInvite } from '@/lib/invite';
 import { clearUserFlagsCache } from '@/lib/userFlags';
+import ResetPassword from '@/components/ResetPassword';
+import { listenForRecovery } from '@/lib/recovery';
+import { setRecoveryNotice } from '@/lib/recoveryNotice';
 
 captureInviteFromUrl();
 
@@ -62,6 +65,12 @@ export default function RootLayout() {
   const [fontWait, setFontWait] = useState(false);
   useEffect(() => { const t = setTimeout(() => setFontWait(true), 5000); return () => clearTimeout(t); }, []);
 
+  // Opened from a "reset your password" email: ask for a new password before going into the app.
+  const [recovering, setRecovering] = useState(false);
+  useEffect(() => listenForRecovery((r) => {
+    if (r.ok) { setRecoveryNotice(null); setRecovering(true); } else setRecoveryNotice(r.reason);
+  }), []);
+
   const uid = session?.user?.id;
   useEffect(() => {
     if (!uid) return;
@@ -98,7 +107,7 @@ export default function RootLayout() {
     <RootBoundary>
       <SafeAreaProvider>
         <ThemeProvider user={session?.user ?? null}>
-          <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError || fontWait)} signedIn={!!session || (DEMO && !previewSignIn())} />
+          {recovering ? <ResetPassword onDone={() => setRecovering(false)} /> : <Shell ready={(ready || DEMO) && (fontsLoaded || !!fontError || fontWait)} signedIn={!!session || (DEMO && !previewSignIn())} />}
         </ThemeProvider>
       </SafeAreaProvider>
     </RootBoundary>
