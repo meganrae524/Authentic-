@@ -6,6 +6,11 @@
 name: Phone update
 
 on:
+  # Every change that lands on main goes out to iPhone, TestFlight and the web automatically.
+  # (Only JavaScript changes travel this way; a brand-new native iOS build is still started by hand.)
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'ip/**', '.github/workflows/**']
   workflow_dispatch:
     inputs:
       message:
@@ -34,12 +39,15 @@ jobs:
 
       - run: npm ci
 
+      - name: Check it type-checks before it goes out
+        run: npx tsc --noEmit
+
       - name: Put it live on the web
         run: |
           npm run predeploy
           git config user.name "Authentic"
           git config user.email "updates@users.noreply.github.com"
-          npx gh-pages --nojekyll -d dist -m "Phone update: ${{ inputs.message }}" -r "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          npx gh-pages --nojekyll -d dist -m "Phone update: ${{ inputs.message || github.event.head_commit.message }}" -r "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
 
       - uses: expo/expo-github-action@v8
         with:
@@ -48,10 +56,10 @@ jobs:
 
       - name: Instant update to iPhone and iPad
         run: |
-          eas update --channel production --environment production --non-interactive --message "${{ inputs.message }}"
+          eas update --channel production --environment production --non-interactive --message "${{ inputs.message || github.event.head_commit.message }}"
           # TestFlight builds listen on their own "testflight" channel, so they never got the
           # update above. Publish there too, with the same feature flags the TestFlight build has.
           # Use every flag from eas.json's testflight profile so the update matches the TestFlight build.
           eval "$(node -e 'const e=require("./eas.json").build.testflight.env;for(const[k,v]of Object.entries(e))console.log("export "+k+"="+JSON.stringify(v))')"
           env | grep -c '^EXPO_PUBLIC_.*_IOS=1' || true
-          eas update --channel testflight --environment production --non-interactive --message "${{ inputs.message }}"
+          eas update --channel testflight --environment production --non-interactive --message "${{ inputs.message || github.event.head_commit.message }}"
