@@ -14,6 +14,7 @@ import SignIn from '@/components/SignIn';
 import { LockGate } from '@/components/LockGate';
 import { AiConsentGate } from '@/components/AiConsentGate';
 import { SpaceProvider } from '@/lib/spaceContext';
+import { UpdateBar } from '@/components/UpdateBar';
 import { FounderNotes } from '@/components/FounderNotes';
 import { captureInviteFromUrl, redeemPendingInvite } from '@/lib/invite';
 import { clearUserFlagsCache } from '@/lib/userFlags';
@@ -165,6 +166,7 @@ function Shell({ ready, signedIn }: { ready: boolean; signedIn: boolean }) {
               <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             </Stack>
             <FounderNotes />
+            <UpdateBar />
           </SpaceProvider>
           </AiConsentGate>
         </LockGate>
