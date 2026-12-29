@@ -33,7 +33,7 @@ import { StageChip, StageFloat, StagePanel, useWide } from '@/components/Stage';
 import { quoteOf, splitQuote, withQuote, type ReplyQuote } from '@/lib/replyQuote';
 import { addBuild, addbuildCommand } from '@/lib/buildList';
 import * as Haptics from 'expo-haptics';
-import { MoodPulse } from '@/components/Engagement';
+import { EngagementBar, MoodPulse } from '@/components/Engagement';
 import { suggestFollowUps } from '@/lib/suggest';
 import { engage } from '@/lib/engagement';
 import { buildIds, pendingBuildIds, watchBuild } from '@/lib/buildWatch';
@@ -561,6 +561,8 @@ export default function Chat() {
                   {`${DEPTHS[depthLevel(effort)].name} mode · ${DEPTHS[depthLevel(effort)].hint}`}
                 </Text>
               </View>
+              {/* Streak and today's ring live here too: the Today tab is hidden, so this is where you see them. */}
+              <View style={{ alignSelf: 'center', width: '100%', maxWidth: 360 }}><EngagementBar /></View>
               <Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10, marginBottom: 14 }}>
                 Everything you use an AI assistant for, plus it learns how your brain works and says things the way you need to hear them.
               </Text>

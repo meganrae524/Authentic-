@@ -56,10 +56,10 @@ jobs:
 
       - name: Instant update to iPhone and iPad
         run: |
-          eas update --channel production --environment production --non-interactive --message "${{ inputs.message || github.event.head_commit.message }}"
-          # TestFlight builds listen on their own "testflight" channel, so they never got the
-          # update above. Publish there too, with the same feature flags the TestFlight build has.
-          # Use every flag from eas.json's testflight profile so the update matches the TestFlight build.
+          # Every update carries every feature flag from eas.json's testflight profile, on BOTH channels. An update published
+          # without them silently hides those features on the phone (that is how features went missing before).
           eval "$(node -e 'const e=require("./eas.json").build.testflight.env;for(const[k,v]of Object.entries(e))console.log("export "+k+"="+JSON.stringify(v))')"
-          env | grep -c '^EXPO_PUBLIC_.*_IOS=1' || true
+          echo "Feature flags on: $(env | grep -c '^EXPO_PUBLIC_.*_IOS=1')"
+          [ "$(env | grep -c '^EXPO_PUBLIC_.*_IOS=1')" -ge 10 ] || { echo "Feature flags missing, refusing to publish an update that would hide features"; exit 1; }
+          eas update --channel production --environment production --non-interactive --message "${{ inputs.message || github.event.head_commit.message }}"
           eas update --channel testflight --environment production --non-interactive --message "${{ inputs.message || github.event.head_commit.message }}"
