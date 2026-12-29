@@ -18,6 +18,7 @@ const STEPS: { t: string; d: string; go?: string }[] = [
   { t: 'Connect your messages', d: 'Replies in your voice from your iMessages (Mac helper).', go: '/replies' },
   { t: 'Connect Slack', d: 'Triage your work messages.', go: '/work' },
   { t: 'Pick your look', d: 'Colors and icon.', go: '/settings' },
+  { t: 'Send a TestFlight', d: 'Hey Thomas, here’s a build for you.', go: '/buildlist' },
 ];
 
 export default function Day() {
