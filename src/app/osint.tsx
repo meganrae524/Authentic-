@@ -17,6 +17,7 @@ import {
   agreeToPolicy, agreedToPolicy, ASK_EXAMPLES, askResearch, clearLookups, KINDS, recentLookups, rememberLookup, reportText, runOsint,
   type Level, type OsintKind, type OsintReport, type ResearchTurn,
 } from '@/lib/osint';
+import { loadCases, newCase, saveToCase, type Case } from '@/lib/cases';
 import { reportAnswer, REPORT_REASONS, type ReportReason } from '@/lib/reports';
 
 const TONE: Record<Level, { dot: string; label: string }> = {
@@ -129,6 +130,12 @@ export default function Osint() {
           </Pressable>
         ))}
       </View>
+
+      <Pressable onPress={() => router.push('/cases')} accessibilityRole="button"
+        style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
+        <Text style={{ color: theme.text, fontSize: 16, fontWeight: '700' }}>Investigation cases ›</Text>
+        <Text style={{ color: theme.soft, fontSize: 13, lineHeight: 19 }}>Keep results together with source grades, notes and a cited PDF report.</Text>
+      </Pressable>
 
       <Pressable onPress={() => router.push('/livemap')} accessibilityRole="button"
         style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
@@ -258,6 +265,17 @@ function ReportCard({ theme, report, onMessage }: { theme: Theme; report: OsintR
 function ReportView({ theme, report, onMessage, compact }: { theme: Theme; report: OsintReport; onMessage: (m: string) => void; compact?: boolean }) {
   const [reporting, setReporting] = useState(false);
   const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [cases, setCases] = useState<Case[]>([]);
+
+  const toCase = async (id: string) => {
+    await saveToCase(id, report); setSaving(false);
+    onMessage('Saved to your case. Find it under Investigation cases.');
+  };
+  const toNewCase = async () => {
+    const all = newCase(`${report.target}`.slice(0, 60));
+    await toCase(all[0].id);
+  };
 
   const dig = () => {
     const ask = `Here's an OSINT check I just ran. Read it like an analyst: what does it really tell me, what's the risk, and what should I check next from public sources? Keep it to businesses, sites and public records.\n\n${reportText(report)}`;
@@ -314,9 +332,20 @@ function ReportView({ theme, report, onMessage, compact }: { theme: Theme; repor
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Chip theme={theme} on label="Dig deeper in chat" onPress={dig} />
+        <Chip theme={theme} label="Save to case" onPress={() => { setCases(loadCases().filter((c) => !c.closed)); setSaving((v) => !v); }} />
         <Chip theme={theme} label="Copy report" onPress={() => { Clipboard.setStringAsync(reportText(report)).catch(() => {}); onMessage('Copied.'); }} />
         <Chip theme={theme} label="Report a problem" onPress={() => setReporting((v) => !v)} />
       </View>
+
+      {saving ? (
+        <Card theme={theme}>
+          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>Save to which case?</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {cases.map((c) => <Chip key={c.id} theme={theme} label={c.title} onPress={() => toCase(c.id)} />)}
+            <Chip theme={theme} on label="+ New case" onPress={toNewCase} />
+          </View>
+        </Card>
+      ) : null}
 
       {reporting ? (
         <Card theme={theme}>
