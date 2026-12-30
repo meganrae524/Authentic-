@@ -33,7 +33,7 @@ export default function Know() {
   const rule = { borderTopWidth: 1, borderTopColor: theme.border } as const;
   const q = test && !done ? test.questions[picks.length] : null;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 8 }}>
         <Text style={{ color: theme.muted, ...label }}>Know yourself</Text>
         <Pressable onPress={() => (test ? reset() : router.back())} hitSlop={12} accessibilityRole="button" accessibilityLabel={test ? 'Back' : 'Close'}>

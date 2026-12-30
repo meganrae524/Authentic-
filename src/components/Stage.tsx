@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
 import { copyText } from '@/lib/copy';
 import { addItem, listRange, setDone, type Item } from '@/lib/items';
@@ -96,6 +97,7 @@ const phoneSize = (room: number, mode: TakeoverMode, tool: Tool | null) =>
 /** Floating mode: a small card over the chat (bottom right, above the composer). */
 export function StageFloat(p: Props) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const tool = p.state.currentView === 'chat' ? null : p.state.currentView;
   const on = !!tool && !p.hidden && p.state.takeoverMode === 'floating';
   const [shown, setShown] = useState<Tool | null>(tool);
@@ -109,11 +111,11 @@ export function StageFloat(p: Props) {
       .start(({ finished }) => { if (finished && !on) setAlive(false); });
   }, [on, pop]);
   if (!shown || !alive) return null;
-  const w = Math.min(360, width - 24);
+  const w = Math.min(360, width - 24 - insets.left - insets.right);
   return (
     <Animated.View pointerEvents={on ? 'auto' : 'none'}
       style={{
-        position: 'absolute', right: 12, bottom: 10, width: w, height: 300, zIndex: 20, borderRadius: 20,
+        position: 'absolute', right: 12 + insets.right, bottom: 10, width: w, height: 300, zIndex: 20, borderRadius: 20,
         opacity: pop,
         transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }, { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
         shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 12,

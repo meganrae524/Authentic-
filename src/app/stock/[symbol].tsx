@@ -52,7 +52,7 @@ export default function Stock() {
   const ask = (q: string) => router.push({ pathname: '/', params: { q } });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/invest'))} hitSlop={10}>
           <Text style={{ color: theme.accent, fontSize: 16, fontWeight: '600' }}>‹ Back</Text>

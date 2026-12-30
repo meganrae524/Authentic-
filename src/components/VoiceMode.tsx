@@ -209,7 +209,7 @@ export function VoiceMode(props: {
 
   return (
     <Modal visible={props.visible} animationType="fade" onRequestClose={close} presentationStyle="fullScreen">
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#0B0B0A' }} edges={['top', 'bottom']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0B0B0A' }} edges={['top', 'bottom', 'left', 'right']}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }}>
           <Pressable onPress={tapCircle} accessibilityRole="button" accessibilityLabel={status || 'Voice'} disabled={phase === 'thinking' || phase === 'starting' || phase === 'error'}>
             <Animated.View style={{
