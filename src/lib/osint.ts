@@ -5,7 +5,7 @@ import 'expo-sqlite/localStorage/install';
 import { DEMO, supabase } from './supabase';
 import { SAMPLE_REPORT } from './osintSample';
 
-export type OsintKind = 'domain' | 'url' | 'email' | 'ip' | 'company' | 'username';
+export type OsintKind = 'domain' | 'url' | 'email' | 'ip' | 'company' | 'username' | 'person';
 export type Level = 'good' | 'warn' | 'bad' | 'info';
 
 export interface OsintReport {
@@ -22,6 +22,7 @@ export const KINDS: { key: OsintKind; label: string; hint: string; placeholder: 
   { key: 'email', label: 'Email', hint: 'Is this contact real? Checks the domain behind it. Your own email also gets a breach check.', placeholder: 'name@company.com', example: 'you@gmail.com' },
   { key: 'company', label: 'Company', hint: 'Public business registries, plus their website if you add it.', placeholder: 'Business name + website (optional)', example: 'Acme Motors acmemotors.com' },
   { key: 'username', label: 'Username', hint: 'Where a handle has a public profile across ~40 sites. Best on your own handles. Same name is not always same person.', placeholder: 'a username, no spaces', example: 'yourhandle' },
+  { key: 'person', label: 'Person', hint: 'Public, professional info only, for a real reason. Type the full name, a | and why: hiring, client, renter, business or verify. Not a background check. Could be someone with the same name.', placeholder: 'Jane Smith|client', example: 'Jane Smith|client' },
   { key: 'ip', label: 'IP address', hint: 'Who runs the network behind an IP. Never a person or street address.', placeholder: '8.8.8.8', example: '8.8.8.8' },
 ];
 
@@ -52,6 +53,7 @@ export const ASK_EXAMPLES = [
   'Who runs the server at 8.8.8.8?',
   'Is this guest’s email real: name@company.com',
   'Has my email been in any breaches?',
+  'Vetting a vendor: Jane Smith at Acme Motors',
 ];
 
 // Plain-text version of a report, for "Dig deeper in chat", copying, or a report.
