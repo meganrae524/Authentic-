@@ -105,7 +105,7 @@ export default function Osint() {
           {[
             'Use it to stay safe and do business: vet a guest, a lead, a vendor, a link or a site.',
             "You can look up a named person for a real reason (hiring, a client or vendor, a renter, a business deal, checking they are who they say). You get public, professional info only. Results can be about someone else with the same name.",
-            "Never home addresses, personal phone numbers, live location, family, health, finances, leaked data, or anything about minors. Hiring and renting checks here are not a background check: use an FCRA-compliant service with the person's consent.",
+            "Never home addresses, personal phone numbers, live location, family, health, finances, leaked data, or anything about minors. Court and campaign records are public, partial and can match someone with the same name. A filing or charge proves nothing. Donor addresses are never shown. Hiring and renting checks here are not a background check: use an FCRA-compliant service with the person's consent.",
             "Breach checks only work for your own sign-in email.",
             "Don't use it to stalk, harass, threaten or discriminate against anyone. That gets accounts removed.",
             'Public info can be wrong or out of date. Double-check before acting on it.',

@@ -43,7 +43,7 @@ export const setGrade = (id: string, itemId: string, grade: Grade) => update(id,
 export const removeItem = (id: string, itemId: string) => update(id, (c) => ({ ...c, items: c.items.filter((i) => i.id !== itemId) }));
 
 // A starting grade by what was checked: registries and DNS are strong; handles and emails are weaker.
-const START: Record<OsintKind, Grade> = { company: 'B', domain: 'B', ip: 'B', url: 'C', email: 'C', username: 'D', person: 'D' };
+const START: Record<OsintKind, Grade> = { company: 'B', domain: 'B', ip: 'B', url: 'C', email: 'C', username: 'D', person: 'D', records: 'B', official: 'B' };
 
 /** SHA-256 fingerprint of the saved report text, so a later edit or mix-up is easy to spot. */
 export async function fingerprint(text: string): Promise<string> {
