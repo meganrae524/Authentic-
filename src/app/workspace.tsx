@@ -44,7 +44,7 @@ export default function WorkspaceScreen() {
 
   const input = { color: theme.text, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 } as const;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
       {bar('Authentic Workforce', () => (router.canGoBack() ? router.back() : router.replace('/')))}
       <View style={{ padding: 18, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         <Text style={{ color: theme.soft, fontSize: 14 }}>Authentic Workforce: your own team space. Channels, DMs, threads, reactions and saved items, with the people you invite.</Text>

@@ -61,7 +61,7 @@ export function FounderNotes() {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 50 }}>
       {open ? (
-        <KeyboardAvoidingView pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', padding: 12, paddingBottom: bottom }}>
+        <KeyboardAvoidingView pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', padding: 12, paddingBottom: bottom, paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right }}>
           <View style={{ width: 320, maxWidth: '100%', maxHeight: 440, backgroundColor: theme.raised, borderRadius: 20, borderWidth: 1, borderColor: theme.border, padding: 14, gap: 10, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, elevation: 10 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700', fontFamily: SANS }}>Build notes</Text>
@@ -97,7 +97,7 @@ export function FounderNotes() {
           </View>
         </KeyboardAvoidingView>
       ) : (
-        <View pointerEvents="box-none" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', padding: 14, paddingBottom: bottom }}>
+        <View pointerEvents="box-none" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', padding: 14, paddingBottom: bottom, paddingLeft: 14 + insets.left, paddingRight: 14 + insets.right }}>
           <Pressable onPress={() => { setOpen(true); setFinished(0); }} accessibilityRole="button" accessibilityLabel="Quick build note"
             style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.accent, opacity: 0.92, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 }}>
             <PlusIcon size={22} color={theme.onAccent} />

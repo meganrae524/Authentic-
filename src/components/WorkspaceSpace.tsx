@@ -515,7 +515,7 @@ export function WorkspaceSpace({ theme, ws, onBack }: { theme: Theme; ws: Worksp
   ) : null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
       {wide ? (
         <View style={{ flex: 1, flexDirection: 'row' }}>{sidebar}{main}{threadPane}</View>
       ) : showSide ? (

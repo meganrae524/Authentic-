@@ -72,7 +72,7 @@ export default function Vault() {
 
   if (!open) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
         {header}
         <View style={{ padding: 24, gap: 14, maxWidth: 420, width: '100%', alignSelf: 'center' }}>
           <Text style={{ color: theme.muted, fontSize: 15, lineHeight: 22 }}>
@@ -98,7 +98,7 @@ export default function Vault() {
 
   const shown = (items ?? []).filter((i) => kind === 'all' || i.kind === kind);
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
       {header}
       <ScrollView contentContainerStyle={{ padding: 18, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

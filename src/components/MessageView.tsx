@@ -361,7 +361,7 @@ function SelectText({ visible, text, onClose }: { visible: boolean; text: string
   const [copied, setCopied] = useState(false);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 14 }}>
           <Pressable hitSlop={10} onPress={async () => {
             if (await copyText(text)) { setCopied(true); setTimeout(() => setCopied(false), 1500); }

@@ -364,7 +364,7 @@ function ReportView({ theme, report, onMessage, compact }: { theme: Theme; repor
 
 function Shell({ theme, scroll, children }: { theme: Theme; scroll: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; children: React.ReactNode }) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 130, gap: 14, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>

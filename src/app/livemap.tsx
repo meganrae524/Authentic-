@@ -143,7 +143,7 @@ export default function LiveMap() {
 
 function Shell({ theme, children }: { theme: ReturnType<typeof useTheme>['theme']; children: React.ReactNode }) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom', 'left', 'right']}>
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 80, gap: 14, maxWidth: 960, width: '100%', alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
