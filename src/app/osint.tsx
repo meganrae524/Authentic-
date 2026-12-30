@@ -3,7 +3,7 @@
 //   Ask         – a conversation: ask in plain words, Authentic runs the right public-source checks and answers
 //                 like an analyst, with each check's full report and sources one tap away.
 //   Quick check – paste a link, website, email, IP or company and get the report directly.
-// Things, not people: there is no "search a person" mode. Web first; off on iOS until approved (lib/flags).
+// People lookups are public + professional only, with a stated reason (via Ask). Web first; off on iOS until approved (lib/flags).
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -99,12 +99,13 @@ export default function Osint() {
         <Card theme={theme}>
           <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>Before you dig in</Text>
           <Text style={{ color: theme.soft, fontSize: 15, lineHeight: 22 }}>
-            Research checks links, websites, email contacts, IP addresses and companies using public records only: domain registrations, DNS, security certificates, web archives and business registries. Every result shows its sources.
+            Research checks links, websites, email contacts, IP addresses, companies and, for a stated reason, named people, using public records only: domain registrations, DNS, security certificates, web archives and business registries. Every result shows its sources.
           </Text>
           <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>The rules</Text>
           {[
             'Use it to stay safe and do business: vet a guest, a lead, a vendor, a link or a site.',
-            "It doesn't search people. No home addresses, phone owners, live location or private details.",
+            "You can look up a named person for a real reason (hiring, a client or vendor, a renter, a business deal, checking they are who they say). You get public, professional info only. Results can be about someone else with the same name.",
+            "Never home addresses, personal phone numbers, live location, family, health, finances, leaked data, or anything about minors. Hiring and renting checks here are not a background check: use an FCRA-compliant service with the person's consent.",
             "Breach checks only work for your own sign-in email.",
             "Don't use it to stalk, harass, threaten or discriminate against anyone. That gets accounts removed.",
             'Public info can be wrong or out of date. Double-check before acting on it.',
@@ -235,8 +236,8 @@ export default function Osint() {
         </>
       )}
 
-      <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17 }}>
-        Public sources only. Research checks things, never people, and never shows home addresses or private details.
+      <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17, paddingRight: 72 }}>
+        Public sources only. Research looks up things, and people only for a stated reason using public professional info. Never home addresses, phone numbers, location or private details.
       </Text>
     </Shell>
   );
@@ -364,7 +365,7 @@ function ReportView({ theme, report, onMessage, compact }: { theme: Theme; repor
 function Shell({ theme, scroll, children }: { theme: Theme; scroll: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; children: React.ReactNode }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 80, gap: 14, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, paddingBottom: 130, gap: 14, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
             <Text style={{ color: theme.text, ...display(30) }}>Research</Text>
