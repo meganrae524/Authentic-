@@ -5,6 +5,7 @@
 //   POST { action: "connect", provider, return_to }   → { url } to open for sign-in
 //   POST { action: "inbox" }                          → recent unread mail with summary / urgent / draft
 //   POST { action: "disconnect", provider }
+//   POST { action: "auto_reply", provider, id }       → sends a reply on Gmail using the person's voice
 // Server secrets (Edge Functions → Secrets, or the private app_secrets vault):
 //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MS_CLIENT_ID, MS_CLIENT_SECRET, GROQ_API_KEY
 // Redirect URL to register with Google and Microsoft:  https://<project>.supabase.co/functions/v1/mail
@@ -14,7 +15,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "https://fnjxtrlnvdahcpeqvxcg.supabase.co";
 const REDIRECT_URI = `${SUPABASE_URL}/functions/v1/mail`;
 const MAX_MAIL = 20;
-const GOOGLE_SCOPES = "openid email https://www.googleapis.com/auth/gmail.readonly";
+const GOOGLE_SCOPES = "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send";
 const MS_SCOPES = "offline_access openid profile email User.Read Mail.Read";
 const RETURN_OK = [/^authentic:\/\//, /^exp:\/\//, /^https:\/\/authentic\.expo\.app\//, /^https:\/\/meganrae524\.github\.io\//, /^http:\/\/localhost(:\d+)?\//];
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
@@ -103,6 +104,39 @@ async function outlookInbox(token: string): Promise<Mail[]> {
   if (r.error) throw new Error("Outlook wouldn't open. Connect it again.");
   // deno-lint-ignore no-explicit-any
   return (r.value ?? []).map((m: any) => ({ id: m.id, from: clip(m.from?.emailAddress ? `${m.from.emailAddress.name} <${m.from.emailAddress.address}>` : "", 120), subject: clip(m.subject, 200), snippet: clip(m.bodyPreview, 400), at: m.receivedDateTime ?? "", link: m.webLink ?? "https://outlook.live.com/mail/" }));
+}
+
+async function gmailSendReply(token: string, messageId: string, userName: string, profile: string): Promise<boolean> {
+  const h = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+  const msgRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${messageId}?format=full`, { headers: h });
+  const msg = await msgRes.json();
+  if (msg.error) throw new Error("Could not read that email.");
+  const headers = msg.payload?.headers ?? [];
+  const from = headers.find((h: any) => h.name.toLowerCase() === "from")?.value ?? "";
+  const subject = headers.find((h: any) => h.name.toLowerCase() === "subject")?.value ?? "";
+  const threadId = msg.threadId;
+
+  const system = `You are replying to an email as ${userName}. Be warm, brief, and sound like them. Use the profile below to match their tone and style. Never invent facts or make commitments. If you need more info, ask for it politely.\n\nProfile:\n${profile || "(no profile saved yet)"}`;
+  const userPrompt = `From: ${from}\nSubject: ${subject}\n\n${msg.snippet || ""}\n\nWrite a short, natural reply.`;
+
+  const replyText = (await think(system, userPrompt)) || "Thanks for your email. I'll get back to you soon.";
+
+  const raw = btoa(unescape(encodeURIComponent(
+    `From: me\r\n` +
+    `To: ${from}\r\n` +
+    `Subject: Re: ${subject}\r\n` +
+    `In-Reply-To: <${messageId}@gmail.com>\r\n` +
+    `References: <${messageId}@gmail.com>\r\n\r\n` +
+    replyText
+  ))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+  const sendRes = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: h,
+    body: JSON.stringify({ raw, threadId })
+  });
+
+  return sendRes.ok;
 }
 
 Deno.serve(async (req) => {
@@ -195,6 +229,19 @@ Deno.serve(async (req) => {
         mails: top.map((m, i) => { const v = verdicts.get(i); return { ...m, summary: clip(v?.summary, 300) || null, urgent: !!v?.urgent, needs_reply: !!v?.needs_reply, draft: v?.needs_reply ? clip(v.draft, 3000) || null : null }; }),
         problems,
       });
+    }
+    if (body.action === "auto_reply") {
+      if (provider !== "gmail") return json({ error: "Auto-reply is only supported on Gmail right now." });
+      const list = await conns();
+      const conn = list.find((c: Conn) => c.provider === "gmail");
+      if (!conn) return json({ error: "Connect Gmail first." });
+      const token = await tokenFor(admin, conn);
+      const meta = user.user_metadata ?? {};
+      const name = String(meta.first_name ?? meta.name ?? "").trim().split(/\s+/)[0] || "you";
+      const { data: prof } = await db.from("memories").select("content").in("category", ["communication", "personality"]).limit(12);
+      const profile = (prof ?? []).map((m: any) => `- ${m.content}`).join("\n");
+      const sent = await gmailSendReply(token, String(body.id), name, profile);
+      return json({ ok: true, sent });
     }
     return json({ error: "Unknown action" }, 400);
   } catch (e) {

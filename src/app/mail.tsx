@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Megan Ansley. All rights reserved. Proprietary and confidential. See LICENSE.
-// Email: your unread Gmail and Outlook, triaged. Read-only; replies are drafts you copy.
+// Email: your unread Gmail and Outlook, triaged. Read-only; replies are drafts you can copy.
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '@/lib/theme';
 import { display } from '@/lib/type';
-import { mailConnect, mailDisconnect, mailInbox, mailStatus, MAIL_LABEL, type MailItem, type MailProvider, type MailStatus } from '@/lib/mail';
+import { mailConnect, mailDisconnect, mailInbox, mailStatus, mailAutoReply, MAIL_LABEL, type MailItem, type MailProvider, type MailStatus } from '@/lib/mail';
 
 export default function Mail() {
   const { theme } = useTheme();
@@ -15,6 +15,7 @@ export default function Mail() {
   const [mails, setMails] = useState<MailItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [autoBusy, setAutoBusy] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try { setSt(await mailStatus()); } catch (e) { setMsg((e as Error).message); }
@@ -28,6 +29,23 @@ export default function Mail() {
   };
   const connect = async (p: MailProvider) => { try { await mailConnect(p); } catch (e) { setMsg((e as Error).message); } };
   const drop = async (p: MailProvider) => { try { await mailDisconnect(p); setMails(null); await refresh(); } catch (e) { setMsg((e as Error).message); } };
+
+  const autoReply = async (id: string) => {
+    setAutoBusy(id);
+    try {
+      const r = await mailAutoReply('gmail', id);
+      setMsg(r.sent ? "I sent a reply for you." : "Couldn't send that one right now.");
+      if (r.sent) {
+        setTimeout(() => {
+          setMails((prev) => prev ? prev.filter(m => m.id !== id) : null);
+        }, 800);
+      }
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setAutoBusy(null);
+    }
+  };
 
   const btn = { backgroundColor: theme.accent, borderRadius: 12, padding: 13, alignItems: 'center' } as const;
   const card = { padding: 14, borderRadius: 14, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, gap: 6 } as const;
@@ -80,6 +98,18 @@ export default function Mail() {
                     <Text selectable style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{m.draft}</Text>
                     <Pressable onPress={() => Clipboard.setStringAsync(m.draft!).then(() => setMsg('Draft copied.'))} accessibilityRole="button"><Text style={{ color: theme.accent, fontSize: 14 }}>Copy draft</Text></Pressable>
                   </View>
+                )}
+                {m.provider === 'gmail' && m.needs_reply && (
+                  <Pressable 
+                    onPress={() => autoReply(m.id)} 
+                    disabled={autoBusy === m.id}
+                    style={{ backgroundColor: theme.accentSoft, padding: 10, borderRadius: 10, alignItems: 'center' }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={{ color: theme.accent, fontWeight: '600', fontSize: 14 }}>
+                      {autoBusy === m.id ? 'Sending…' : 'Let Authentic reply for me'}
+                    </Text>
+                  </Pressable>
                 )}
                 <Pressable onPress={() => Linking.openURL(m.link)} accessibilityRole="link"><Text style={{ color: theme.accent, fontSize: 14 }}>Open in {MAIL_LABEL[m.provider]}</Text></Pressable>
               </View>

@@ -64,7 +64,7 @@ async function fetchPage(raw: string): Promise<string> {
 const APP_CALLS: Record<string, { actions: string[]; label: string }> = {
   salesforce: { actions: ["status", "sync"], label: "Salesforce" },
   work: { actions: ["status", "sync"], label: "Slack and Teams" },
-  mail: { actions: ["status", "inbox"], label: "Email" },
+  mail: { actions: ["status", "inbox", "auto_reply"], label: "Email" },
   reply: { actions: ["scan", "draft"], label: "Reply like me" },
   leads: { actions: ["find", "draft"], label: "Leads" },
 };
@@ -309,6 +309,14 @@ export const TOOLS: Tool[] = [
   {
     name: "draft_reply", kind: "write", desc: "Write a reply in their voice to a pasted message or email (a draft only; nothing is sent).", args: '{"incoming": "the message", "channel": "text|email", "name": "who from (optional)"}',
     run: async (c, a) => callApp(c, "reply", { action: "draft", incoming: clip(a.incoming, 4000), channel: a.channel === "email" ? "email" : "text", name: clip(a.name, 80) || undefined }),
+  },
+  {
+    name: "auto_reply_email", kind: "confirm", desc: "Send an automatic reply on Gmail for a specific email (like Claude does). Only works for Gmail right now.", args: '{"id": "email id from the mail screen"}',
+    run: async (c, a) => {
+      const r = await callApp(c, "mail", { action: "auto_reply", provider: "gmail", id: clip(a.id, 80) });
+      const j = JSON.parse(r);
+      return j.sent ? "I replied to that email for you." : "Couldn't send the reply right now.";
+    },
   },
 ];
 

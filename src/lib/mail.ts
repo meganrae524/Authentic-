@@ -19,6 +19,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 export const mailStatus = () => call<MailStatus>({ action: 'status' });
 export const mailInbox = () => call<{ mails: MailItem[]; problems: string[] }>({ action: 'inbox' });
 export const mailDisconnect = (provider: MailProvider) => call<{ ok: true }>({ action: 'disconnect', provider });
+export const mailAutoReply = (provider: MailProvider, id: string) => call<{ ok: true; sent: boolean }>({ action: 'auto_reply', provider, id });
 
 export async function mailConnect(provider: MailProvider) {
   const back = Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : ExpoLinking.createURL('mail');
