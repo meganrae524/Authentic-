@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { Wordmark } from '@/components/Wordmark';
+import { Breathing } from '@/components/Feel';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/site';
 import { sendPasswordReset } from '@/lib/recovery';
 import { useRecoveryNotice } from '@/lib/recoveryNotice';
@@ -53,45 +54,37 @@ export default function SignIn() {
   };
 
   const field = {
-    backgroundColor: theme.surface, color: theme.text, borderRadius: 14, borderWidth: 1,
-    borderColor: theme.border, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16,
+    backgroundColor: theme.surface, color: theme.text, borderRadius: 18, borderWidth: 1,
+    borderColor: theme.border, paddingHorizontal: 18, paddingVertical: 16, fontSize: 16,
   } as const;
 
   const serif = Platform.select({
     web: 'PlayfairDisplay_700Bold, "Playfair Display", Didot, "Bodoni 72", Georgia, serif',
     default: 'PlayfairDisplay_700Bold',
   });
-  const promises = [
-    ['Knows you', 'Your people, your history, how you like to hear things.'],
-    ['Sounds like you', 'Drafts replies in your voice, not a robot\u2019s.'],
-    ['Stays yours', 'Private to you. No ads, no selling your data.'],
-  ];
+  const signingIn = mode === 'in';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }} keyboardShouldPersistTaps="handled">
-          <View style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}>
-            <Wordmark size={46} center />
-            <Text style={{ color: theme.text, fontFamily: serif, fontSize: 30, lineHeight: 37, textAlign: 'center', marginTop: 34 }}>
-              The AI that actually knows you.
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 28 }} keyboardShouldPersistTaps="handled">
+          <View style={{ maxWidth: 400, width: '100%', alignSelf: 'center' }}>
+            {/* A slow, warm halo that breathes: the first thing it does is feel calm, not corporate. */}
+            <Breathing active style={{ alignItems: 'center', justifyContent: 'center', height: 150 }}>
+              <View style={{ position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: theme.accent, opacity: 0.07 }} />
+              <View style={{ position: 'absolute', width: 106, height: 106, borderRadius: 53, backgroundColor: theme.accent, opacity: 0.12 }} />
+              <View style={{ position: 'absolute', width: 66, height: 66, borderRadius: 33, backgroundColor: theme.accent, opacity: 0.2 }} />
+              <Wordmark size={34} center />
+            </Breathing>
+
+            <Text style={{ color: theme.text, fontFamily: serif, fontSize: 32, lineHeight: 40, textAlign: 'center', marginTop: 18 }}>
+              {signingIn ? 'Sign in' : 'Create your account'}
             </Text>
-            <Text style={{ color: theme.soft, fontSize: 16, lineHeight: 24, textAlign: 'center', marginTop: 12 }}>
-              Not a blank chatbot. Authentic learns your life and talks to you like someone who&apos;s been there the whole time.
+            <Text style={{ color: theme.soft, fontSize: 16, lineHeight: 25, textAlign: 'center', marginTop: 12, opacity: 0.9 }}>
+              {signingIn ? 'Use your email and password.' : 'Just an email and a password.'}
             </Text>
 
-            <View style={{ marginTop: 26, gap: 14 }}>
-              {promises.map(([t, d]) => (
-                <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent, marginTop: 8 }} />
-                  <Text style={{ flex: 1, color: theme.muted, fontSize: 15, lineHeight: 22 }}>
-                    <Text style={{ color: theme.text, fontWeight: '600' }}>{t}. </Text>{d}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            <View style={{ height: 1, backgroundColor: theme.border, marginVertical: 28 }} />
+            <View style={{ marginTop: 30 }} />
 
             <View style={{ gap: 12 }}>
               <TextInput style={field} placeholder="Email" placeholderTextColor={theme.muted} autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} />
@@ -100,10 +93,10 @@ export default function SignIn() {
               <Pressable
                 onPress={go}
                 accessibilityRole="button"
-                style={{ backgroundColor: theme.accent, borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 4, borderWidth: 1, borderColor: theme.accentRing }}
+                style={{ backgroundColor: theme.accent, borderRadius: 999, paddingVertical: 16, alignItems: 'center', marginTop: 4, borderWidth: 1, borderColor: theme.accentRing }}
               >
                 {busy ? <ActivityIndicator color={theme.onAccent} /> : (
-                  <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '700' }}>{mode === 'in' ? 'Sign in' : 'Create my Authentic'}</Text>
+                  <Text style={{ color: theme.onAccent, fontSize: 16, fontWeight: '700' }}>{mode === 'in' ? 'Sign in' : 'Create account'}</Text>
                 )}
               </Pressable>
               {mode === 'in' && (
@@ -117,6 +110,9 @@ export default function SignIn() {
                   <Text style={{ color: theme.accent, fontWeight: '600' }}>{mode === 'in' ? 'Create an account' : 'Sign in'}</Text>
                 </Text>
               </Pressable>
+              <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 10 }}>
+                Private to you. Never ads, never sold.
+              </Text>
               <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>
                 By continuing you agree to the{' '}
                 <Text accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} style={{ color: theme.accent }}>Terms of Use</Text>
